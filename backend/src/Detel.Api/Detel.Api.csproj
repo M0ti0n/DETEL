@@ -7,7 +7,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <AssemblyName>Detel.Api</AssemblyName>
     <RootNamespace>Detel.Api</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <!-- the only library: the PostgreSQL driver -->

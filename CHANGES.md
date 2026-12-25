@@ -2,6 +2,10 @@
 
 ## Next build
 
+Nothing yet.
+
+## DETEL 0.2.0 · 2026-12-25
+
 - **Press brake: confirming what is bent.** Beside a drawing for each of its positions, with the number of pieces; or over all orders by thickness or by
   material, many at once, so that parts of the same thickness are bent without changing the tool. *Za krivljenje* shows what is cut and not bent yet
 - A position that is never bent is marked once (*Brez krivljenja*) and leaves the list, in other orders too
