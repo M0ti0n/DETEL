@@ -1,0 +1,206 @@
+using System.Text.Json;
+using Npgsql;
+
+namespace Detel.Api;
+
+/// <summary>What operators do: put a sheet on the machine, on hold, confirm it as cut, report an unusable part, change the order of the
+/// jobs. Every act is one event in the history and can be undone. Nothing is ever written to the machines' folders, to GNEZDO or to KOS.</summary>
+public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live)
+{
+    public readonly record struct Who(int Id, string Name);
+
+    // ---- acts ----------------------------------------------------------------------------------------------------
+    private static string Str(JsonElement p, string n, int max, string code = "badRequest") => p.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String && Texts.Plain(v).Trim() is { Length: > 0 } s ? s.Length <= max ? s : throw new Refused("tooLong", new { max }) : throw new Refused(code);
+    private static long Num(JsonElement p, string n, long min, long max) => p.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var i) && i >= min && i <= max ? i : throw new Refused("badRequest");
+
+    /// <summary>The row of a sheet, made when somebody does something with it for the first time. Another program under the same name starts again.</summary>
+    private async Task<(long Id, string State, int Done, int? Step, Programs.Prog? Prog, string Label, int Times)> Sheet(NpgsqlConnection c, Who who, long machine, string file)
+    {
+        var p = programs.Find(machine, file);
+        var row = (await c.Rows("SELECT id, state, done, step, hash, info->>'job', (info->>'no')::int, (info->>'times')::int FROM sheet WHERE machine_id = $1 AND file = $2 FOR UPDATE",
+            r => (Id: r.GetInt64(0), State: r.GetString(1), Done: r.GetInt32(2), Step: r.IsDBNull(3) ? (int?)null : r.GetInt32(3), Hash: r.GetString(4), Job: r.GetString(5), No: r.GetInt32(6), Times: r.GetInt32(7)), machine, file)).FirstOrDefault();
+        var label = Path.GetFileNameWithoutExtension(file);
+        if (p is null) return row.Id != 0 ? (row.Id, row.State, row.Done, row.Step, null, label, row.Times) : throw new Refused("programGone", null, 404);
+        if (row.Id != 0 && row.Hash == p.Hash)
+        {
+            await c.Exec("UPDATE sheet SET info = $2 WHERE id = $1 AND info IS DISTINCT FROM $2", row.Id, Json.Of(p));
+            return (row.Id, row.State, row.Done, row.Step, p, label, p.Times);
+        }
+        if (row.Id != 0) await c.Exec("DELETE FROM sheet WHERE id = $1", row.Id);
+        var id = await c.One<long>("INSERT INTO sheet (machine_id, file, hash, info, user_name) VALUES ($1, $2, $3, $4, $5) RETURNING id", machine, file, p.Hash, Json.Of(p), who.Name);
+        return (id, "wait", 0, null, p, label, p.Times);
+    }
+
+    public async Task<long> Do(Who who, JsonElement p)
+    {
+        if (p.ValueKind != JsonValueKind.Object) throw new Refused("badRequest");
+        var act = Str(p, "act", 40);
+        await using var c = await ds.OpenConnectionAsync();
+        await using var tx = await c.BeginTransactionAsync();
+        await c.Exec("SELECT pg_advisory_xact_lock(7302)");   // one after another: two tablets may press at the same time
+        var ev = await c.One<long>("INSERT INTO event (user_id, user_name, act) VALUES ($1, $2, $3) RETURNING id", who.Id, who.Name, act);
+        await c.Exec("SELECT set_config('detel.event', $1, true)", ev.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        object args;
+        long machine;
+        if (act == "scrap.close" || act == "scrap.delete")
+        {
+            var id = Num(p, "id", 1, long.MaxValue);
+            var s = (await c.Rows("SELECT machine_id, name, n, file FROM scrap WHERE id = $1 AND closed_at IS NULL", r => (M: r.GetInt64(0), Name: r.GetString(1), N: r.GetInt32(2), File: r.GetString(3)), id)).FirstOrDefault();
+            if (s.M == 0) throw new Refused("notFound", null, 404);
+            machine = s.M;
+            if (act == "scrap.close") await c.Exec("UPDATE scrap SET closed_by = $2, closed_at = now() WHERE id = $1", id, who.Name);
+            else await c.Exec("DELETE FROM scrap WHERE id = $1", id);
+            args = new { part = s.Name, n = s.N, sheet = Path.GetFileNameWithoutExtension(s.File) };
+        }
+        else
+        {
+            machine = Num(p, "machine", 1, long.MaxValue);
+            var m = await Machines.One(c, machine);
+            if (m.Kind == "bend") throw new Refused("badRequest");
+            args = act == "job.order" ? await Order(c, machine, p) : await OnSheet(c, who, m, act, p);
+        }
+        await c.Exec("UPDATE event SET args = $2, machine_id = $3 WHERE id = $1", ev, Json.Of(args), machine);
+        await tx.CommitAsync();
+        live.Bump();
+        return ev;
+    }
+
+    private static async Task<object> Order(NpgsqlConnection c, long machine, JsonElement p)
+    {
+        var job = Str(p, "job", 300);
+        if (!p.TryGetProperty("jobs", out var l) || l.ValueKind != JsonValueKind.Array || l.GetArrayLength() is 0 or > 3000 || l.EnumerateArray().Any(x => x.ValueKind != JsonValueKind.String)) throw new Refused("badRequest");
+        var jobs = l.EnumerateArray().Select(x => Texts.Plain(x)).Distinct().ToArray();
+        await c.Exec("DELETE FROM job_order WHERE machine_id = $1 AND NOT job = ANY($2)", machine, jobs);
+        await c.Exec("""
+            INSERT INTO job_order (machine_id, job, sort) SELECT $1, j, n FROM unnest($2::text[]) WITH ORDINALITY x(j, n) WHERE NOT EXISTS (SELECT 1 FROM job_order o WHERE o.machine_id = $1 AND o.job = j)
+            """, machine, jobs);
+        await c.Exec("UPDATE job_order o SET sort = n FROM unnest($2::text[]) WITH ORDINALITY x(j, n) WHERE o.machine_id = $1 AND o.job = j AND o.sort <> n", machine, jobs);
+        return new { job };
+    }
+
+    private async Task<object> OnSheet(NpgsqlConnection c, Who who, Machines.Machine m, string act, JsonElement p)
+    {
+        var s = await Sheet(c, who, m.Id, Str(p, "file", 300));
+        Task Set(string state, int done, int? step = null, int? steps = null, string? why = null) =>
+            c.Exec("UPDATE sheet SET state = $2, done = $3, step = $4, steps = $5, why = $6, user_name = $7, at = now() WHERE id = $1", s.Id, state, done, step, steps, why, who.Name);
+        switch (act)
+        {
+            case "sheet.run":
+                if (s.State == "cut") throw new Refused("isCut");
+                // one sheet at a time lies on the machine
+                await c.Exec("UPDATE sheet SET state = 'wait' WHERE machine_id = $1 AND state = 'run' AND id <> $2", m.Id, s.Id);
+                await c.Exec("UPDATE sheet SET state = 'run', why = NULL, user_name = $2, at = now() WHERE id = $1", s.Id, who.Name);
+                return new { sheet = s.Label };
+            case "sheet.hold":
+                if (s.State == "cut") throw new Refused("isCut");
+                var why = Str(p, "why", 80);
+                await c.Exec("UPDATE sheet SET state = 'hold', why = $2, user_name = $3, at = now() WHERE id = $1", s.Id, why, who.Name);
+                return new { sheet = s.Label, why };
+            case "sheet.wait":
+                if (s.State is not ("run" or "hold")) throw new Refused("notFound", null, 404);
+                await c.Exec("UPDATE sheet SET state = 'wait', why = NULL, user_name = $2, at = now() WHERE id = $1", s.Id, who.Name);
+                return new { sheet = s.Label };
+            case "sheet.cut":
+                // the number the tablet has seen: a second press, or another tablet, must not count one sheet twice
+                if (s.State == "cut" || Num(p, "done", 0, 100_000) != s.Done) throw new Refused("isCut");
+                var n = s.Done + 1;
+                await Set(n >= s.Times ? "cut" : s.State == "hold" ? "wait" : s.State, n);
+                return new { sheet = s.Label, n, of = s.Times };
+            case "sheet.uncut":
+                if (s.Done == 0) throw new Refused("notFound", null, 404);
+                await Set("wait", s.Done - 1);
+                return new { sheet = s.Label };
+            case "sheet.part":
+                if (s.State == "cut") throw new Refused("isCut");
+                int steps = (int)Num(p, "steps", 1, 1_000_000), step = (int)Num(p, "step", 0, steps);
+                await c.Exec("UPDATE sheet SET step = $2, steps = $3, user_name = $4, at = now() WHERE id = $1", s.Id, step == 0 ? null : step, step == 0 ? null : steps, who.Name);
+                return new { sheet = s.Label, step, steps };
+            case "scrap.add":
+                string name = Str(p, "part", 300), reason = Str(p, "why", 80);
+                var k = (int)Num(p, "n", 1, 10_000);
+                await c.Exec("INSERT INTO scrap (machine_id, file, name, n, why, user_name) VALUES ($1, $2, $3, $4, $5, $6)", m.Id, Str(p, "file", 300), name, k, reason, who.Name);
+                return new { sheet = s.Label, part = name, n = k, why = reason };
+            default: throw new Refused("badRequest");
+        }
+    }
+
+    /// <summary>Takes one act back: the one the tablet has just done, or one chosen in the history. Refused when something else came after it.</summary>
+    public async Task Undo(Who who, long ev)
+    {
+        await using var c = await ds.OpenConnectionAsync();
+        await using var tx = await c.BeginTransactionAsync();
+        await c.Exec("SELECT pg_advisory_xact_lock(7302)");
+        var e = (await c.Rows("SELECT act, args::text, machine_id FROM event WHERE id = $1 AND undoable AND NOT undone", r => (Act: r.GetString(0), Args: r.GetString(1), M: r.Long(2)), ev)).FirstOrDefault();
+        if (e.Act is null) throw new Refused("nothingToUndo");
+        try { if (!await c.One<bool>("SELECT undo_event($1)", ev)) throw new Refused("undoLater"); }
+        catch (PostgresException x) when (x.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation) { throw new Refused("undoLater"); }
+        await c.Exec("INSERT INTO event (user_id, user_name, act, machine_id, args, undoable) VALUES ($1, $2, 'undo', $3, $4, false)", who.Id, who.Name, e.M, new Json($"{{\"act\":{JsonSerializer.Serialize(e.Act)},\"args\":{e.Args}}}"));
+        await tx.CommitAsync();
+        live.Bump();
+    }
+
+    // ---- what everybody sees -------------------------------------------------------------------------------------
+    private sealed record Row(long Machine, string File, string Hash, string State, int Done, int? Step, int? Steps, string? Why, string Info, string By, DateTime At);
+
+    private async Task<object> State(NpgsqlConnection c)
+    {
+        var machines = await Machines.All(c);
+        var rows = await c.Rows("SELECT machine_id, file, hash, state, done, step, steps, why, info::text, user_name, at FROM sheet WHERE state <> 'cut' OR at > now() - interval '90 days' ORDER BY at DESC LIMIT 5000",
+            r => new Row(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4), r.IsDBNull(5) ? null : r.GetInt32(5), r.IsDBNull(6) ? null : r.GetInt32(6), r.Str(7), r.GetString(8), r.GetString(9), r.GetDateTime(10)));
+        var of = rows.ToDictionary(r => (r.Machine, r.File));
+        var sheets = new List<object>();
+        object View(long m, Programs.Prog p, Row? r, bool gone) => new
+        {
+            m, p.File, p.Job, p.No, p.At, p.Mat, p.T, p.W, p.H, p.Times, p.Nest, p.Parts,
+            state = r?.State ?? "wait", done = r?.Done ?? 0, r?.Step, r?.Steps, r?.Why, by = r?.By, when = r?.At, gone,
+        };
+        foreach (var m in machines.Where(m => m.Kind != "bend"))
+        {
+            var old = DateTime.UtcNow.AddDays(-m.Days);
+            var here = new HashSet<string>();
+            foreach (var p in programs.Of(m.Id).List)
+            {
+                here.Add(p.File);
+                var r = of.GetValueOrDefault((m.Id, p.File));
+                if (r?.Hash != p.Hash) r = null;
+                if (r is not null || p.At >= old) sheets.Add(View(m.Id, p, r, false));
+            }
+            // cut, and the program was taken out of the folder since
+            foreach (var r in rows.Where(r => r.Machine == m.Id && r.State == "cut" && !here.Contains(r.File)))
+                if (JsonSerializer.Deserialize<Programs.Prog>(r.Info, JsonSerializerOptions.Web) is { } p) sheets.Add(View(m.Id, p, r, true));
+        }
+        return new
+        {
+            machines = machines.Select(m => new { m.Id, m.Name, m.Kind, error = m.Kind == "bend" ? null : programs.Of(m.Id).Error }),
+            sheets,
+            queue = await c.Rows("SELECT machine_id, job, sort FROM job_order ORDER BY machine_id, sort", r => new { m = r.GetInt64(0), job = r.GetString(1), sort = r.GetInt32(2) }),
+            scrap = await c.Rows("SELECT id, machine_id, file, name, n, why, user_name, at FROM scrap WHERE closed_at IS NULL ORDER BY at DESC LIMIT 1000", r => new { id = r.GetInt64(0), m = r.GetInt64(1), file = r.GetString(2), name = r.GetString(3), n = r.GetInt32(4), why = r.GetString(5), by = r.GetString(6), at = r.GetDateTime(7) }),
+            orders = await c.One<string>("SELECT count(*) || '-' || coalesce(extract(epoch FROM max(read_at))::text, '') || '-' || coalesce(sum(place), 0) FROM ord"),
+            kos = await c.Setting("kos.url") is not null, drawings = await c.Setting("drawings.root") is not null,
+        };
+    }
+
+    public record UndoRequest(long Event);
+
+    public static void MapWork(WebApplication app)
+    {
+        app.MapGet("/api/state", async (Work w, NpgsqlDataSource ds) => { await using var c = await ds.OpenConnectionAsync(); return Results.Ok(await w.State(c)); });
+        app.MapGet("/api/live", (HttpContext x, Live l, IHostApplicationLifetime life) => l.Stream(x, life.ApplicationStopping));
+        app.MapPost("/api/do", async (JsonElement p, HttpContext x, Work w) => x.CanRun() ? Results.Ok(new { id = await w.Do(x.Who(), p) }) : throw new Refused("viewOnly", null, 403));
+        app.MapPost("/api/undo", async (UndoRequest u, HttpContext x, Work w) =>
+        {
+            if (!x.CanRun()) throw new Refused("viewOnly", null, 403);
+            await w.Undo(x.Who(), u.Event);
+            return Results.NoContent();
+        });
+        app.MapPost("/api/look", async (Programs p, CancellationToken ct) => { await p.Look(ct); return Results.NoContent(); });
+        app.MapGet("/api/history", async (long? before, NpgsqlDataSource ds) =>
+        {
+            await using var c = await ds.OpenConnectionAsync();
+            return Results.Text(await c.One<string>("""
+                SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY id DESC), '[]')::text FROM (
+                  SELECT e.id, e.at, e.user_name AS "by", e.act, e.args, e.undone, e.undoable, m.name AS machine FROM event e LEFT JOIN machine m ON m.id = e.machine_id WHERE $1 = 0 OR e.id < $1 ORDER BY e.id DESC LIMIT 100) e
+                """, before ?? 0), "application/json");
+        });
+    }
+}

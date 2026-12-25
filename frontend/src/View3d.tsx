@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ApiError } from "./api";
+import { errorText, useDetel } from "./ctx";
+import { kindOf } from "./device";
+import { fileUrl } from "./draw/sheet";
+import { Icon } from "./icons";
+import { bendsN, num, partName, pcs } from "./logic";
+import { at as place, dirOf, fillPiece, ID, newZView, traceSeen, type B3, type E3, type F3, type Mat } from "./step/bodies";
+import type { V3 } from "./step/step";
+import type { ZView } from "./step/zbuf";
+import { ZoomButtons } from "./Stage";
+
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a: V3) => Math.hypot(...a), unit = (a: V3) => mul(a, 1 / (len(a) || 1));
+type P = [number, number];
+const far = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+interface Item { b: B3; m: Mat; g: number; lo: V3; hi: V3; c: V3; faces: { f: F3; pieces: { loops: V3[][]; n: V3 }[] }[]; edges: { e: E3; pts: V3[] }[] }
+interface Scene { items: Item[]; whole: boolean; c: V3; size: number }
+interface Cam { yaw: number; pitch: number; zoom: number; ox: number; oy: number }
+/** what was tapped with the measuring tool */
+interface Pick3 { q: number; fi?: number; ei?: number; k: "line" | "circle" | F3["kind"]; at: V3; n?: V3; r?: number; full?: boolean; pts?: V3[] }
+const TINT = [[176, 200, 214], [190, 208, 178], [214, 200, 170], [200, 188, 214], [176, 210, 204], [216, 188, 186], [186, 190, 200], [206, 212, 176]];
+const VIEWS = [["iso", -0.7, 0.5], ["front", 0, 0], ["rear", Math.PI, 0], ["left", Math.PI / 2, 0], ["right", -Math.PI / 2, 0], ["top", 0, 1.55], ["bottom", 0, -1.55]] as const;
+const ISO: Cam = { yaw: -0.7, pitch: 0.5, zoom: 1, ox: 0, oy: 0 };
+
+// ---- reading a file, beside the page ----
+const seen = new Map<string, B3[]>();
+async function bodiesOf(key: string, text: () => Promise<string>): Promise<B3[]> {
+  const had = seen.get(key);
+  if (had) return had;
+  const src = await text(), w = new Worker(new URL("./step/worker.ts", import.meta.url), { type: "module" });
+  try {
+    const b = await new Promise<B3[]>((ok, no) => { w.onmessage = (e: MessageEvent<{ bodies?: B3[]; error?: string }>) => (e.data.bodies?.length ? ok(e.data.bodies) : no(new ApiError(0, "badStep"))); w.onerror = () => no(new ApiError(0, "badStep")); w.postMessage(src); });
+    seen.set(key, b); if (seen.size > 6) seen.delete(seen.keys().next().value!);
+    return b;
+  } finally { w.terminate(); }
+}
+const orderText = async (ord: number, name: string) => { const r = await fetch(fileUrl(ord, name)).catch(() => { throw new ApiError(0, "network"); }); if (!r.ok) throw new ApiError(r.status, "fileGone"); return r.text(); };
+
+function sceneOf(bodies: B3[], only: number | null): Scene {
+  const pieces = bodies.reduce((n, b) => n + b.places.length, 0), whole = only === null && pieces > 1;
+  const items = bodies.flatMap((b, g): Item[] => (only !== null && only !== g ? [] : (whole ? b.places : [ID]).map((m) => {
+    const edges = b.edges.map((e) => ({ e, pts: e.pts.map((a) => place(m, a)) })), lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9];
+    for (const e of edges) for (const q of e.pts) for (let i = 0; i < 3; i++) { if (q[i] < lo[i]) lo[i] = q[i]; if (q[i] > hi[i]) hi[i] = q[i]; }
+    return { b, m, g, lo, hi, c: mul(add(lo, hi), 0.5), edges, faces: b.faces.map((f) => ({ f, pieces: f.pieces.map((p) => ({ loops: p.loops.map((l) => l.map((a) => place(m, a))), n: dirOf(m, p.n) })) })) };
+  })));
+  const lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9];
+  for (const q of items) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], q.lo[i]); hi[i] = Math.max(hi[i], q.hi[i]); }
+  return { items, whole, c: mul(add(lo, hi), 0.5), size: Math.max(1, len(sub(hi, lo))) };
+}
+
+/** 3D models of an order, or one opened from the device: turned with one finger, measured, taken apart. */
+export function View3d({ ord, files, own, close, hasDrawing, openDrawing, children }: { ord: number; files: string[]; own: File | null; close: () => void; hasDrawing: (no: string) => boolean; openDrawing: (no: string) => void; children: ReactNode }) {
+  const { t, ask, ix } = useDetel(), [name, setName] = useState(files[0] ?? ""), [bodies, setBodies] = useState<B3[] | null>(null), [bad, setBad] = useState("");
+  const [only, setOnly] = useState<number | null>(null), [sel, setSel] = useState<number | null>(null), [apart, setApart] = useState(false), [tool, setTool] = useState<"spin" | "meas">("spin"), [picks, setPicks] = useState<Pick3[]>([]);
+  const box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), [size, setSize] = useState({ w: 0, h: 0 }), [cam, setCam] = useState<Cam>(ISO), fitNow = useRef(true), [quick, setQuick] = useState(false), rest = useRef(0);
+  const down = useRef(new Map<number, P>()), ges = useRef<{ g: "tap" | "turn" | "two"; at: P; d?: number; pan?: boolean } | null>(null), zv = useRef<ZView | null>(null), ids = useRef<[number, number][]>([]), img = useRef(document.createElement("canvas"));
+  useEffect(() => { if (files.length && !files.includes(name)) setName(files[0]); }, [files, name]);
+  useEffect(() => {
+    let off = false;
+    setBodies(null); setBad(""); setOnly(null); setSel(null); setApart(false); setPicks([]); setTool("spin");
+    if (!own && !name) return;
+    const key = own ? `own|${own.name}|${own.size}|${own.lastModified}` : `${ord}|${name}`;
+    bodiesOf(key, () => (own ? own.text() : orderText(ord, name))).then((b) => { if (!off) { fitNow.current = true; setCam(ISO); setBodies(b); } }).catch((e: unknown) => { if (!off) setBad(errorText(e)); });
+    return () => { off = true; };
+  }, [ord, name, own]);
+  const sc = useMemo(() => (bodies ? sceneOf(bodies, only) : null), [bodies, only]);
+  useEffect(() => { const b = box.current!, r = new ResizeObserver(() => { setSize({ w: b.clientWidth, h: b.clientHeight }); fitNow.current = true; }); r.observe(b); return () => r.disconnect(); }, []);
+
+  // ---- the picture ----
+  const W = size.w, H = size.h, side = W > 620 ? 62 : 0;
+  const off = useCallback((q: Item): V3 => (apart && sc?.whole ? mul(sub(q.c, sc.c), 0.7) : [0, 0, 0]), [apart, sc]);
+  const view = useMemo(() => {
+    if (!sc || !W || !H) return null;
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), base = (Math.min(W - side, H - 50) * 0.92) / sc.size, s = base * cam.zoom, X = (W - side) / 2 + cam.ox, Y = H / 2 + 22 + cam.oy, C = sc.c;
+    return { cy, sy, cp, sp, s, base, pr: (p: V3, o: V3): V3 => { const x = p[0] + o[0] - C[0], y = p[1] + o[1] - C[1], z = p[2] + o[2] - C[2], y1 = sy * x + cy * y; return [X + (cy * x - sy * y) * s, Y - (sp * y1 + cp * z) * s, cp * y1 - sp * z]; } };
+  }, [sc, cam, W, H, side]);
+  useEffect(() => {
+    if (!sc || !view || !fitNow.current) return;
+    fitNow.current = false;
+    let a = 1e9, b = -1e9, e = 1e9, f = -1e9;
+    for (const q of sc.items) { const o = off(q); for (let i = 0; i < 8; i++) { const p = [0, 1, 2].map((k) => (i >> k & 1 ? q.hi[k] : q.lo[k]) + o[k] - sc.c[k]) as V3, u = view.cy * p[0] - view.sy * p[1], v = -(view.sp * (view.sy * p[0] + view.cy * p[1]) + view.cp * p[2]); a = Math.min(a, u); b = Math.max(b, u); e = Math.min(e, v); f = Math.max(f, v); } }
+    const s = Math.min((W - side - 50) / (b - a || 1), (H - 100) / (f - e || 1));
+    setCam((c) => ({ ...c, zoom: s / view.base, ox: (-(a + b) / 2) * s, oy: (-(e + f) / 2) * s }));
+  });
+  useEffect(() => {
+    const c = cv.current!, dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+    const g = c.getContext("2d")!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    if (!sc || !view || fitNow.current) return;
+    const { cy, sy, cp, sp, pr } = view, z = (zv.current = newZView(W, H, quick ? Math.min(1, dpr * 0.6) : Math.max(1.5, dpr), zv.current)), eps = Math.max(0.02, sc.size * 2e-4), l: [number, number][] = [];
+    sc.items.forEach((q, qi) => {
+      const o = off(q), chosen = sc.whole && sel !== null, dim = chosen && sc.items[sel].g !== q.g, base = chosen && !dim ? [242, 190, 48] : dim ? [205, 212, 214] : q.b.color ?? (sc.whole ? TINT[q.g % TINT.length] : [190, 203, 209]);
+      q.faces.forEach((f, fi) => {
+        const col = picks.some((p) => p.q === qi && p.fi === fi) ? [226, 120, 190] : base;
+        for (const p of f.pieces) {
+          const n = p.n, x = cy * n[0] - sy * n[1], y = sy * n[0] + cy * n[1], k = 0.42 + 0.58 * Math.abs(x * -0.29 + (cp * y - sp * n[2]) * -0.83 + (sp * y + cp * n[2]) * 0.48);
+          fillPiece(z, p.loops.map((a) => a.map((v) => pr(v, o))), l.length, [col[0] * k, col[1] * k, col[2] * k]); l.push([qi, fi]);
+        }
+      });
+    });
+    ids.current = l;
+    const im = img.current;
+    if (im.width !== z.w || im.height !== z.h) { im.width = z.w; im.height = z.h; }
+    im.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(z.rgba), z.w, z.h), 0, 0); g.drawImage(im, 0, 0, W, H);
+    const A = new Path2D();
+    for (const q of sc.items) { const o = off(q); for (const e of q.edges) traceSeen(z, e.pts.map((v) => pr(v, o)), eps, A, null); }
+    g.lineJoin = g.lineCap = "round"; g.strokeStyle = "#2b3a40"; g.lineWidth = 1.1; g.stroke(A); g.strokeStyle = "#c2188f";
+    for (const p of picks) if (p.pts) { const o = off(sc.items[p.q]); g.lineWidth = 5; g.beginPath(); p.pts.forEach((v, i) => { const a = pr(v, o); if (i) g.lineTo(a[0], a[1]); else g.moveTo(a[0], a[1]); }); g.stroke(); }
+    if (picks.length === 2) { const [a, b] = picks.map((p) => pr(p.at, off(sc.items[p.q]))); g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]); }
+  }, [sc, view, sel, picks, off, quick, W, H]);
+  // coarse while it moves, sharp when it rests
+  const moving = () => { setQuick(true); clearTimeout(rest.current); rest.current = window.setTimeout(() => setQuick(false), 170); };
+  const zoom = (q: P, f: number, to = q) => { moving(); setCam((c) => { const X = (W - side) / 2, Y = H / 2 + 22, z = Math.max(0.2, Math.min(c.zoom * f, 80)), k = z / c.zoom; return { ...c, zoom: z, ox: to[0] - X - (q[0] - X - c.ox) * k, oy: to[1] - Y - (q[1] - Y - c.oy) * k }; }); };
+
+  // ---- fingers, pen, mouse ----
+  const here = (e: { clientX: number; clientY: number }): P => { const r = box.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  /** what is under a point; when measuring, an edge near it comes first */
+  const under = (q: P, reach: number): Pick3 | null => {
+    const z = zv.current;
+    if (!z || !sc || !view) return null;
+    const deep = (x: number, y: number) => { const c = Math.floor(x * z.k), r = Math.floor(y * z.k); return c < 0 || r < 0 || c >= z.w || r >= z.h ? Infinity : z.z[r * z.w + c]; };
+    if (tool === "meas") {
+      let best: [number, number] | null = null, bd = reach;
+      sc.items.forEach((it, qi) => { const o = off(it); it.edges.forEach((e, ei) => {
+        let a: V3 | null = null;
+        for (const v of e.pts) {
+          const b = view.pr(v, o);
+          if (a) {
+            const dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), x = a[0] + dx * u, y = a[1] + dy * u, d = far(q, [x, y]);
+            if (d < bd && a[2] + (b[2] - a[2]) * u <= Math.max(...[[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].map(([i, j]) => deep(x + i, y + j))) + sc.size * 0.004) { bd = d; best = [qi, ei]; }
+          }
+          a = b;
+        }
+      }); });
+      if (best) { const [qi, ei] = best as [number, number], it = sc.items[qi], e = it.edges[ei]; return { q: qi, ei, k: e.e.arc ? "circle" : "line", at: e.e.arc ? place(it.m, e.e.arc.c) : mul(add(e.pts[0], e.pts[e.pts.length - 1]), 0.5), r: e.e.arc?.r, full: e.e.full, pts: e.pts }; }
+    }
+    const c = Math.floor(q[0] * z.k), r = Math.floor(q[1] * z.k);
+    if (c < 0 || r < 0 || c >= z.w || r >= z.h || z.id[r * z.w + c] < 0) return null;
+    const [qi, fi] = ids.current[z.id[r * z.w + c]], it = sc.items[qi], f = it.faces[fi], l = f.pieces[0].loops[0];
+    return { q: qi, fi, k: f.f.kind, at: f.f.kind === "cyl" ? place(it.m, f.f.c!) : mul(l.reduce(add, [0, 0, 0]), 1 / l.length), n: f.pieces[0].n, r: f.f.r };
+  };
+  const up = (e: React.PointerEvent) => {
+    if (!down.current.delete(e.pointerId)) return;
+    const g = ges.current;
+    ges.current = g?.g === "two" && down.current.size ? { g: "turn", at: here(e) } : null;
+    if (g?.g !== "tap" || e.type === "pointercancel") return;
+    const k = kindOf(e.nativeEvent), p = under(g.at, k === "touch" ? 20 : k === "pen" ? 12 : 9);
+    if (tool === "meas") { if (p) setPicks((l) => { const i = l.findIndex((o) => o.q === p.q && o.fi === p.fi && o.ei === p.ei); return i >= 0 ? l.filter((_, n) => n !== i) : l.length === 2 ? [p] : [...l, p]; }); }
+    else if (sc?.whole) setSel(p && sel !== p.q ? p.q : null);
+  };
+  useEffect(() => { const b = cv.current!, wheel = (e: WheelEvent) => { e.preventDefault(); zoom(here(e), Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }; b.addEventListener("wheel", wheel, { passive: false }); return () => b.removeEventListener("wheel", wheel); });
+
+  // ---- what was measured ----
+  const measured = (): string => {
+    const [a, b] = picks, one = (p: Pick3) => p.k === "line" ? t("3.edge", { v: num(len(sub(p.pts![0], p.pts![p.pts!.length - 1]))) }) : p.k === "circle" ? (p.full ? t("3.circle", { v: num(p.r! * 2) }) : t("3.arc", { v: num(p.r!) })) : p.k === "cyl" ? t("3.cyl", { v: num(p.r!), d: num(p.r! * 2) }) : t("3.plane");
+    if (!a) return t("3.hint");
+    if (!b) return `${one(a)} ${t("3.second")}`;
+    const dir = (p: Pick3) => sub(p.pts![p.pts!.length - 1], p.pts![0]), D = sub(b.at, a.at), deg = (x: number) => (Math.acos(Math.max(-1, Math.min(1, x))) * 180) / Math.PI;
+    if (a.k === "plane" && b.k === "plane") { const c = dot(a.n!, b.n!); if (Math.abs(c) > 0.9999) return t("3.planes", { v: num(Math.abs(dot(D, a.n!))) }); const g = deg(c); return t("3.planesA", { v: num(180 - g), b: num(g) }); }
+    const pl = a.k === "plane" ? a : b.k === "plane" ? b : null, o = pl === a ? b : a;
+    if (pl && (o.k !== "line" || Math.abs(dot(unit(dir(o)), pl.n!)) < 0.001)) return t("3.toPlane", { v: num(Math.abs(dot(sub(o.at, pl.at), pl.n!))) });
+    if (a.k === "line" && b.k === "line") { const x = unit(dir(a)), c = Math.abs(dot(x, unit(dir(b)))); return c > 0.9999 ? t("3.edges", { v: num(len(sub(D, mul(x, dot(D, x))))) }) : t("3.edgesA", { v: num(deg(c)) }); }
+    return t(a.k !== "line" && b.k !== "line" ? "3.centers" : "3.middles", { v: num(len(D)) });
+  };
+  const chosen = sc?.whole && sel !== null ? sc.items[sel] : null, one = sc && !sc.whole ? sc.items[0]?.b : null, isThin = one?.t;
+  const groups = sc?.whole ? [...new Map(sc.items.map((q, i) => [q.g, i] as const).reverse())].reverse().map(([g, i]) => ({ g, i, b: sc.items[i].b, n: sc.items.filter((q) => q.g === g).length })) : [];
+  const no = (b: B3) => partName(b.name).no, can = !!chosen && hasDrawing(no(chosen.b));
+  return (
+    <>
+      <nav id="tools" aria-label={t("tools")}>{children}{sc && <><button aria-pressed={tool === "spin"} onClick={() => { setTool("spin"); setPicks([]); }}><Icon n="spin" />{t("3.turn")}</button><button aria-pressed={tool === "meas"} onClick={() => setTool("meas")}><Icon n="dim" />{t("t.dim")}</button>
+        <button onClick={() => ask(t("3.view"), "", VIEWS.map(([k, yaw, pitch]) => ({ t: t(`v.${k}`), icon: "eye", run: () => { fitNow.current = true; setCam({ ...ISO, yaw, pitch }); } })))}><Icon n="eye" />{t("3.view")}</button>
+        {sc.whole && <button aria-pressed={apart} onClick={() => { fitNow.current = true; setApart(!apart); setCam((c) => ({ ...c })); }}><Icon n="burst" />{t("3.apart")}</button>}</>}</nav>
+      <section id="stage" ref={box}>
+        <canvas ref={cv} aria-hidden="true" onContextMenu={(e) => e.preventDefault()}
+          onPointerDown={(e) => { const q = here(e); cv.current!.setPointerCapture(e.pointerId); down.current.set(e.pointerId, q); if (down.current.size === 2) { const [a, b] = [...down.current.values()]; ges.current = { g: "two", d: Math.max(20, far(a, b)), at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; } else if (down.current.size === 1) ges.current = { g: "tap", at: q, pan: e.button > 0 || e.shiftKey }; }}
+          onPointerMove={(e) => {
+            const o = down.current.get(e.pointerId), g = ges.current;
+            if (!o || !g) return;
+            const q = here(e); down.current.set(e.pointerId, q);
+            if (g.g === "two") { const [a, b] = [...down.current.values()], d = Math.max(20, far(a, b)), m: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; zoom(g.at, d / g.d!, m); ges.current = { ...g, d, at: m }; return; }
+            if (g.g === "tap") { if (far(q, g.at) <= (kindOf(e.nativeEvent) === "mouse" ? 4 : 9)) return; ges.current = { ...g, g: "turn" }; }
+            const dx = q[0] - o[0], dy = q[1] - o[1], pan = g.pan;
+            moving(); setCam((c) => (pan ? { ...c, ox: c.ox + dx, oy: c.oy + dy } : { ...c, yaw: c.yaw + dx * 0.009, pitch: Math.max(-1.55, Math.min(1.55, c.pitch + dy * 0.009)) }));
+          }} onPointerUp={up} onPointerCancel={up} />
+        <ZoomButtons t={t} zoom={(f) => { if (f) zoom([(W - side) / 2, H / 2], f); else { fitNow.current = true; setCam((c) => ({ ...c })); } }} />
+        <div id="src" className="in">{own && <button className="btn" onClick={close}><Icon n="x" />{t("closeFile")}</button>}{!own && files.length > 1 && <select aria-label={t("file")} value={name} onChange={(e) => setName(e.target.value)}>{files.map((f) => <option key={f}>{f}</option>)}</select>}
+          {only !== null && bodies && <button className="btn" onClick={() => { fitNow.current = true; setOnly(null); setPicks([]); setSel(null); }}><Icon n="back" />{t("3.back")}</button>}</div>
+        {(bad || !sc) && <p className="empty over">{bad || t("reading3d")}</p>}
+      </section>
+      {sc && <div id="strip">{sc.whole ? groups.map(({ g, i, b, n }) => <button key={g} className="pc r" aria-pressed={chosen?.g === g} onClick={() => { setTool("spin"); setPicks([]); setSel(chosen?.g === g ? null : i); }}><b>{b.name}</b><span>{[pcs(n), ix.find(b.name, null)?.d.name, b.t ? `${num(b.t)} mm` : "", b.bends.length ? bendsN(b.bends.length) : ""].filter(Boolean).join(" · ")}</span></button>)
+        : one && <><div className="pc r"><b>{isThin ? t("3.thick", { v: num(one.t!) }) : one.name}</b><span>{isThin ? (one.bends.length ? bendsN(one.bends.length) : t("3.noBends")) : t("3.notSheet")}</span></div>{one.bends.map((x, i) => <div key={i} className="pc r"><b>{i + 1}. {num(x.a)}° {t(x.up ? "3.up" : "3.down")}</b><span>{t("3.bend", { r: num(x.r), l: num(x.l, 0) })}</span></div>)}</>}</div>}
+      <footer id="foot">{tool === "meas" ? <><p role="status">{measured()}</p>{picks.length > 0 && <button className="btn" onClick={() => setPicks([])}>{t("clear")}</button>}</>
+        : chosen ? <><p><b>{chosen.b.name}</b> {ix.find(chosen.b.name, null)?.d.name}</p><button className="btn" onClick={() => { fitNow.current = true; setOnly(chosen.g); setSel(null); setApart(false); }}><Icon n="cube" />{t("3.only")}</button>{can && <button className="btn main" onClick={() => openDrawing(no(chosen.b))}><Icon n="draw" />{t("openDrawing")}</button>}</>
+          : <p className="sm">{t("3.move")} {sc?.whole && t("3.tap")}</p>}</footer>
+    </>
+  );
+}

@@ -1,0 +1,10 @@
+.env
+node_modules/
+bin/
+obj/
+dist/
+*.log
+backend/src/Detel.Api/wwwroot/
+tests/shots/
+__pycache__/
+tests/report/

@@ -1,0 +1,105 @@
+# Every push: build and test. Run by hand (Actions -> Build -> Run workflow, on main), when the owner gives the go: also a
+# release of the version in Detel.Api.csproj. A version that is out already is never replaced.
+# The tests run against the package itself, installed with INSTALLATION GUIDE/install.sh, so what is published is what was tested.
+name: Build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    # 26.04 is what the owner's server runs (PostgreSQL 18); 24.04 so that the older one keeps working
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-26.04, ubuntu-24.04] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.server.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Web pages
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: Server (self-contained)
+        id: server
+        run: |
+          v=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' backend/src/Detel.Api/Detel.Api.csproj)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          dotnet publish backend/src/Detel.Api -c Release -r linux-x64 --self-contained true -p:DebugType=none -p:SourceRevisionId=$GITHUB_SHA -o out/detel/program
+          cp packaging/config.example.json packaging/detel.service out/detel/
+          mkdir out/detel/risbe && cp risbe/risba.py risbe/setup.sh out/detel/risbe/
+          cp "INSTALLATION GUIDE/"{update,https,folder}.sh out/detel/
+          tar czf out/detel-server-linux.tar.gz -C out detel
+          ls -la out
+      - name: Install it as on a real server
+        run: sudo DETEL_URL=file://$PWD/out/detel-server-linux.tar.gz bash "INSTALLATION GUIDE/install.sh"
+      - name: What it runs on
+        run: |
+          . /etc/os-release; echo "$PRETTY_NAME"; sudo -u postgres psql -tAc "SELECT version()"; /opt/detel/risbe-env/bin/python --version
+      - name: Texts, icons and what must stay out of a public repository
+        run: python3 tests/static_test.py
+      - name: Test the server
+        run: |
+          pip install --quiet --break-system-packages ezdxf==1.4.5 playwright
+          sudo install -d -o $USER /srv/detel-test /srv/detel-test/a /srv/detel-test/b
+          python3 tests/fake_kos.py 8099 & sleep 1
+          DATA=/srv/detel-test/a python3 tests/api_test.py
+      - name: Backup, update, and everything still there
+        run: |
+          sudo detel-backup && sudo ls -la /var/backups/detel
+          n=$(sudo -u postgres psql -tAc "SELECT count(*) FROM event" detel)
+          sudo DETEL_URL=file://$PWD/out/detel-server-linux.tar.gz bash "INSTALLATION GUIDE/update.sh"
+          [ "$n" -gt 0 ] && [ "$n" = "$(sudo -u postgres psql -tAc "SELECT count(*) FROM event" detel)" ]
+      - name: Click through the web app
+        run: |
+          sudo systemctl stop detel && sudo -u postgres dropdb detel && sudo -u postgres createdb -O detel -E UTF8 -T template0 detel && sudo systemctl start detel
+          pkill -f fake_kos.py || true; sleep 1
+          python3 tests/fake_kos.py 8099 &
+          for i in $(seq 30); do curl -fs localhost:8097/api/health && break; sleep 1; done
+          DATA=/srv/detel-test/b CHROME=$(which google-chrome) python3 tests/ui_test.py
+      - name: HTTPS
+        run: |
+          pgrep -f fake_kos.py || (python3 tests/fake_kos.py 8099 & sleep 1)
+          sudo bash tests/https_test.sh
+      - name: Folders on another server
+        run: sudo bash tests/folder_test.sh
+      - name: Update, and a version that does not start
+        run: |
+          echo "ALTER TABLE machine ADD COLUMN only_in_the_test text;" > backend/src/Detel.Api/Data/900-test.sql
+          mkdir -p next/detel && cp -r out/detel/* next/detel/ && rm -rf next/detel/program
+          dotnet publish backend/src/Detel.Api -c Release -r linux-x64 --self-contained true -p:DebugType=none -p:Version=9.9.9 -o next/detel/program
+          rm backend/src/Detel.Api/Data/900-test.sql
+          sudo bash tests/update_test.sh "$PWD/next" "$PWD/out"
+      - name: Messages of the server
+        if: always()
+        run: sudo journalctl -u detel --no-pager | tail -60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "screenshots-${{ matrix.os }}", path: tests/shots, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-26.04'
+        with: { name: detel-server-linux, path: out/detel-server-linux.tar.gz }
+  release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: detel-server-linux, path: out }
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}", V: "${{ needs.build.outputs.version }}" }
+        run: |
+          v=$V
+          if gh release view "v$v" >/dev/null 2>&1; then echo "DETEL $v is out already: raise the version first"; exit 1; fi
+          awk -v h="## DETEL $v" 'index($0, h) == 1 {on = 1; next} on && /^## / {exit} on' CHANGES.md > notes.md
+          [ -s notes.md ] || { echo "CHANGES.md has no heading '## DETEL $v'"; exit 1; }
+          printf '\nInstalling and updating: see [INSTALLATION GUIDE](https://github.com/M0ti0n/DETEL/tree/main/INSTALLATION%%20GUIDE).\n' >> notes.md
+          gh release create "v$v" out/detel-server-linux.tar.gz --target "$GITHUB_SHA" --title "DETEL $v" --notes-file notes.md --latest

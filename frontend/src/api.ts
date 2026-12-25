@@ -1,0 +1,37 @@
+export type Kind = "laser" | "plasma" | "cnc" | "bend";
+/** error: the machine's folder cannot be read now, or none is set */
+export interface Machine { id: number; name: string; kind: Kind; error: string | null }
+export interface MachineSet { id: number; name: string; kind: Kind; dir: string; jobDir: string; ext: string; days: number }
+export interface Piece { name: string; n: number; order: string | null }
+export type SheetState = "wait" | "run" | "hold" | "cut";
+/** One NC program, that is one sheet; gone: cut, and the program was taken out of the folder since. */
+export interface Sheet {
+  m: number; file: string; job: string; no: number; at: string; mat: string; t: number; w: number; h: number; times: number; nest: boolean; parts: Piece[];
+  state: SheetState; done: number; step: number | null; steps: number | null; why: string | null; by: string | null; when: string | null; gone: boolean;
+}
+export interface Scrap { id: number; m: number; file: string; name: string; n: number; why: string; by: string; at: string }
+export interface State { machines: Machine[]; sheets: Sheet[]; queue: { m: number; job: string; sort: number }[]; scrap: Scrap[]; orders: string; kos: boolean; drawings: boolean }
+export interface Drawing { no: string; name: string; qty: number; parent: string; sheet: boolean }
+/** sklopi null: not read from KOS yet */
+export interface Order { id: number; number: string; name: string; customer: string; url: string; sklopi: { name: string; drawings: Drawing[] }[] | null }
+export interface Layout { w: number; h: number; parts: Record<string, { name: string; order: string; w: number; h: number; area: number; path: string }>; at: { id: string; x: number; y: number; a: number; m: boolean }[] }
+export interface Program { text: string; nest: Layout | null }
+export interface Ev { id: number; at: string; by: string; act: string; machine: string | null; args: Record<string, unknown>; undone: boolean; undoable: boolean }
+export type Role = "admin" | "operator" | "viewer";
+export interface User { id: number; name: string; role: Role; hasPassword: boolean; lastSignInAt: string | null; createdAt: string }
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string, public args?: Record<string, unknown>) { super(code); }
+}
+
+export async function api<R = void>(method: string, path: string, body?: unknown): Promise<R> {
+  let r: Response;
+  try {
+    r = await fetch("/api" + path, { method, headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch { throw new ApiError(0, "network"); }
+  if (r.status === 204) return undefined as R;
+  const j = await r.json().catch(() => null) as unknown;
+  if (r.ok) return j as R;
+  const e = j as { code?: string; args?: Record<string, unknown> } | null;
+  throw new ApiError(r.status, e?.code ?? "other", { ...e?.args, status: r.status });
+}

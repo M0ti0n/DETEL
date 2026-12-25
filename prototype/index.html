@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="sl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DETEL shop tablet prototype</title>
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#1b2a30,#e6ecee);--ink2:light-dark(#4f6168,#a9b8be);--line:light-dark(#d0dbdb,#3a474d);--floor:light-dark(#e3eae9,#141b1f);--plate:light-dark(#fff,#1e272c);--soft:light-dark(#f1f5f5,#273238);--top:light-dark(#7a1c40,#5e1431);--topd:light-dark(#5f1230,#430c22);--acc:light-dark(#7a1c40,#ff9dbd);--acct:light-dark(#f8e4eb,#46202f);--ok:light-dark(#2d6f1b,#8bd070);--okt:light-dark(#e2f2da,#22381b);--bad:light-dark(#b02a1a,#ff8c7d);--badt:light-dark(#fce5e1,#43201b);--warn:light-dark(#7a5600,#f3c74d);--warnt:light-dark(#fff1c4,#3d3110);--steel:light-dark(#c9d3d6,#39464c);--cond:"Barlow Semi Condensed",Barlow,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--floor);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--cond);font-weight:600}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:start;touch-action:manipulation}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #f2b705;outline-offset:1px}
+[hidden]{display:none!important}
+input[type=file]{display:none}
+svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn{min-height:52px;padding:6px 18px;border:1.5px solid var(--line);border-radius:10px;background:var(--plate);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:9px;text-align:center}.btn.main{background:var(--top);border-color:var(--top);color:#fff}.btn.go{background:light-dark(#2d6f1b,#3b8526);border-color:transparent;color:#fff;font-size:19px;padding-inline:26px}.btn[aria-pressed=true]{background:#f2b705;border-color:#f2b705;color:#3a2a00}.btn.sq{width:52px;padding:0}
+.sm{font-size:14px;color:var(--ink2)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{display:grid;height:100%;grid-template:auto minmax(0,1fr)/84px 330px minmax(0,1fr);grid-template-areas:"top top top" "rail list view"}
+#top{grid-area:top;display:flex;align-items:center;gap:10px;background:var(--top);color:#fff;padding:0 12px;min-height:58px}#top svg.bird{width:42px;height:42px;flex:none}#top .nm{font:600 20px var(--cond);letter-spacing:.08em}#top .sp{flex:1}#top .note{padding:4px 12px;border-radius:99px;background:#fff2;font-size:14px;white-space:nowrap}
+#top button,#menu>*{display:flex;align-items:center;gap:9px;height:46px;padding:0 15px;border-radius:9px;background:var(--topd);font-weight:600;white-space:nowrap}
+#rail{grid-area:rail;display:flex;flex-direction:column;gap:5px;padding:8px 6px;background:var(--plate);border-inline-end:1px solid var(--line)}
+#rail button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:84px;border-radius:11px;font:600 15px var(--cond);color:var(--ink2)}#rail button[aria-pressed=true]{background:var(--acct);color:var(--acc)}#rail svg{width:36px;height:36px}#rail b{position:absolute;top:5px;right:8px;min-width:22px;padding:0 6px;border-radius:11px;background:var(--top);color:#fff;font-size:14px;line-height:22px;text-align:center}
+#top #brand{background:none;padding:0 8px 0 0;height:52px}#brand[aria-expanded=true]{background:var(--topd)!important}
+#menu{position:fixed;left:10px;top:60px;z-index:8;min-width:260px;padding:7px;border-radius:12px;background:var(--plate);box-shadow:0 12px 36px #0006;color:var(--ink)}#menu>*{width:100%;gap:12px;min-height:54px;padding:0 13px;border-radius:9px;font-weight:600;cursor:pointer;align-items:center}#menu svg{color:var(--acc)}
+</style>
+<div id="app">
+<header id="top"><button id="brand" aria-haspopup="true" aria-expanded="false" aria-label="DETEL, meni"><svg class="bird" viewBox="0 0 400 400" aria-hidden="true"><rect width="400" height="400" rx="88" fill="#FCFCFB"/><path d="M296 44h44v312h-44z" fill="#0B0B0B"/><path d="M296 104l-20 14 20 14zM318 176v34M318 250v52" fill="#FCFCFB" stroke="#FCFCFB" stroke-width="7" stroke-linecap="round"/><path d="M150 92C166 60 204 50 226 70C246 88 246 116 238 140C228 172 252 204 244 248C238 286 214 312 184 322L142 368L138 312C96 282 96 226 122 184C138 158 138 118 150 92Z" fill="#0B0B0B"/><path d="M238 92L294 117L234 126Z" fill="#F2A900" stroke="#F2A900" stroke-width="6" stroke-linejoin="round"/><path d="M160 80C150 58 126 52 104 60C120 70 124 84 128 104C138 104 150 96 160 80Z" fill="#F2A900"/><circle cx="206" cy="96" r="13" fill="#F2A900"/><circle cx="206" cy="96" r="6.500" fill="#0B0B0B"/><path d="M146 200C140 236 150 268 178 290M172 206C168 232 174 252 194 268" fill="none" stroke="#FCFCFB" stroke-width="9" stroke-linecap="round"/><path d="M244 222L300 212M240 254L300 252" stroke="#F2A900" stroke-width="11" stroke-linecap="round"/></svg>
+<b class="nm">DETEL</b></button><span class="sp"></span><span class="note">Vzorčni podatki</span><button id="who"></button></header>
+<nav id="rail" aria-label="Meni"></nav>
+<style>
+#list{grid-area:list;background:var(--plate);border-inline-end:1px solid var(--line);overflow-y:auto;padding:12px;overscroll-behavior:contain}
+#list h2{font-size:21px;margin-bottom:8px}#list select,.srch input{width:100%;height:50px;border:1.5px solid var(--line);border-radius:10px;background:var(--plate);padding:0 13px;margin-bottom:9px;font-size:17px}#list select{font-weight:600}
+.job{margin:14px 0 6px;display:flex;justify-content:space-between;gap:8px;align-items:baseline;font:600 17px var(--cond)}.job span{font:500 14px Barlow,sans-serif;color:var(--ink2)}
+.gr{border:1.5px solid var(--line);border-radius:11px;overflow:hidden}.jr{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 12px;border-top:1px solid var(--line)}.jr:first-child{border:0}.jr b{font:600 20px var(--cond)}.jr>span.sm{flex:1}.jr[aria-current=true]{background:var(--acct);box-shadow:inset 5px 0 0 var(--acc)}.dr[aria-current=true]{border-color:var(--acc);background:var(--acct);box-shadow:inset 0 0 0 1px var(--acc)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:14px;font-weight:600;background:var(--soft);color:var(--ink2)}.pill.run{background:#f2b705;color:#3a2a00}.pill.cut{background:var(--okt);color:var(--ok)}.pill.hold,.pill.bad{background:var(--badt);color:var(--bad)}
+.sk{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:0 6px;border-top:1px solid var(--line);font:600 18px var(--cond)}.sk span{flex:1}.sk em{font:500 14px Barlow,sans-serif;color:var(--ink2)}.sk svg{transition:transform .15s}.sk[aria-expanded=true] svg{transform:rotate(90deg)}
+.dr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;width:100%;min-height:62px;padding:7px 12px;margin-bottom:6px;border:1.5px solid var(--line);border-radius:11px}.dr b{font:600 17px var(--cond)}.dr span{grid-row:2;color:var(--ink2);font-size:15px}.dr .pill{grid-row:1/3;grid-column:2}
+.srch{position:relative;display:block}.srch>svg{position:absolute;left:12px;top:12px;color:var(--ink2)}.srch input{padding:0 50px 0 46px}.srch input::-webkit-search-cancel-button{display:none}.srch button{position:absolute;right:1px;top:1px;width:48px;height:48px;display:grid;place-items:center}
+.seg{display:flex;margin-bottom:10px;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1 1 auto;min-height:46px;padding:0 5px;text-align:center;font:600 16px var(--cond);border-inline-start:1.5px solid var(--line)}.seg button:first-child{border:0}.seg button[aria-pressed=true]{background:var(--acct);color:var(--acc)}
+.chk{width:100%;margin-bottom:9px}#veil{display:none}
+</style>
+<aside id="list" aria-label="Seznam"></aside><div id="veil"></div>
+<style>
+#view{grid-area:view;display:grid;grid-template:auto minmax(0,1fr) auto auto/auto minmax(0,1fr);grid-template-areas:"head head" "tools stage" "strip strip" "foot foot"}
+#head{grid-area:head;display:flex;align-items:center;gap:8px;min-height:66px;padding:7px 10px;background:var(--plate);border-bottom:1px solid var(--line)}#head .t{flex:1}#head h2 .pill{font-family:Barlow,sans-serif;vertical-align:3px;margin-inline-start:6px}#head .btn.go{padding-inline:22px}.btn.rep{border-color:var(--bad);color:var(--bad)}#head h2{font-size:24px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#head p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tools{grid-area:tools;display:flex;flex-direction:column;gap:4px;padding:6px;background:var(--plate);border-inline-end:1px solid var(--line);overflow:auto}#tools:empty{display:none}#tools button{display:grid;place-items:center;align-content:center;gap:2px;width:78px;height:66px;flex:none;border-radius:10px;font:600 14px var(--cond);color:var(--ink2)}#tools button[aria-pressed=true]{background:var(--acct);color:var(--acc)}
+#stage{grid-area:stage;position:relative;overflow:hidden;background:var(--floor);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#stage>canvas{position:absolute;inset:0;width:100%;height:100%}
+#zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:7px}#zoom .btn{font-size:25px;box-shadow:0 2px 8px #0002}
+#src{position:absolute;left:10px;top:9px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:calc(100% - 20px)}#src .seg{margin:0;background:var(--plate)}#src .seg button{padding:0 16px}#src .btn{min-height:49px;padding:0 15px}#src .pill{padding:7px 13px;box-shadow:0 1px 5px #0002}
+#rep{position:absolute;inset:0;overflow:auto;padding:68px 12px 24px 12px;background:var(--floor);touch-action:pan-x pan-y;user-select:text;-webkit-user-select:text;overscroll-behavior:contain}
+/* the nest report, as GNEZDO prints it; on the tablet one long page for each table */
+.rp{width:794px;margin:0 auto;padding:30px 34px;background:#fff;color:#1b2a30;color-scheme:light;display:flex;flex-direction:column;gap:12px;font-size:14px;line-height:1.3;box-shadow:0 2px 10px #1b2a3030}
+.rp-h{display:grid;grid-template-columns:1.1fr 1.6fr .8fr;border:1.5px solid #1b2a30;border-radius:6px;overflow:hidden}.rp-h>div{display:flex;flex-direction:column;padding:5px 10px;border-right:1px solid #c9d6d4;border-bottom:1px solid #c9d6d4}.rp-h>div:nth-child(3n){border-right:0}.rp-h>div:nth-child(n+4){border-bottom:0}.rp span.k,.rp th{font:600 12px var(--cond);color:#586a70}.rp-h b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rp-h .b b{font-size:20px}.rp-h .p{background:#eaf4e4}.rp-h .p b{color:#2d6316}
+.rp-g{display:grid;grid-template-columns:1fr 1fr 1.2fr;border:1px solid #c9d6d4;border-radius:6px;overflow:hidden}.rp-g>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 10px;border-right:1px solid #e3ebea;border-bottom:1px solid #e3ebea}.rp-g>div:nth-child(3n){border-right:0}.rp-g>div:nth-child(n+16){border-bottom:0}.rp-g>div:nth-child(n+10):nth-child(-n+12){background:#f6f9f8}.rp-g b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.rp svg.sh{display:block;width:100%;height:auto}.rp svg text.no{font:700 17px Barlow,sans-serif;fill:#1b2a30;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:6px;stroke-linejoin:round}.rp svg .ru line{stroke:#8a62b8}.rp svg .ru text{font:500 10px Barlow,sans-serif;fill:#6b4c94;text-anchor:middle}
+.rp table{width:100%;border-collapse:collapse;border:1px solid #c9d6d4}.rp th{text-align:left;padding:5px 9px;border-bottom:1.5px solid #1b2a30;background:#f6f9f8}.rp td{padding:5px 9px;border-bottom:1px solid #e3ebea;height:54px}.rp .n{text-align:right;font-variant-numeric:tabular-nums}.rp tr[data-row]{cursor:pointer}.rp tr[data-row]:hover{background:#f6f9f8}.rp .id{white-space:nowrap;font-weight:700;font-size:20px}.rp .id i{display:inline-block;width:16px;height:16px;border:1px solid;border-radius:3px;margin-right:7px;vertical-align:-1px}.rp td button{display:block;width:100%;min-height:44px}.rp td button b{display:block;font-size:15px}.rp td button span,.rp td small{color:#586a70;font-size:13px}.rp td svg{display:block;width:56px;height:42px;margin:auto;fill:#d9e7e4;stroke:#1b2a30}
+@media(max-width:700px){#rep{padding-bottom:200px}}
+#no3{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:20px;text-align:center;background:var(--floor)}#no3 p{max-width:420px;color:var(--ink2)}.t3{font:600 13px var(--cond);font-style:normal;border:1.5px solid var(--line);border-radius:5px;padding:0 5px;margin-inline-start:7px;color:var(--ink2);vertical-align:1px}#tools hr{width:100%;border:0;border-top:1px solid var(--line);margin:4px 0;flex:none}
+#code{position:absolute;right:0;top:0;bottom:0;width:min(330px,60%);overflow:auto;margin:0;padding:10px 0;background:var(--plate);border-inline-start:1px solid var(--line);font:15px/1.6 ui-monospace,Menlo,Consolas,monospace;touch-action:pan-x pan-y;user-select:text}#code div{padding:0 12px;white-space:pre;min-height:1.6em}#code .on{background:#f2b705;color:#3a2a00}
+.sl{flex:1;display:flex;align-items:center;gap:9px}.sl input{flex:1;height:52px;accent-color:var(--top)}
+#lens{position:absolute;width:150px;text-align:center;pointer-events:none}#lens canvas{width:150px;height:150px;border-radius:50%;border:3px solid #1467c8;background:#fff;box-shadow:0 6px 22px #0006}
+#strip{grid-area:strip;display:flex;gap:8px;overflow-x:auto;padding:9px 10px;background:var(--plate);border-top:1px solid var(--line)}#strip:empty{display:none}
+.pc{flex:none;display:grid;grid-template-columns:12px auto;gap:0 9px;align-items:center;min-height:56px;padding:5px 13px;border:1.5px solid var(--line);border-radius:10px;font-size:14px}.pc i{width:12px;height:36px;border-radius:4px;grid-row:1/3}.pc b{font:600 16px var(--cond)}.pc span{grid-column:2;color:var(--ink2)}.pc[aria-pressed=true]{border-color:#f2b705;box-shadow:inset 0 0 0 2px #f2b705}.pc.r{grid-template-columns:auto}.pc.r span{grid-column:1}
+#foot{grid-area:foot;display:flex;flex-wrap:wrap;align-items:center;gap:9px;min-height:70px;padding:8px 10px;background:var(--plate);border-top:1px solid var(--line)}#foot p{flex:1 1 190px}
+.setup #list,.setup #view,.setup #veil{display:none}#set{grid-column:2/-1;grid-row:2;overflow:auto;display:flex;gap:20px;padding:18px 22px 60px;align-items:flex-start}#set[hidden]{display:none}
+#set nav{width:220px;flex:none;display:grid;gap:3px;position:sticky;top:0}#set nav button{min-height:58px;padding:8px 14px;border-radius:10px;font-weight:500}#set nav small{display:block;font-weight:400;font-size:13px;color:var(--ink2)}#set nav button[aria-pressed=true]{background:var(--plate);box-shadow:inset 4px 0 0 var(--acc);font-weight:600}
+#set main{flex:1;max-width:1100px;display:grid;gap:16px}.cardx{background:var(--plate);border:1px solid var(--line);border-radius:13px;padding:20px 22px;display:grid;gap:14px;justify-items:start}.cardx>*{max-width:100%}.cardx h2{font-size:24px}.cardx h3{font-size:19px}.cardx p{max-width:760px}.cardx .mc{width:100%;margin:0}.cardx :is(input:not([type=checkbox]),select){height:48px;border:1.5px solid var(--line);border-radius:10px;background:var(--plate);padding:0 12px;font-size:16px}
+.frm{display:grid;gap:12px;width:min(620px,100%)}.frm label{display:grid;gap:4px;font-weight:600}.frm input{width:100%;font-weight:400}.frm .btn{justify-self:start}
+.opt{display:grid;grid-template-columns:240px minmax(0,1fr);gap:7px 20px;align-items:center;width:100%;padding:13px 0;border-top:1px solid var(--line)}.opt small{display:block;color:var(--ink2);font-size:14px}.opt .seg{margin:0;justify-self:start;flex-wrap:wrap}.opt .seg button{padding:0 16px;min-height:48px}
+.tbl{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:11px}.tbl table{width:100%;border-collapse:collapse;font-size:15px}.tbl th{padding:9px 12px;text-align:start;font:600 14px var(--cond);color:var(--ink2);white-space:nowrap}.tbl td{padding:7px 12px;border-top:1px solid var(--line);white-space:nowrap}.tbl .wrap{white-space:normal;min-width:220px}.inl{display:inline-flex;align-items:center;gap:8px}.inl input{width:170px}.btn.s{min-height:44px;padding:4px 14px;font-size:15px}.btn.bad{color:var(--bad)}
+.addu{display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:100%;padding:14px;border-radius:11px;background:var(--soft)}.addu input,.addu select{width:176px}
+.tick{display:flex;align-items:center;gap:11px;min-height:46px;font-weight:600;cursor:pointer}.tick input{width:24px;height:24px;accent-color:var(--top);flex:none}
+.big .btn,.big #tools button{min-height:62px}.big .btn.sq{width:62px}.big .jr,.big .dr{min-height:68px}.big .seg button{min-height:58px}
+@media(max-width:940px){#set{flex-direction:column;gap:12px;padding:12px 12px 90px}#set nav{position:static;display:flex;width:100%;overflow-x:auto}#set nav button{flex:none}#set nav [data-close]{order:-1}#set nav button[aria-pressed=true]{box-shadow:inset 0 -4px 0 var(--acc)}#set main{width:100%}.cardx{padding:16px}.opt{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:620px){#set{grid-column:1;grid-area:view}}
+#toast{position:fixed;left:50%;bottom:10px;width:max-content;transform:translateX(-50%);display:flex;align-items:center;gap:14px;max-width:94vw;padding:8px 10px 8px 18px;border-radius:12px;background:#1b2a30;color:#fff;z-index:9;box-shadow:0 8px 28px #0006}#toast[hidden]{display:none}#toast button{flex:none;min-height:46px;padding:0 16px;border-radius:9px;background:#fff2;font-weight:600;color:#ffd968}
+dialog{border:0;border-radius:15px;padding:20px;width:min(480px,94vw);max-height:92vh;overflow:auto;background:var(--plate);color:var(--ink);box-shadow:0 20px 60px #0007}dialog::backdrop{background:#0008}dialog.wide{width:min(760px,96vw)}.mc{border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}.mc label{display:grid;gap:4px;font-weight:600;font-size:15px}.mc :is(input,select){height:50px;width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--plate);padding:0 12px;font-size:17px}.mc .w{grid-column:1/-1}.mc .f{display:flex;gap:8px}.mc .f input{flex:1}dialog .mc .btn,dialog .fb .btn,dialog .two .btn{width:auto;margin:0;min-height:50px;font-size:16px}.mc .st{display:flex;justify-content:space-between;align-items:center;gap:10px}.two{display:flex;gap:10px;margin-top:14px}.two .btn{flex:1}
+.stp{display:flex;align-items:center;justify-content:center;gap:22px;margin:14px 0}dialog .stp .btn{width:72px;margin:0;font-size:30px}.stp output{font:600 44px var(--cond);min-width:70px;text-align:center}.why{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}dialog .why .btn{margin:0;font-size:16px;min-height:54px}
+.fb{display:grid;gap:7px;margin-top:12px}.fb .dr{margin:0;min-height:54px;grid-template-columns:auto minmax(0,1fr) auto}.fb .dr span{grid-row:auto}
+@media(max-width:520px){.mc{grid-template-columns:minmax(0,1fr)}}
+dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .btn{width:100%;margin-top:9px;min-height:60px;font-size:18px}dialog .btn.l{justify-content:flex-start}
+.empty{padding:28px 10px;text-align:center;color:var(--ink2)}
+@media(max-width:940px){[data-a=back] span{display:none}#app{grid-template-columns:76px minmax(0,1fr);grid-template-areas:"top top" "rail view"}#list{position:fixed;left:0;top:58px;bottom:0;width:min(350px,88vw);z-index:6;transform:translateX(-102%);visibility:hidden;transition:transform .18s,visibility .18s;box-shadow:0 0 40px #0006}.open #list{transform:none;visibility:visible}.open #veil{display:block;position:fixed;inset:58px 0 0;background:#0006;z-index:5}#lst.see{display:none}}
+@media(min-width:941px){.slim#app{grid-template-columns:84px minmax(0,1fr);grid-template-areas:"top top" "rail view"}.slim #list{display:none}}
+@media(max-width:620px){#app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "view" "rail"}#rail{flex-direction:row;padding:4px;border:0;border-top:1px solid var(--line)}#rail button{flex:1;height:58px}#rail svg{width:27px;height:27px}#top .note,#who span,#top .nm,[data-a=back] span{display:none}#head{flex-wrap:wrap}#head .t{flex:1 1 150px}#head .btn.go,#head .btn.rep{flex:1 0 auto}#head .t{flex-basis:calc(100% - 150px)}#toast{bottom:78px}#view{grid-template:auto auto minmax(0,1fr) auto auto/minmax(0,1fr);grid-template-areas:"head" "tools" "stage" "strip" "foot"}#tools hr{display:none}#tools{flex-direction:row;border:0;border-bottom:1px solid var(--line)}#tools button{width:64px;height:56px}#head h2{font-size:18px}.btn.go{flex:1}#foot p{flex-basis:100%}}
+</style>
+<main id="view"><header id="head"></header><nav id="tools" aria-label="Orodja"></nav>
+<section id="stage" aria-label="Slika"><canvas id="cv"></canvas><div id="rep" hidden tabindex="0" aria-label="Poročilo gnezda"></div><div id="zoom"><button class="btn sq" data-z="1.5" aria-label="Povečaj">+</button><button class="btn sq" data-z="0.667" aria-label="Pomanjšaj">−</button><button class="btn sq" data-z="0" aria-label="Prilagodi zaslonu"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div><div id="no3" hidden></div><div id="src"></div><div id="code" hidden></div><div id="lens" hidden><canvas width="300" height="300"></canvas></div></section>
+<div id="strip"></div><footer id="foot"></footer></main>
+<section id="set" aria-label="Nastavitve" hidden></section>
+</div>
+<div id="menu" hidden></div><div id="toast" role="status" hidden><span></span><button>Razveljavi</button></div><dialog id="dlg"></dialog>
+<script src="gstep.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),rad=Math.PI/180;
+const IC={cut:'M12 3v9M9 3h6M12 12l-4 8M12 12l4 8M4 20h16',done:'M3 5h18v14H3zM8 12l3 3 5-6',draw:'M5 3h14v18H5zM8 7h8v5H8zM8 16h3M13 16h3',bend:'M4 6v8a4 4 0 004 4h12M4 6h3',person:'M8 8a4 4 0 108 0a4 4 0 10-8 0M4 21a8 8 0 0116 0',go:'M9 5l7 7-7 7',back:'M15 5l-7 7 7 7',menu:'M4 7h16M4 12h16M4 17h16',torch:'M9 3h6v5l-2 3h-2L9 8zM12 11v2M7 20l2.500-5 2.500 3 2.500-3 2.500 5M3 21h18',gear:'M9 12a3 3 0 106 0a3 3 0 10-6 0M10.300 5.200L10.600 2.800L13.400 2.800L13.700 5.200L15.600 6.000L17.500 4.500L19.500 6.500L18.000 8.400L18.800 10.300L21.200 10.600L21.200 13.400L18.800 13.700L18.000 15.600L19.500 17.500L17.500 19.500L15.600 18.000L13.700 18.800L13.400 21.200L10.600 21.200L10.300 18.800L8.400 18.000L6.500 19.500L4.500 17.500L6.000 15.600L5.200 13.700L2.800 13.400L2.800 10.600L5.200 10.300L6.000 8.400L4.500 6.500L6.500 4.500L8.400 6.000Z',warn:'M12 4L2.500 20h19zM12 10v5M12 17.500v.01',folder:'M3 6h6l2 3h10v10H3z',shut:'M3 5h18v14H3zM9 5v14M17 9l-3 3 3 3',side:'M3 5h18v14H3zM9 5v14M14 9l3 3-3 3',cube:'M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9',spin:'M20 12a8 4 0 10-8 4M12 16l3-3M12 16l3 3M12 4v16',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM9 12a3 3 0 106 0a3 3 0 10-6 0',burst:'M9 9L4 4M4 8V4h4M15 9l5-5M16 4h4v4M9 15l-5 5M4 16v4h4M15 15l5 5M20 16v4h-4',play:'M8 5l11 7-11 7z',code:'M8 7l-5 5 5 5M16 7l5 5-5 5M13 5l-2 14',open:'M3 6h6l2 3h10v10H3zM12 17v-5M9.500 14l2.500-2.500 2.500 2.500',find:'M4 10.500a6.500 6.500 0 1013 0a6.500 6.500 0 10-13 0M15.300 15.300L21 21',more:'M5 12h.01M12 12h.01M19 12h.01',hand:'M8 13V5.500a1.500 1.500 0 0 1 3 0V11m0-6.500a1.500 1.500 0 0 1 3 0V11m0-5a1.500 1.500 0 0 1 3 0v6m0-3.500a1.500 1.500 0 0 1 3 0V15c0 4-2.500 6-6 6-3.500 0-4.800-1.500-6.500-4.500L5.300 14c-1-1.800 1-3 2.200-1.600L8 13',dim:'M4 5v14M20 5v14M4 12h16M7.500 9 4 12l3.500 3M16.500 9l3.500 3-3.500 3',round:'M5 12a7 7 0 1014 0a7 7 0 10-14 0M5 19 19 5',ang:'M5 19 17 5M5 19h15M13.500 19a8.500 8.500 0 0 0-3-6.500',ok:'M4 13l5 5L20 6',x:'M6 6l12 12M18 6L6 18',pause:'M8 5v14M16 5v14',lock:'M6 11h12v10H6zM8.500 11V8a3.500 3.500 0 017 0v3',info:'M3 12a9 9 0 1018 0a9 9 0 10-18 0M12 11v5M12 8h.01',rot:'M5 12a7 7 0 107-7H7M10 2L7 5l3 3',up:'M12 20V5M6 11l6-6 6 6',down:'M12 4v15M6 13l6 6 6-6'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+const pl=(n,a,b,c,d)=>n+' '+(n%100===1?a:n%100===2?b:n%100===3||n%100===4?c:d);
+const kos=n=>pl(n,'kos','kosa','kosi','kosov'),pregib=n=>pl(n,'pregib','pregiba','pregibi','pregibov');
+const num=(v,d=1)=>v.toFixed(d).replace(/\.0+$/,'').replace('.',',');
+
+// ---------- sample data: order > sklop > drawing, in the order KOS gives them ----------
+const ORD=[
+ {id:'N26-0668',name:'Zalogovnik z zasunom',c:'#4c9a2a',sk:[['Telo zalogovnika',['1606-10-01','1606-10-02','1606-10-03','1606-10-04']],['Zasun',['1606-20-01','1606-20-02','1606-20-03']],['Podporne noge',['1606-30-01','1606-30-02','1606-30-03']]]},
+ {id:'N26-0654',name:'Polžni transporter 10 m',c:'#1e8db5',sk:[['Korito',['1563-45-01','1563-45-02','1563-45-03','1563-46-01']],['Pogon',['1563-50-01','1563-50-02','1563-50-03']]]},
+ {id:'N26-0661',name:'Prirobnice in kotniki, rezervni deli',c:'#8a4fb3',sk:[['Brez sklopa',['1498-07-03','1498-09-12']]]}];
+const U=(a,b,c,len,h)=>({L:[a,b,c],A:[-90,-90],a0:90,len,h});
+const D={
+'1606-10-01':['Bočna stena',5,'S235',U(40,620,40,800,1)],'1606-10-02':['Poševna stena',5,'S235',{L:[50,540,90],A:[-60,-45],a0:60,len:700,h:1}],'1606-10-03':['Ojačitev',5,'S235',U(60,120,60,695)],'1606-10-04':['Prirobnica vstopa',10,'S235',{ring:[420,300,8,14,360]}],
+'1606-20-01':['Ohišje zasuna',5,'S235',U(80,360,80,460,1)],'1606-20-02':['Plošča zasuna',8,'S235',{rect:[340,420],hs:[[40,40,14],[300,40,14],[170,370,30]]}],'1606-20-03':['Vodilo',5,'S235',{L:[30,50,30],A:[90,-90],a0:0,len:480}],
+'1606-30-01':['Noga',8,'S235',{L:[80,80],A:[-90],a0:90,len:900}],'1606-30-02':['Stopalo',10,'S235',{rect:[160,160],hs:[[30,30,18],[130,30,18],[30,130,18],[130,130,18]]}],'1606-30-03':['Rebro',8,'S235',{poly:[[0,0],[25,0],[120,150],[120,180],[0,180]],hs:[]}],
+'1563-45-01':['Korito',5,'S235',{L:[45,300,260,300,45],A:[90,-90,-90,90],a0:0,len:1200,h:1}],'1563-45-02':['Pokrov korita',3,'Zn',U(25,330,25,1200)],'1563-45-03':['Čelna stena',8,'S235',{rect:[360,340],hs:[[180,170,120],[30,30,14],[330,30,14],[30,310,14],[330,310,14]]}],'1563-46-01':['Obrabna plošča',12,'Mn12',{rect:[600,400],hs:[[60,60,18],[540,60,18],[60,340,18],[540,340,18]]}],
+'1563-50-01':['Nosilec pogona',10,'S235',U(90,260,90,420,1)],'1563-50-02':['Konzola',10,'S235',{L:[120,160],A:[-90],a0:90,len:240,h:1}],'1563-50-03':['Zaščita sklopke',3,'Zn',U(140,180,220,260)],
+'1498-07-03':['Prirobnica DN300',20,'S235',{ring:[445,325,12,23,400]}],'1498-09-12':['Kotnik',5,'S235',{L:[40,60],A:[-90],a0:90,len:120,h:1}]};
+for(const [n,[name,t,mat,g]] of Object.entries(D))D[n]={n,name,t,mat,g,bends:g.A?g.A.length:0};
+for(const o of ORD)for(const [s,l] of o.sk)for(const n of l){D[n].o=o;D[n].sk=s}
+const seq=o=>o.sk.flatMap(s=>s[1]);
+
+/** a bent section: middle line, bends, and the length of the flat pattern (K 0,5) */
+function prof(d){
+ const {L,A,a0}=d.g,t=d.t,r=t,R=r+t/2;let x=0,y=0,a=a0*rad,f=0;const S=[],B=[];
+ L.forEach((l,i)=>{const s0=i?Math.tan(Math.abs(A[i-1])*rad/2)*(r+t):0,s1=i<A.length?Math.tan(Math.abs(A[i])*rad/2)*(r+t):0,n=l-s0-s1,x1=x+Math.cos(a)*n,y1=y+Math.sin(a)*n;
+  S.push({x,y,x1,y1,a,s0,s1,l,side:-(Math.sign(A[i]??A[i-1]))});x=x1;y=y1;f+=n;
+  if(i<A.length){const g=A[i]*rad,sg=Math.sign(g),cx=x-Math.sin(a)*R*sg,cy=y+Math.cos(a)*R*sg,b0=a-sg*Math.PI/2;S.push({arc:1,cx,cy,b0,b1:b0+g,sg});B.push({x:f+R*Math.abs(g)/2,g:A[i]});f+=R*Math.abs(g);x=cx+Math.cos(b0+g)*R;y=cy+Math.sin(b0+g)*R;a+=g}});
+ return{S,B,f,R};
+}
+/** outline of the flat part, as it is cut */
+function shape(d){
+ if(d.shp)return d.shp;const g=d.g;let s;
+ if(g.ring){const[D0,d0,n,h,bc]=g.ring,c=D0/2;s={w:D0,h:D0,out:{c:[c,c],r:c},hs:[[c,c,d0],...Array.from({length:n},(_,i)=>[c+Math.cos((i+.5)*2*Math.PI/n)*bc/2,c+Math.sin((i+.5)*2*Math.PI/n)*bc/2,h])]}}
+ else if(g.rect)s={w:g.rect[0],h:g.rect[1],out:[[0,0],[g.rect[0],0],g.rect,[0,g.rect[1]]],hs:g.hs};
+ else if(g.poly)s={w:Math.max(...g.poly.map(p=>p[0])),h:Math.max(...g.poly.map(p=>p[1])),out:g.poly,hs:[]};
+ else{const p=prof(d),W=p.f,H=g.len,hs=[];if(g.h){const xs=[0,...p.B.map(b=>b.x),W];let j=0;xs.forEach((x,i)=>{if(i&&x-xs[i-1]>xs[j+1]-xs[j])j=i-1});const q=(xs[j]+xs[j+1])/2,e=Math.min(60,H/4),dx=(xs[j+1]-xs[j])/2-Math.min(50,(xs[j+1]-xs[j])/3.5),dd=H>300?18:11;hs.push([q-dx,e,dd],[q+dx,e,dd],[q-dx,H-e,dd],[q+dx,H-e,dd])}
+  s={w:W,h:H,out:[[0,0],[W,0],[W,H],[0,H]],hs,B:p.B}}
+ return d.shp=s;
+}
+const turn=s=>s.t90??={t90B:s.B?.map(b=>({y:b.x,g:b.g})),w:s.h,h:s.w,out:s.out.r?{c:[s.out.c[1],s.w-s.out.c[0]],r:s.out.r}:s.out.map(([x,y])=>[y,s.w-x]),hs:s.hs.map(([x,y,d])=>[y,s.w-x,d])};
+
+// ---------- the sheets GNEZDO sent to the machines ----------
+const DIR={laser:'/srv/nc/laser',plasma:'/srv/nc/plazma'};
+const SHEETS=[
+ ['laser','20','Zn',3,1,3000,1500,1,[['1563-45-02',3],['1563-50-03',1]]],
+ ['laser','21','S235',5,1,3000,1500,1,[['1606-10-01',2],['1606-20-01',1],['1606-10-03',4],['1606-20-03',2]]],
+ ['laser','21','S235',5,2,3000,1500,1,[['1563-45-01',1],['1606-10-02',2]]],
+ ['laser','21','S235',5,3,3000,1500,1,[['1563-45-01',2]]],
+ ['laser','22','S235',8,1,2500,1250,1,[['1606-30-01',4],['1606-20-02',1],['1563-45-03',2],['1606-30-03',8]]],
+ ['laser','23','S235',10,1,2000,1000,1,[['1606-10-04',1],['1563-50-01',1],['1563-50-02',2],['1606-30-02',4]]],
+ ['laser','24','S235',5,1,1500,750,4,[['1498-09-12',40]]],
+ ['plasma','31','S235',20,1,3000,1500,1,[['1498-07-03',12]]],
+ ['plasma','32','Mn12',12,1,2500,1250,1,[['1563-46-01',8]]]].map(([m,job,mat,t,n,w,h,times,items])=>{
+  const P=[],gap=12;let all=items.flatMap(([d,c])=>Array.from({length:c},()=>{let s=shape(D[d]);if(s.h>s.w&&s.h<w-40)s=turn(s);return{d,s}})).sort((a,b)=>b.s.h-a.s.h||b.s.w-a.s.w),y=15;
+  while(all.length){let x=15;const H=all[0].s.h;if(y+H>h-10)break;let used=0;for(;;){const i=all.findIndex(q=>x+q.s.w<=w-15);if(i<0)break;const cw=all[i].s.w;let yy=y;for(;;){const k=all.findIndex(q=>q.s.w<=cw&&yy+q.s.h<=y+H+.1);if(k<0)break;let xx=x;const rh=all[k].s.h;for(;;){const z=all.findIndex(q=>xx+q.s.w<=x+cw+.1&&q.s.h<=rh);if(z<0)break;const q=all.splice(z,1)[0];P.push({d:q.d,s:q.s,x:xx,y:yy});xx+=q.s.w+gap;used=1}yy+=rh+gap}x+=cw+gap}if(!used)break;y+=H+gap}
+  if(all.length)console.warn('not nested',job,n,all.length);
+  return{id:`${m[0]}${job}-${n}`,m,job,mat,t,n,w,h,times,P,dir:DIR[m],nc:m==='laser'?`${job}_${n}.CNC`:`${job}P${n}.NCP`}});
+const SH=Object.fromEntries(SHEETS.map(s=>[s.id,s])),nOf=j=>SHEETS.filter(s=>s.dir===j.dir&&s.job===j.job).length,lab=s=>s.nc.replace(/\.[^.]*$/,'').replace(/_R\d+$/i,'');
+
+// ---------- the NC program: read as it is, the same rules as GNEZDO's NC View ----------
+/** laser (part subprograms, G980 places them, M98 P803x beam on, G65 P8041 off) and plasma (one incremental
+ *  program, M07 on, M09 off). Every beam-on is one cut, in cut order. IF / GOTO are not followed. */
+function ncRead(text,sw,sh){
+ const L=text.split(/\r\n|\n|\r/),progs=[],cuts=[],places=[];
+ L.forEach((l,i)=>{const m=/^\s*(?::|O(?=\d))(\d+)[^(]*(?:\(([^)]*)\))?/i.exec(l);if(m){if(progs.length)progs.at(-1).to=i;progs.push({no:+m[1],name:(m[2]||'').trim(),from:i+1,to:L.length})}});
+ const words=l=>{l=l.replace(/\([^)]*\)?/g,' ').replace(/"[^"]*"?/g,' ').replace(/;.*/,'');if(/\bIF\s*\[|GOTO|WHILE/i.test(l)||l.includes('='))return[];return[...l.matchAll(/([A-Z])\s*([+-]?(?:\d+\.?\d*|\.\d+))/gi)].map(m=>[m[1].toUpperCase(),+m[2]])};
+ const run=(pg,T,pl,depth)=>{
+  let x=0,y=0,g=0,inc=false,on=false,kind='cut',c=null,rn,was0=false,first=1;const P=(a,b)=>[T.x+a*T.c-b*T.s,T.y+a*T.s+b*T.c];
+  const begin=i=>{c={kind,pts:[P(x,y)],pl,n:rn,line:i};cuts.push(c)},end=()=>{if(c&&c.pts.length<2)cuts.pop();c=null;on=false};
+  for(let i=pg.from;i<pg.to;i++){
+   const w=words(L[i]);if(!w.length)continue;const v=k=>w.find(q=>q[0]===k)?.[1],is=(k,n)=>w.some(q=>q[0]===k&&q[1]===n);
+   if(is('G',980)&&v('S')!==undefined){const s=progs.find(q=>q.no===v('S'));if(s&&depth<4){const r=(v('R')||0)*rad,q={no:places.length+1,name:s.name,line:i,rest:/REMNANT|SKELET|SCRAP|OSTANEK/i.test(s.name)};places.push(q);run(s,{x:v('X')||0,y:v('Y')||0,c:Math.cos(r),s:Math.sin(r)},q,depth+1)}continue}
+   const p=v('P'),m98=is('M',98),g65=is('G',65);
+   if(m98&&p!==undefined){const s=progs.find(q=>q.no===p);if(s&&s!==pg&&depth<4){run(s,T,pl,depth+1);continue}if(p>=8030&&p<=8039){end();on=true;kind=p===8033?'mark':'cut';begin(i)}}
+   if(g65&&p===8041){end();continue}
+   if(is('M',7)||is('M',3)){end();on=true;kind='cut';begin(i)}
+   if(is('E',4)&&c)c.kind=kind='mark';if(is('G',90))inc=false;if(is('G',91))inc=true;
+   for(const q of w)if(q[0]==='G'&&q[1]<4)g=q[1];
+   let X=v('X'),Y=v('Y');
+   if((X!==undefined||Y!==undefined)&&!(g65||m98)){
+    X=X===undefined?x:inc?x+X:X;Y=Y===undefined?y:inc?y+Y:Y;
+    if(g===0){if(!was0||v('N')!==undefined&&first)rn=v('N');first=0;if(on&&c&&c.pts.length>1){const k=kind;end();on=true;kind=k;x=X;y=Y;begin(i)}else{x=X;y=Y;if(c)c.pts=[P(x,y)]}}
+    else if(on){if(!c)begin(i);
+     if(g===1)c.pts.push(P(X,Y));else{const I=v('I'),J=v('J'),R=v('R');let a,b;
+      if(I!==undefined||J!==undefined){a=x+(I||0);b=y+(J||0)}else if(R!==undefined){const dx=X-x,dy=Y-y,d=Math.hypot(dx,dy)||1,h=Math.sqrt(Math.max(0,R*R-d*d/4)),k=(g===3)===(R>0)?1:-1;a=(x+X)/2-k*h*dy/d;b=(y+Y)/2+k*h*dx/d}
+      if(a===undefined)c.pts.push(P(X,Y));else{const r=Math.hypot(x-a,y-b),a0=Math.atan2(y-b,x-a);let a1=Math.atan2(Y-b,X-a);if(g===3)while(a1<=a0+1e-9)a1+=2*Math.PI;else while(a1>=a0-1e-9)a1-=2*Math.PI;
+       const n=Math.max(Math.ceil(Math.abs(a1-a0)/(Math.PI/36)),1)+1;for(let k=1;k<=n;k++){const t=a0+(a1-a0)*k/n;c.pts.push(k===n?P(X,Y):P(a+r*Math.cos(t),b+r*Math.sin(t)))}}}
+     x=X;y=Y}
+    else{x=X;y=Y}
+    was0=g===0;
+   }
+   if(is('M',9)||is('M',8)||is('M',5))end();
+  }
+  if(c&&c.pts.length<2)cuts.pop();
+ };
+ run(progs[0]||{from:0,to:L.length},{x:0,y:0,c:1,s:0},null,0);
+ const head=k=>{const l=L.find(q=>q.includes(k));return l?parseFloat(l.slice(l.indexOf(k)+k.length)):0};
+ let W=head('#708=')||sw,H=head('#709=')||sh;const mt=/\(\s*MAT\s*=\s*([^*)]*?)\s*(?:\*\s*([\d.]+)\s*MM)?\s*\)/i.exec(text),known=W>0&&H>0;
+ for(const c of cuts)for(const[a,b]of c.pts)if(!known){W=Math.max(W||0,a+10);H=Math.max(H||0,b+10)}
+ for(const c of cuts)c.pts=c.pts.map(([a,b])=>[a,H-b]);   // the screen's Y goes down
+ // closed cuts: where the path meets itself, without its lead-in and lead-out
+ const box=q=>[Math.min(...q.map(p=>p[0])),Math.min(...q.map(p=>p[1])),Math.max(...q.map(p=>p[0])),Math.max(...q.map(p=>p[1]))],area=q=>Math.abs(q.reduce((s,p,i)=>{const r=q[(i+1)%q.length];return s+p[0]*r[1]-r[0]*p[1]},0)/2),D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const inside=(p,q)=>{let r=false;for(let i=0,j=q.length-1;i<q.length;j=i++)if((q[i][1]>p[1])!==(q[j][1]>p[1])&&p[0]<(q[j][0]-q[i][0])*(p[1]-q[i][1])/(q[j][1]-q[i][1])+q[i][0])r=!r;return r};
+ const loops=[];cuts.forEach((c,ci)=>{c.i=ci;if(c.pl?.rest)c.kind='rest';if(c.kind!=='cut')return;const p=c.pts,n=p.length;let best=null,gap=1e9,near=null;
+  for(let i=0;i<Math.min(n-3,40);i++)for(let j=n-1;j>Math.max(i+2,n-60);j--){const d=D(p[i],p[j]);if(d<.06&&(!best||j-i>best[1]-best[0]))best=[i,j];if(d<gap){gap=d;near=[i,j]}}
+  if(!best)for(let i=0;i<Math.min(n-3,3)&&!best;i++)for(let j=n-1;j>Math.max(i+2,n-60);j--){const f=foot(p[j],p[i],p[i+1]);if(f[2]>0&&f[2]<1&&D(p[j],f)<.06){p.splice(i+1,0,[f[0],f[1]]);best=[i+1,j+1];break}}
+  const b=box(p);if(!best&&gap<Math.min(15,Math.max(b[2]-b[0],b[3]-b[1])/10))best=near;
+  if(best){const q=p.slice(best[0],best[1]);if(q.length>2&&area(q)>1)loops.push({c,q,a:area(q),b:box(q)})}});
+ loops.sort((a,b)=>b.a-a.a);const parts=[];
+ loops.forEach((l,k)=>{let up=null;for(let i=k-1;i>=0;i--){const m=loops[i];if(l.b[0]>=m.b[0]-.01&&l.b[1]>=m.b[1]-.01&&l.b[2]<=m.b[2]+.01&&l.b[3]<=m.b[3]+.01&&inside(l.q[0],m.q)){up=m;break}}
+  l.deep=up?up.deep+1:0;if(l.deep%2){l.part=up.part;l.part.holes.push(l.q);l.c.what='luknja'}else{l.part={out:l.q,holes:[],b:l.b,name:l.c.pl?.name||'',last:0};parts.push(l.part);l.c.what='zunanji rob'}
+  l.c.part=l.part;l.part.last=Math.max(l.part.last,l.c.i)});
+ return{lines:L,cuts,places,parts,w:W,h:H,known,mat:mt?.[1]||'',t:+(mt?.[2]||head('#710='))||0};
+}
+
+/** a sample program for a sheet, in the form the two postprocessors write */
+function ncWrite(s,rot){
+ const f=v=>String(Math.round(v*1000)/1000||0),laser=s.m==='laser',lead=laser?5:s.t>15?18:10,out=laser?4:7,skip=s.id==='l22-1'?s.P.findLastIndex(p=>p.d==='1606-30-03'):-1;
+ // cuts of a part from its lower left corner, Y up: marks, holes, then the outline from the lower right corner, counterclockwise
+ const cutsOf=p=>{const h=p.s.h,C=[];if(laser&&p.s.B)for(const b of p.s.B)if(b.g<0)for(const y of[[0,12],[h-12,h]])C.push({k:'mark',from:[b.x,y[0]],g:[[b.x,y[1]]]});
+  if(laser&&p.s.t90B)for(const b of p.s.t90B)if(b.g<0)for(const x of[[0,12],[p.s.w-12,p.s.w]])C.push({k:'mark',from:[x[0],b.y],g:[[x[1],b.y]]});
+  const ring=(cx,cy,r,o)=>{const u=[Math.SQRT1_2,-Math.SQRT1_2],a=[cx+u[0]*r,cy+u[1]*r],q=o?lead:-Math.min(lead,r),st=[a[0]+u[0]*q,a[1]+u[1]*q];C.push({k:o?'out':'hole',r,from:st,g:[a,[...a,cx,cy],...(o?[[a[0]+u[0]*out,a[1]+u[1]*out]]:[])]})};
+  for(const[x,y,d]of p.s.hs)ring(x,h-y,d/2);
+  if(p.s.out.r)ring(p.s.out.c[0],h-p.s.out.c[1],p.s.out.r,1);else{let q=p.s.out.map(([x,y])=>[x,h-y]);if(q.reduce((a,p,i)=>{const n=q[(i+1)%q.length];return a+p[0]*n[1]-n[0]*p[1]},0)<0)q.reverse();let k=0;q.forEach((p,i)=>{if(p[0]-p[1]>q[k][0]-q[k][1])k=i});q=[...q.slice(k),...q.slice(0,k)];const e=(a,b)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]);return[(b[0]-a[0])/d,(b[1]-a[1])/d]},i=e(q[0],q[1]),o=e(q.at(-1),q[0]);
+   C.push({k:'out',r:1e3,from:[q[0][0]-i[0]*lead,q[0][1]-i[1]*lead],g:[...q,q[0],[q[0][0]+o[0]*out,q[0][1]+o[1]*out]]})}return C};
+ const L=s.P.map((p,i)=>({p,i,x:p.x,y:s.h-p.y-p.s.h})).filter(q=>q.i!==skip).sort((a,b)=>Math.round(a.x/60)-Math.round(b.x/60)||b.y-a.y),o=[];
+ if(laser){const subs=new Map,pl=[],nm=p=>`${p.d}_P1_${s.P.filter(q=>q.d===p.d).length}KOS`;
+  const put=(q,cs,mark)=>{if(!cs.length)return;const b=[];cs.forEach((c,i)=>{const n=(i+1)*10,e=mark?4:c.k==='out'?1:c.r>25?2:3;let at=c.from;b.push(`N${n} G0 G40 X${f(at[0])} Y${f(at[1])}`,...(mark?[`IF[#516GT0]GOTO${n+10}`,'M98P8033']:['M98P8036',`IF[#516GT0]GOTO${n+9}`,'G41']));
+    c.g.forEach((g,k)=>{b.push((!mark&&k===1?`N${n+5} `:'')+(g.length>2?`G3 X${f(g[0])} Y${f(g[1])} I${f(g[2]-at[0])} J${f(g[3]-at[1])}`:`G1 X${f(g[0])} Y${f(g[1])}`)+(k?'':` E00${e}`));at=g});b.push(`N${n+9} G65P8041H#513`)});
+   b.push(mark?`N${cs.length*10+10} M98P8045`:'M98P8045');const key=q.name+b.join();if(!subs.has(key))subs.set(key,{no:101+subs.size,name:q.name,b,mark});pl.push({s:subs.get(key),x:q.x,y:q.y})};
+  const all=L.map(q=>({...q,name:nm(q.p),c:cutsOf(q.p)}));for(const q of all)put(q,q.c.filter(c=>c.k==='mark'),1);for(const q of all)put(q,q.c.filter(c=>c.k!=='mark'));
+  const used=Math.max(...s.P.map(p=>p.x+p.s.w))+17;if(!rot&&s.id==='l21-2'&&used<s.w-200)put({name:'REMNANT',x:0,y:0},[{k:'out',r:1e3,from:[used,s.h],g:[[used,0]]}]);
+  const[w,h]=rot?[s.h,s.w]:[s.w,s.h];
+  o.push('%',`:0100(${s.job}_${s.n})`,'G0 G40','M98P8080',`(MAT = ${s.mat} * ${s.t} MM)`,`(LAMIERA = X${w} * Y${h})`,`#515=${w}(X-SHEET MEASUREMENT)`,`#708=${w}(X)`,`#709=${h}(Y)`,`#710=${s.t}(THICKNESS)`,'#516=0(PRE-CUTTING HOLES)','M98P8010','G920X0 Y0 A#708B#709R0','N100 GOTO[#530+100]',
+   ...pl.map((q,i)=>`N${101+i} G980 S${q.s.no} X${f(rot?s.h-q.y:q.x)} Y${f(rot?q.x:q.y)} R${rot?90:0} T${q.s.mark?2:1} D2`),'N9100 M98P8047','M30');
+  for(const q of subs.values())o.push(`:${String(q.no).padStart(4,'0')}(${q.name})`,'#513=30','G65P8060','GOTO[#529*10]',...q.b,'N9999 M99');o.push('%');
+ }else{let n=0,x=0,y=0,first=1;const N=t=>o.push(`N${n+=2} ${t}`),V={12:[2200,1100,24],20:[1050,525,40]}[s.t]||[1800,900,20],z=v=>{const r=Math.round(v*1000)/1000||0;return Number.isInteger(r)?String(r):r.toFixed(3)};
+  o.push(`%1 "${s.nc.split('.')[0]}"`);for(const q of L)for(const c of cutsOf(q.p)){const at=[q.x+c.from[0],q.y+c.from[1]];N(first?`G00 G40 G90 G23 F${V[0]} X${z(at[0])} Y${z(at[1])}`:`G00 G40 X${z(at[0]-x)} Y${z(at[1]-y)}`);[x,y]=at;
+   c.g.forEach((g,k)=>{const X=q.x+g[0],Y=q.y+g[1],t=g.length>2?`G03 X${z(X-x)} Y${z(Y-y)} I${z(q.x+g[2]-x)} J${z(q.y+g[3]-y)}`:`G01 X${z(X-x)} Y${z(Y-y)}`;N(k?t:`${first?'G91 ':''}G41 ${c.k==='hole'?'D02':'D01'} F${c.k==='hole'&&2*c.r<=V[2]?V[1]:V[0]} ${t} M07 M50`);first=0;x=X;y=Y});
+   if(c.g.at(-1).length>2)o[o.length-1]+=' M09';else N('M09')}
+  N(`G00 G40 X${z(-x)} Y${z(-y)}`);N('M30');o.push('*')}
+ return o.join('\r\n')+'\r\n';
+}
+const ncc=new Map;
+/** the program of a table, read, with its parts paired with the parts of the nest */
+function ncOf(s){
+ const rot=S.st[s.id]?.rot||0,k=s.id+rot;if(ncc.has(k))return ncc.get(k);const nc=ncRead(s.text||ncWrite(s,rot),...(s.file?[]:[s.w,s.h])),free=new Set(nc.parts);nc.miss=[];
+ s.P.forEach((p,i)=>{const[x,y,w,h]=rot?[p.y,s.w-p.x-p.s.w,p.s.h,p.s.w]:[p.x,p.y,p.s.w,p.s.h];let hit;for(const q of free)if(Math.abs(q.b[0]-x)+Math.abs(q.b[1]-y)+Math.abs(q.b[2]-x-w)+Math.abs(q.b[3]-y-h)<2){hit=q;break}if(hit){hit.pi=i;free.delete(hit)}else nc.miss.push(p.d)});
+ nc.extra=free.size;nc.differs=nc.miss.length+nc.extra>0;ncc.set(k,nc);return nc;
+}
+/** a program from a file, as a table: what is on it comes only from the program */
+function ncTable(m,file,text,dir=dirOf(m)){
+ const nc=ncRead(text);if(!nc.cuts.length)return null;const id='f_'+(dir+'_'+file).replace(/[^\w.-]/g,'_'),stem=file.replace(/\.[^.]*$/,''),jn=/^(.+?)_(\d+)(?:_R\d+)?$/i.exec(stem)||/^(\d+)P(\d+)$/i.exec(stem)||[0,stem,1];
+ const P=nc.parts.map(p=>{const[x,y,X,Y]=p.b,w=X-x,h=Y-y,no=Object.keys(D).find(n=>D[n].o&&!D[n].ext&&norm(p.name).startsWith(norm(n)))||(p.name&&nc.places.filter(q=>q.name===p.name).length?p.name:`Kos ${num(w,0)} × ${num(h,0)}`),L=q=>q.map(([a,b])=>[a-x,b-y]);
+  D[no]??={n:no,name:'ni v KOS',t:nc.t,mat:nc.mat,bends:0,ext:1,g:{},sk:'',o:{id:'brez naročila',name:'',c:'#71828a'}};return{d:no,x,y,s:{w,h,out:L(p.out),hs:p.holes.map(L)}}});
+ const old=SHEETS.findIndex(s=>s.id===id);if(old>=0)SHEETS.splice(old,1);
+ const s={id,m:mach(m).kind,dir,job:jn[1],mat:nc.mat||'?',t:nc.t||'?',n:+jn[2],w:Math.round(nc.w),h:Math.round(nc.h),times:1,P,nc:file,text,file:1};SHEETS.push(s);SH[id]=s;S.st[id]??={st:'wait',done:0,rot:0};S.st[id].rot=0;ncc.delete(id+'0');
+ S.q[dir]??=[];if(!S.q[dir].includes(s.job))S.q[dir].unshift(s.job);return s;
+}
+
+// ---------- state ----------
+const ROLE={viewer:'Samo ogled',operator:'Operater',admin:'Skrbnik'},KIND={laser:['Laser','cut'],plasma:['Plazma','torch'],bend:['Krivilni stroj','bend'],cnc:['Drug rezalni stroj','cut']},
+ MODE={all:'Vse',part:'Del',job:'Naloga',ord:'Naročilo'},WHY=['Slab rez','Napačna mera','Poškodovan','Napaka pri krivljenju'];
+let S={m:'laser',who:1,set:null,
+ users:[{id:1,name:'Admin',role:'admin',pw:false,last:'danes 7:05',added:'20. 12. 2026'},{id:2,name:'Operater 1',role:'operator',pw:false,last:'danes 6:58',added:'21. 12. 2026'},{id:3,name:'Operater 2',role:'operator',pw:false,last:'včeraj 13:50',added:'21. 12. 2026'},{id:4,name:'Pregled',role:'viewer',pw:false,last:null,added:'22. 12. 2026'}],
+ log:[{at:'danes 7:50',who:'Operater 1',t:'Prijavljeno: 1 kos 1606-10-03 za ponovni razrez.'},{at:'danes 7:42',who:'Operater 1',t:'21_1 je izrezana.'},{at:'včeraj 14:20',who:'Operater 2',t:'20_1 je izrezana.'}],
+ links:{gnezdo:{url:'http://streznik:8090',key:true},kos:{url:'http://streznik:8080',key:true}},mcp:{on:false,keys:[]},copies:[{n:'detel-2026-12-25-0200.dump',size:'1,4 MB',at:'danes 2:00'},{n:'detel-2026-12-24-0200.dump',size:'1,4 MB',at:'včeraj 2:00'}],
+ // each machine with its own folder; the rail follows this list
+ mach:[{id:'laser',name:'Laser',kind:'laser',dir:DIR.laser},{id:'plasma',name:'Plazma',kind:'plasma',dir:DIR.plasma},{id:'bend',name:'Krivljenje',kind:'bend',dir:'/srv/narocila'}],
+ tab:{},sel:{laser:'l21-2'},see:{},src:{},files:[],dn:{bend:'1606-10-01'},find:{},mode:{},ord:'N26-0668',open:{},only:true,recent:['1563-45-01','1606-10-01'],
+ q:{[DIR.laser]:['21','23','24','22'],[DIR.plasma]:['31','32']},meas:{},
+ /** parts that came out unusable, waiting to be cut again */
+ rep:[{id:1,d:'1606-10-03',s:'l21-1',n:1,why:'Slab rez',by:'Operater 1',at:'danes 7:50'}],
+ st:Object.fromEntries(SHEETS.map(s=>[s.id,{st:'wait',done:0,rot:0}]))};
+Object.assign(S.st['l20-1'],{st:'cut',done:1,at:'včeraj 14:20',by:'Operater 2'});Object.assign(S.st['l21-1'],{st:'cut',done:1,at:'danes 7:42',by:'Operater 1'});
+S.st['l21-2'].st='run';Object.assign(S.st['l23-1'],{st:'hold',why:'Ustavljeno',step:26});S.st['l24-1'].done=1;Object.assign(S.st['l22-1'],{st:'hold',why:'Ni pločevine'});
+const mach=(id=S.m)=>S.mach.find(m=>m.id===id)||S.mach[0],isB=()=>mach().kind==='bend',dirOf=id=>mach(id).dir;
+const me=()=>S.users.find(u=>u.id===S.who)||S.users[0],admin=()=>me().role==='admin',can=()=>me().role!=='viewer';
+// settings of this device, not of the user, as in SOVA
+const dev={input:'auto',size:'normal',theme:'auto',home:'',lock:false},root=document.documentElement,theme0=root.dataset.theme;try{Object.assign(dev,JSON.parse(localStorage.getItem('detel.device')||'{}'))}catch{}
+const devSet=x=>{Object.assign(dev,x);try{localStorage.setItem('detel.device',JSON.stringify(dev))}catch{}root.classList.toggle('big',dev.size==='large');if(dev.theme!=='auto')root.dataset.theme=dev.theme;else if(x&&'theme'in x){if(theme0)root.dataset.theme=theme0;else delete root.dataset.theme}};
+/** cutting is confirmed on this device: not by who only looks, and not on another machine when the device is tied to its own */
+const canCut=()=>can()&&!(dev.lock&&dev.home&&dev.home!==S.m);
+let penSeen=false;const how=e=>e.pointerType==='pen'?'pen':e.pointerType!=='touch'?'mouse':dev.input==='mouse'?'mouse':'touch',onlyMoves=e=>how(e)==='touch'&&(dev.input==='pen'||dev.input==='auto'&&penSeen);
+let steps={},showCode=false,play=0;let hist=[],pick=null,glow=null,lock=0,tool='hand',picks=[],hit=null,sel=null,msg='';
+const drawing=()=>isB()||!!S.see[S.m],dno=()=>S.dn[S.m],norm=x=>String(x).toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');
+const query=()=>norm(S.find[S.m]||''),mode=()=>S.mode[S.m]||(isB()?'all':'job');
+/** does a drawing answer the search: by its number or name, or by its order */
+const hitD=(n,q=query(),k=mode())=>{const d=D[n];return(k!=='ord'&&k!=='job'&&norm(d.n+d.name).includes(q))||((k==='ord'||k==='all')&&norm(d.o.id+d.o.name).includes(q))||(k==='all'&&isB()&&norm(d.sk).includes(q))};
+const faded=p=>glow?D[p.d].o.id!==glow:!!query()&&mode()!=='job'&&!hitD(p.d);
+const act=(text,f)=>{hist.push(JSON.stringify({st:S.st,q:S.q,sel:S.sel,rep:S.rep}));f();S.log.unshift({at:now(),who:me().name,t:text});toast(text)};
+let tt;const toast=(x,undo=true)=>{$('#toast span').textContent=x;$('#toast button').hidden=!undo;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,7000);render()};
+$('#toast button').onclick=()=>{const h=hist.pop();if(h){Object.assign(S,JSON.parse(h));const l=S.log.find(x=>!x.off);if(l)l.off=1}$('#toast').hidden=true;render()};
+const now=()=>{const d=new Date;return`danes ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
+/** pieces of a drawing: all that are nested, and the good ones already cut */
+const pieces=n=>{let all=0,got=0;for(const s of SHEETS){const c=s.P.filter(p=>p.d===n).length,z=S.st[s.id];all+=c*s.times;got+=c*z.done;if(z.step&&c)got+=ncOf(s).parts.filter(p=>p.last<z.step&&s.P[p.pi]?.d===n).length}for(const x of S.rep)if(x.d===n)got-=x.n;return{all,got:Math.max(0,got)}};
+const cutPill=n=>{const{all,got}=pieces(n);return got>=all?`<em class="pill cut" style="font-style:normal">izrezano</em>`:`<em class="pill" style="font-style:normal">${got} / ${all}</em>`};
+const part=s=>{const z=S.st[s.id];return z.step?`<span class="pill run">delno ${z.step} / ${ncOf(s).cuts.length}</span> `:''};
+const stPill=s=>{const z=S.st[s.id];return part(s)+(z.st==='run'?'<span class="pill run">na stroju</span>':z.st==='cut'?'<span class="pill cut">izrezano</span>':z.st==='hold'?`<span class="pill hold">${esc(z.why)}</span>`:`<span class="pill">čaka</span>`)};
+const ncMode=()=>!drawing()&&S.src[S.m]==='nc',stepOf=s=>steps[s.id]??S.st[s.id].step??0;
+const inDir=m=>SHEETS.filter(s=>s.dir===dirOf(m)),queue=(m=S.m)=>(S.q[dirOf(m)]||[]).flatMap(j=>inDir(m).filter(s=>s.job===j&&S.st[s.id].st!=='cut').sort((a,b)=>a.n-b.n));
+const cutOnes=(m=S.m)=>inDir(m).filter(s=>S.st[s.id].st==='cut').reverse(),tab=(m=S.m)=>S.tab[m]||'cut',reps=(m=S.m)=>S.rep.filter(x=>SH[x.s]?SH[x.s].dir===dirOf(m):0);
+/** the list: tables grouped by job, by drawing number or by order; a search looks through the waiting and the cut ones */
+function groups(m=S.m,k=mode(),q=query()){
+ const G=new Map,add=(key,sub,row)=>{if(!G.has(key))G.set(key,{key,sub,rows:[]});G.get(key).rows.push(row)};
+ for(const x of q||tab(m)==='rep'?[...queue(m),...cutOnes(m)]:tab(m)==='done'?cutOnes(m):queue(m)){
+  if(k==='job'){if(!q||norm(x.job).includes(q)||norm(lab(x)).includes(q))add('Naloga '+x.job,`${x.mat} ${x.t} mm`,{s:x});continue}
+  const c={};for(const p of x.P){const d=D[p.d],g=k==='part'?p.d:d.o.id;if(!q||norm(k==='part'?p.d+d.name:d.o.id+d.o.name).includes(q))c[g]=(c[g]||0)+1}
+  for(const[g,n]of Object.entries(c))add(g,k==='part'?D[g].name:ORD.find(o=>o.id===g)?.name||'',{s:x,n,[k==='part'?'d':'o']:g})}
+ return k==='job'?[...G.values()]:[...G.values()].sort((a,b)=>a.key<b.key?-1:1);
+}
+const tables=()=>[...new Set(groups().flatMap(g=>g.rows.map(x=>x.s)))];
+const cur=()=>{if(isB())return null;const l=tables();if(!S.see[S.m]&&!l.some(s=>s.id===S.sel[S.m]))S.sel[S.m]=l[0]?.id;return SH[S.sel[S.m]]};
+/** the drawings the arrows and a swipe go through: those of the table, or of the order */
+const shown=()=>!isB()?[...new Set((cur()?.P||[]).map(p=>p.d))]:query()?Object.keys(D).filter(n=>!D[n].ext&&hitD(n)):seq(ORD.find(x=>x.id===S.ord)).filter(n=>!S.only||D[n].bends);
+
+// ---------- the A3 sheet of a drawing, in mm; every view keeps its own scale ----------
+const SC=[1,.5,.4,.2,.1,.05],fitK=(w,h,W,H)=>SC.find(k=>w*k<=W&&h*k<=H)??.05,scT=k=>k===1?'1:1':`1:${num(1/k)}`;
+function sheetOf(d){
+ if(d.sheet)return d.sheet;const E=[],s=shape(d),l=(x,y,x1,y1,c=0,k)=>E.push({t:'l',a:[x,y],b:[x1,y1],c,k}),tx=(x,y,v,h=4,al='left',r=0,w=500)=>E.push({t:'t',x,y,v,h,al,r,w}),ci=(x,y,r,k)=>{E.push({t:'c',p:[x,y],r,c:0,k});l(x-r-2,y,x+r+2,y,2);l(x,y-r-2,x,y+r+2,2)};
+ const dim=(x,y,x1,y1,o,v)=>{const L=Math.hypot(x1-x,y1-y),ux=(x1-x)/L,uy=(y1-y)/L,nx=-uy*Math.sign(o),ny=ux*Math.sign(o),q=Math.abs(o),A=[x+nx*q,y+ny*q],B=[x1+nx*q,y1+ny*q];l(x+nx,y+ny,x+nx*(q+1.5),y+ny*(q+1.5),1);l(x1+nx,y1+ny,x1+nx*(q+1.5),y1+ny*(q+1.5),1);l(...A,...B,1);
+  const z=L<9?-1:1;for(const[p,g]of[[A,z],[B,-z]])E.push({t:'f',p:[p,[p[0]+ux*3*g-uy*.8,p[1]+uy*3*g+ux*.8],[p[0]+ux*3*g+uy*.8,p[1]+uy*3*g-ux*.8]],f:'#1b2a30'});let r=Math.atan2(uy,ux);if(r>Math.PI/2-.01)r-=Math.PI;if(r<-Math.PI/2-.01)r+=Math.PI;const m=[(A[0]+B[0])/2+Math.sin(r)*1.4,(A[1]+B[1])/2-Math.cos(r)*1.4];tx(...m,v,5.4,'center',r)};
+ l(10,10,410,10);l(410,10,410,287);l(410,287,10,287);l(10,287,10,10);
+ // the flat part
+ const k=fitK(s.w,s.h,d.bends?205:250,d.bends?205:215),X=d.bends?38:55,Y=36,P=([x,y])=>[X+x*k,Y+y*k];
+ tx(X,Y-14,(d.bends?'Razvoj':'Pogled')+'  '+scT(k),5,'left',0,600);
+ if(s.out.r)ci(...P(s.out.c),s.out.r*k,k);else s.out.forEach((p,i)=>l(...P(p),...P(s.out[(i+1)%s.out.length]),0,k));
+ s.hs.forEach(h=>ci(...P(h),h[2]/2*k,k));
+ if(s.B)s.B.forEach(b=>{l(X+b.x*k,Y,X+b.x*k,Y+s.h*k,3,k);tx(X+b.x*k-1.2,Y+s.h*k*.5,`${b.g<0?'GOR':'DOL'} ${Math.abs(b.g)}° R${d.t}`,4,'center',-Math.PI/2)});
+ if(s.hs[1]&&!s.out.r)dim(...P(s.hs[0]),...P(s.hs[1]),8,num(Math.hypot(s.hs[1][0]-s.hs[0][0],s.hs[1][1]-s.hs[0][1])));
+ dim(X,Y+s.h*k,X+s.w*k,Y+s.h*k,10,num(s.w));dim(X,Y,X,Y+s.h*k,10,num(s.h));
+ const uniq=[...new Set(s.hs.map(h=>h[2]))];tx(X,Y+s.h*k+20,uniq.map(q=>`${s.hs.filter(h=>h[2]===q).length}× Ø${num(q)}`).join('    '),4.6);
+ // the bent section and a picture of it
+ if(d.bends){const p=prof(d),pts=[];for(const g of p.S)if(g.arc)for(let i=0;i<=6;i++){const b=g.b0+(g.b1-g.b0)*i/6;pts.push([g.cx+Math.cos(b)*p.R,g.cy+Math.sin(b)*p.R])}else pts.push([g.x,g.y],[g.x1,g.y1]);
+  const x0=Math.min(...pts.map(q=>q[0])),x1=Math.max(...pts.map(q=>q[0])),y0=Math.min(...pts.map(q=>q[1])),y1=Math.max(...pts.map(q=>q[1])),q=fitK(x1-x0,y1-y0,105,62),ox=335-(x0+x1)/2*q,oy=72-(y0+y1)/2*q,h=d.t/2;
+  tx(272,22,'Prerez  '+scT(q),5,'left',0,600);
+  let first=1;for(const g of p.S){if(g.arc){for(const e of[-h,h])E.push({t:'a',p:[ox+g.cx*q,oy+g.cy*q],r:(p.R+e)*q,a0:Math.min(g.b0,g.b1),a1:Math.max(g.b0,g.b1),c:0,k:q})}
+   else{const nx=-Math.sin(g.a),ny=Math.cos(g.a),e=(sx,sy,o)=>[ox+(sx+nx*o)*q,oy+(sy+ny*o)*q];for(const o of[-h,h])l(...e(g.x,g.y,o),...e(g.x1,g.y1,o),0,q);if(first)l(...e(g.x,g.y,-h),...e(g.x,g.y,h),0,q);if(g===p.S.at(-1))l(...e(g.x1,g.y1,-h),...e(g.x1,g.y1,h),0,q);first=0;
+    const c=Math.cos(g.a),z=Math.sin(g.a),a=e(g.x-c*g.s0,g.y-z*g.s0,h*g.side),b=e(g.x1+c*g.s1,g.y1+z*g.s1,h*g.side);dim(...a,...b,8*g.side,num(g.l))}}
+  const m=Math.min(70/(x1-x0+d.g.len*.55),62/(y1-y0+d.g.len*.4)),dx=d.g.len*.55,dy=-d.g.len*.4,cx=335-(x0+x1+dx)/2*m,cy=170-(y0+y1+dy)/2*m,I=([x,y],b)=>[cx+(x+(b?dx:0))*m,cy+(y+(b?dy:0))*m];
+  pts.slice(1).map((b,i)=>[pts[i],b]).sort((a,b)=>(a[0][0]+a[1][0]-a[0][1]-a[1][1])-(b[0][0]+b[1][0]-b[0][1]-b[1][1])).forEach(([a,b])=>{const g=Math.abs(b[0]-a[0])/(Math.hypot(b[0]-a[0],b[1]-a[1])||1),v=Math.round(196+g*48),big=Math.hypot(b[0]-a[0],b[1]-a[1])>12;E.push({t:'f',p:[I(a),I(b),I(b,1),I(a,1)],f:`rgb(${v-6},${v},${v+2})`,s:big})});
+ }else{const w=Math.min(s.w,s.h)*0+d.t*k,x=X+s.w*k+45;tx(x-6,Y-14,'Debelina',5,'left',0,600);l(x,Y,x+w,Y,0,k);l(x+w,Y,x+w,Y+s.h*k,0,k);l(x+w,Y+s.h*k,x,Y+s.h*k,0,k);l(x,Y+s.h*k,x,Y,0,k);dim(x,Y+s.h*k,x+w,Y+s.h*k,10,num(d.t))}
+ // title block
+ const bx=250,by=229;l(bx,by,410,by);l(bx,by,bx,287);for(const y of[244,259,273])l(bx,y,410,y,1);l(330,244,330,287,1);l(370,259,370,287,1);
+ const cell=(x,y,a,b,h=5)=>{tx(x+2,y+4,a,2.8);tx(x+2,y+11,b,h,'left',0,600)};cell(bx,by,'Naziv',d.name,6.5);cell(bx,244,'Številka risbe',d.n,6.5);cell(330,244,'Naročilo',d.o.id);cell(bx,259,'Material',d.mat);cell(330,259,'Debelina',d.t+' mm');cell(370,259,'Kosov',String(pieces(d.n).all));cell(bx,273,'Sklop',d.sk);cell(330,273,'Merilo',scT(k));cell(370,273,'Format','A3');
+ return d.sheet={w:420,h:297,E};
+}
+
+// ---------- picture ----------
+const cv=$('#cv'),stage=$('#stage'),probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
+let cc={};const col=n=>cc[n]??=(probe.style.color=`var(--${n})`,getComputedStyle(probe).color);
+new MutationObserver(()=>{cc={};render()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{cc={};render()});
+let V={s:1,x:0,y:0},W=0,H=0,key='';const dpr=Math.min(2,devicePixelRatio||1);
+const world=()=>{if(drawing())return D[dno()]?sheetOf(D[dno()]):null;const s=cur();if(s&&ncMode())return ncOf(s);return s&&(S.st[s.id].rot?{w:s.h,h:s.w}:{w:s.w,h:s.h})};
+const side=()=>W>620?62:0;const top_=()=>drawing()?0:62;const fitS=()=>{const w=world();return w?Math.min((W-20-side())/w.w,(H-20-top_())/w.h):1};
+const fit=()=>{const w=world();if(!w||!W)return;const s=fitS();V={s,x:(W-side()-w.w*s)/2,y:top_()+(H-top_()-w.h*s)/2};paint()};
+const zoomAt=(q,f,to=q)=>{const s=Math.max(fitS()*.6,Math.min(V.s*f,fitS()*40)),g=s/V.s;V={s,x:to[0]-(q[0]-V.x)*g,y:to[1]-(q[1]-V.y)*g};paint()};
+const trace=(g,s)=>{g.beginPath();if(s.out.r)g.arc(...s.out.c,s.out.r,0,7);else{s.out.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath()}for(const q of s.hs)if(Array.isArray(q[0])){q.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath()}else{g.moveTo(q[0]+q[2]/2,q[1]);g.arc(q[0],q[1],q[2]/2,0,7)}};
+/** the table as the program cuts it: every cut with its leads, in order; green is cut, orange is next */
+function ncDraw(g,s,v){
+ const nc=ncOf(s),k=stepOf(s),u=1/v.s,line=c=>{g.beginPath();c.pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p))};
+ g.save();g.translate(v.x,v.y);g.scale(v.s,v.s);g.lineJoin='round';g.lineCap='round';g.fillStyle=col('steel');g.fillRect(0,0,nc.w,nc.h);g.strokeStyle=col('ink2');g.lineWidth=u*1.5;g.strokeRect(0,0,nc.w,nc.h);
+ for(const p of nc.parts){g.beginPath();for(const q of[p.out,...p.holes]){q.forEach((a,i)=>i?g.lineTo(...a):g.moveTo(...a));g.closePath()}const done=p.last<k,now=!done&&nc.cuts.some((c,i)=>i<k&&c.part===p),on=pick!==null&&p.pi!==undefined&&s.P[p.pi].d===s.P[pick].d;g.fillStyle=done?'#58a03a':now?'#f7d774':'#f4f7f7';g.fill('evenodd');if(p.pi===undefined){g.strokeStyle='#d8412f';g.lineWidth=u*6;g.stroke()}else if(on){g.strokeStyle='#f2b705';g.lineWidth=u*8;g.stroke()}}
+ nc.cuts.forEach((c,i)=>{const now=i===k;line(c);g.setLineDash(c.kind==='rest'?[u*9,u*6]:[]);g.strokeStyle=now?'#e8590c':c.kind==='mark'?'#1467c8':c.kind==='rest'?'#c2412d':i<k?'#235c10':'#3b4a51';g.lineWidth=u*(now?4:1.4);g.stroke();g.setLineDash([]);if(c.kind!=='mark'){g.beginPath();g.arc(...c.pts[0],u*(now?6:2.4),0,7);g.fillStyle=g.strokeStyle;g.fill()}});
+ const c=nc.cuts[k];if(c&&k){g.beginPath();g.moveTo(...nc.cuts[k-1].pts.at(-1));g.lineTo(...c.pts[0]);g.setLineDash([u*5,u*5]);g.strokeStyle='#e8590c';g.lineWidth=u*1.6;g.stroke();g.setLineDash([])}
+ for(const p of nc.parts){const w=p.b[2]-p.b[0],h=p.b[3]-p.b[1],t=p.pi!==undefined?s.P[p.pi].d:p.name,fs=Math.min(Math.min(w,h)*.22,w/7.2,55);if(t&&fs*v.s>6.5){g.fillStyle=p.last<k&&!s.P[p.pi]?.s.out.r?'#fff':'#10202a';g.font=`600 ${fs}px Barlow,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(t.split('_')[0],(p.b[0]+p.b[2])/2,(p.b[1]+p.b[3])/2)}}
+ g.beginPath();g.moveTo(-u*14,nc.h);g.lineTo(u*14,nc.h);g.moveTo(0,nc.h-u*14);g.lineTo(0,nc.h+u*14);g.strokeStyle='#d8412f';g.lineWidth=u*3;g.stroke();g.restore();
+}
+function nest(g,s,v,full){
+ const z=S.st[s.id];g.save();g.translate(v.x,v.y);g.scale(v.s,v.s);if(z.rot){g.translate(0,s.w);g.rotate(-Math.PI/2)}const u=1/v.s;
+ g.fillStyle=col('steel');g.fillRect(0,0,s.w,s.h);if(full){g.strokeStyle=col('ink2');g.lineWidth=u*1.5;g.strokeRect(0,0,s.w,s.h)}
+ s.P.forEach((p,i)=>{const bad=false,on=pick!==null&&full&&s.P[pick]?.d===p.d,dimmed=full&&pick!==null?!on:faded(p,s);g.save();g.translate(p.x,p.y);trace(g,p.s);g.fillStyle=bad?'#d8412f':D[p.d].o.c;g.globalAlpha=dimmed&&!bad?.3:1;g.fill('evenodd');g.globalAlpha=1;
+  if(full){g.strokeStyle=on?'#f2b705':'#10202699';g.lineWidth=u*(on?4:1);g.stroke();
+   const b=Math.min(p.s.w,p.s.h),fs=Math.min(b*.24,p.s.w/7.2,60);if(fs*v.s>6.5){const[cx,cy]=[p.s.w/2,p.s.h/2];g.translate(cx,cy);if(z.rot)g.rotate(Math.PI/2);g.fillStyle=p.s.out.r?col('ink'):'#fff';g.font=`600 ${fs}px Barlow,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(p.d,0,0)}}
+  g.restore();if(bad&&full){g.strokeStyle='#fff';g.lineWidth=u*3.5;const c=[p.x+p.s.w/2,p.y+p.s.h/2],r=Math.min(p.s.w,p.s.h)*.3;g.beginPath();g.moveTo(c[0]-r,c[1]-r);g.lineTo(c[0]+r,c[1]+r);g.moveTo(c[0]+r,c[1]-r);g.lineTo(c[0]-r,c[1]+r);g.stroke()}});
+ g.restore();
+}
+const LW=[.55,.22,.18,.5],LC=['#10202a','#33474f','#8a9aa0','#1467c8'],LD=[[],[],[5,1.200,1,1.200],[7,1.500,1.500,1.500]];
+function draw(g,sh,v){
+ g.save();g.translate(v.x,v.y);g.scale(v.s,v.s);g.fillStyle='#fff';g.fillRect(0,0,sh.w,sh.h);const u=1/v.s;g.lineCap='round';g.lineJoin='round';
+ for(const e of sh.E){if(e.t==='t'){if(e.h*v.s<4)continue;g.save();g.translate(e.x,e.y);g.rotate(e.r);g.fillStyle='#10202a';g.font=`${e.w} ${e.h}px "Barlow Semi Condensed",Barlow,sans-serif`;g.textAlign=e.al;g.fillText(e.v,0,0);g.restore();continue}
+  if(e.t==='f'){g.beginPath();e.p.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath();g.fillStyle=e.f;g.fill();if('s'in e){g.setLineDash([]);g.lineWidth=e.s?Math.max(.35,u):u*.6;g.strokeStyle=e.s?'#10202a':e.f;g.stroke()}continue}
+  g.beginPath();if(e.t==='l'){g.moveTo(...e.a);g.lineTo(...e.b)}else if(e.t==='c')g.arc(...e.p,e.r,0,7);else g.arc(...e.p,e.r,e.a0,e.a1);g.lineWidth=Math.max(LW[e.c],u*(e.c===3?1.6:e.c?.8:1.2));g.strokeStyle=LC[e.c];g.setLineDash(LD[e.c]);g.stroke()}
+ g.restore();
+}
+const px=p=>[V.x+p[0]*V.s,V.y+p[1]*V.s],mm=q=>[(q[0]-V.x)/V.s,(q[1]-V.y)/V.s],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const mAt=m=>m.t==='d'?[(m.a[0]+m.b[0])/2,(m.a[1]+m.b[1])/2]:m.at,mTxt=m=>m.t==='d'?num(m.v)+' mm':m.t==='a'?num(m.v)+'°':m.full?`Ø ${num(m.v*2)}`:`R ${num(m.v)}`;
+function marks(g){
+ const M=S.meas[dno()]||[];g.lineCap='round';
+ M.forEach((m,i)=>{g.strokeStyle='#c2188f';g.fillStyle='#c2188f';g.lineWidth=sel===i?4:2.2;g.beginPath();
+  if(m.t==='d'){const a=px(m.a),b=px(m.b);g.moveTo(...a);g.lineTo(...b);g.stroke();for(const p of[a,b]){g.beginPath();g.arc(...p,4.5,0,7);g.fill()}}
+  else if(m.t==='r'){const c=px(m.c),b=px(m.at);g.moveTo(...c);g.lineTo(...b);g.stroke();g.beginPath();g.arc(...c,m.r*V.s,0,7);g.globalAlpha=.5;g.stroke();g.globalAlpha=1}
+  else{const c=px(m.c);for(const p of[m.p,m.q]){g.moveTo(...c);g.lineTo(...px(p))}g.stroke();g.beginPath();g.arc(...c,34,m.a0,m.a0+m.sw,m.sw<0);g.stroke()}
+  const p=px(mAt(m)),t=mTxt(m);g.font='600 17px Barlow,sans-serif';const w=g.measureText(t).width+18;g.beginPath();g.roundRect(p[0]-w/2,p[1]-32,w,28,7);g.fillStyle='#fff';g.fill();g.lineWidth=sel===i?3.5:1.8;g.stroke();g.fillStyle='#c2188f';g.textAlign='center';g.textBaseline='middle';g.fillText(t,p[0],p[1]-17);m.box=[p[0]-w/2,p[1]-32,w,28]});
+ g.fillStyle='#1467c8';g.strokeStyle='#1467c8';g.lineWidth=2;for(const p of picks){const q=px(p.p);g.beginPath();g.arc(...q,6,0,7);g.fill();if(p.l){g.lineWidth=4;g.beginPath();g.moveTo(...px(p.l.a));g.lineTo(...px(p.l.b));g.stroke();g.lineWidth=2}}
+ if(hit){const q=px(hit.p);if(hit.l){g.globalAlpha=.6;g.lineWidth=5;g.beginPath();g.moveTo(...px(hit.l.a));g.lineTo(...px(hit.l.b));g.stroke();g.globalAlpha=1}if(hit.o){g.lineWidth=4;g.beginPath();g.arc(...px(hit.o.p),hit.o.r*V.s,hit.o.a0??0,hit.o.a1??7);g.stroke()}g.lineWidth=2;if(picks[0]){g.beginPath();g.moveTo(...px(picks[0].p));g.lineTo(...q);g.stroke()}g.beginPath();g.moveTo(q[0]-14,q[1]);g.lineTo(q[0]+14,q[1]);g.moveTo(q[0],q[1]-14);g.lineTo(q[0],q[1]+14);if(hit.pt)g.rect(q[0]-7,q[1]-7,14,14);g.stroke()}
+}
+let raf=0;const paint=()=>{raf||=requestAnimationFrame(()=>{raf=0;const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);if(!W)return;if(is3d()){paint3(g);return}if(drawing()){const d=D[dno()];if(d){draw(g,sheetOf(d),V);marks(g)}}else{const s=cur();if(s)ncMode()?ncDraw(g,s,V):nest(g,s,V,true)}
+ if(lensAt){const c=$('#lens canvas').getContext('2d'),r=50;c.setTransform(1,0,0,1,0,0);c.fillStyle='#fff';c.fillRect(0,0,300,300);c.drawImage(cv,(lensAt[0]-r)*dpr,(lensAt[1]-r)*dpr,2*r*dpr,2*r*dpr,0,0,300,300)}})};
+const ro=new ResizeObserver(()=>{const f=W?V.s/fitS():1;W=stage.clientWidth;H=stage.clientHeight;cv.width=W*dpr;cv.height=H*dpr;if(Math.abs(f-1)<.05||!key)fit();else paint();if(repMode()&&!$('#rep').hidden&&!rz&&$('#rep').firstElementChild)$('#rep').firstElementChild.style.zoom=rzFit()});ro.observe(stage);
+
+// ---------- measuring ----------
+const foot=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1);return[a[0]+dx*t,a[1]+dy*t,t]};
+function seek(q,kind){
+ const p=mm(q),tol=({touch:28,pen:14}[kind]||12)/V.s,G=sheetOf(D[dno()]).E.filter(e=>e.k);let best=null,b=tol;
+ if(tool==='round'){for(const e of G)if(e.t!=='l'){const d=Math.abs(dist(p,e.p)-e.r);if(d<b||(e.t==='c'&&dist(p,e.p)<Math.min(e.r,tol)&&d<b*2)){b=d;const a=Math.atan2(p[1]-e.p[1],p[0]-e.p[0]);best={p:[e.p[0]+Math.cos(a)*e.r,e.p[1]+Math.sin(a)*e.r],o:e,k:e.k}}}return best}
+ if(tool==='dim')for(const e of G)for(const x of e.t==='l'?[e.a,e.b,[(e.a[0]+e.b[0])/2,(e.a[1]+e.b[1])/2]]:e.t==='c'?[e.p]:[]){const d=dist(p,x);if(d<b){b=d;best={p:x,pt:1,k:e.k}}}
+ if(best)return best;
+ for(const e of G)if(e.t==='l'){const f=foot(p,e.a,e.b);if(f[2]>=0&&f[2]<=1&&dist(p,f)<b){b=dist(p,f);best={p:[f[0],f[1]],l:e,k:e.k}}}
+ return best;
+}
+const HINT={hand:'Povlecite za premik, z dvema prstoma povečate. Potegnite levo ali desno za naslednjo risbo.',dim:'Izberite dve točki ali dve vzporedni črti.',round:'Dotaknite se kroga ali loka.',ang:'Izberite dve črti.'};
+function place(h){
+ msg='';if(!h){msg='Tu ni ničesar. Dotaknite se bližje črti.';return bar()}
+ const put=m=>{(S.meas[dno()]??=[]).push(m);picks=[];hit=null;bar();paint()};
+ if(tool==='round')return put({t:'r',c:h.o.p,r:h.o.r,at:h.p,v:h.o.r/h.k,full:h.o.t==='c'});
+ if(!picks.length){picks=[h];msg=tool==='dim'?'Še druga točka ali črta.':'Še druga črta.';bar();return paint()}
+ const a=picks[0];picks=[];hit=null;
+ if(tool==='dim'){
+  if(a.k!==h.k){msg='Pogleda imata različni merili. Izberite obe točki v istem pogledu.';bar();return paint()}
+  let p=a.p,q=h.p;if(h.l&&!a.l)q=foot(p,h.l.a,h.l.b).slice(0,2);else if(a.l&&!h.l)p=foot(q,a.l.a,a.l.b).slice(0,2);else if(a.l&&h.l){const u=foot(p,h.l.a,h.l.b).slice(0,2),c=Math.abs((a.l.b[0]-a.l.a[0])*(h.l.b[1]-h.l.a[1])-(a.l.b[1]-a.l.a[1])*(h.l.b[0]-h.l.a[0]))/(dist(a.l.a,a.l.b)*dist(h.l.a,h.l.b));if(c<.01)q=u}
+  const v=dist(p,q)/h.k;if(v<.05){msg='To je ista točka.';bar();return paint()}return put({t:'d',a:p,b:q,v});
+ }
+ const A=a.l,B=h.l,d1=[A.b[0]-A.a[0],A.b[1]-A.a[1]],d2=[B.b[0]-B.a[0],B.b[1]-B.a[1]],z=d1[0]*d2[1]-d1[1]*d2[0];if(Math.abs(z)<1e-6*dist(A.a,A.b)*dist(B.a,B.b)){msg='Črti sta vzporedni.';bar();return paint()}
+ const t=((B.a[0]-A.a[0])*d2[1]-(B.a[1]-A.a[1])*d2[0])/z,c=[A.a[0]+d1[0]*t,A.a[1]+d1[1]*t],a0=Math.atan2(a.p[1]-c[1],a.p[0]-c[0]);let sw=Math.atan2(h.p[1]-c[1],h.p[0]-c[0])-a0;sw=Math.atan2(Math.sin(sw),Math.cos(sw));
+ put({t:'a',c,p:a.p,q:h.p,a0,sw,v:Math.abs(sw)/rad,at:[(a.p[0]+h.p[0]+c[0])/3,(a.p[1]+h.p[1]+c[1])/3]});
+}
+
+// ---------- fingers, pen, mouse ----------
+const down=new Map;let ges=null,lensAt=null,lastTap=0,lastQ=[0,0];const at=e=>{const r=stage.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const lens=q=>{lensAt=q;const L=$('#lens');L.hidden=!q;if(q){L.style.left=Math.max(4,Math.min(W-154,q[0]-75))+'px';L.style.top=(q[1]>210?q[1]-200:q[1]+70)+'px'}};
+const measuring=()=>drawing()&&tool!=='hand';
+stage.addEventListener('pointerdown',e=>{if(is3d())return down3(e);if(e.target.closest('#zoom,#src,#code,#rep'))return;stage.setPointerCapture(e.pointerId);if(how(e)==='pen')penSeen=true;const q=at(e);down.set(e.pointerId,q);if(ges)clearTimeout(ges.h);
+ if(down.size===2){const[a,b]=[...down.values()];hit=null;lens(null);ges={g:'pinch',d:Math.max(20,dist(a,b)),m:[(a[0]+b[0])/2,(a[1]+b[1])/2]};return}if(down.size>2)return;
+ ges={g:'press',q,fit:Math.abs(V.s/fitS()-1)<.06};if(measuring()&&how(e)==='pen'){ges.g='aim';hit=seek(q,'pen');paint()}else if(measuring()&&how(e)==='touch'&&!onlyMoves(e))ges.h=setTimeout(()=>{ges={g:'aim'};hit=seek(q,'touch');lens(q);paint();navigator.vibrate?.(12)},220)});
+stage.addEventListener('pointermove',e=>{if(is3d())return move3(e);const q=at(e),o=down.get(e.pointerId);if(!o){if(measuring()&&how(e)!=='touch'){hit=seek(q,how(e));paint()}return}down.set(e.pointerId,q);if(!ges)return;
+ if(ges.g==='pinch'){const[a,b]=[...down.values()];if(!b)return;const d=Math.max(20,dist(a,b)),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];zoomAt(ges.m,d/ges.d,m);ges.d=d;ges.m=m}
+ else if(ges.g==='aim'){hit=seek(q,how(e));if(how(e)==='touch')lens(q);paint()}
+ else{if(ges.g==='press'&&dist(q,ges.q)>10){clearTimeout(ges.h);ges.g='pan'}if(ges.g==='pan'){V.x+=q[0]-o[0];V.y+=q[1]-o[1];paint()}}});
+const up=e=>{if(is3d()||dn3.has(e.pointerId))return up3(e);if(!down.has(e.pointerId))return;const q=at(e),g=ges;down.delete(e.pointerId);clearTimeout(g?.h);lens(null);ges=down.size&&g?.g==='pinch'?{g:'pan',q}:null;if(!g||e.type==='pointercancel'){hit=null;return paint()}
+ if(g.g==='aim'){place(seek(q,how(e)));if(how(e)!=='mouse')hit=null;return paint()}
+ if(g.g==='pan'&&g.fit&&drawing()&&(!measuring()||onlyMoves(e))&&how(e)!=='mouse'){const dx=q[0]-g.q[0],dy=q[1]-g.q[1];if(Math.abs(dx)>90&&Math.abs(dx)>2*Math.abs(dy)){step(dx<0?1:-1);return}fit();return}
+ if(g.g!=='press')return;
+ if(measuring()&&!onlyMoves(e)){place(seek(q,how(e)));if(how(e)==='touch')hit=null;return paint()}
+ const t=Date.now(),two=t-lastTap<320&&dist(q,lastQ)<30;lastTap=two?0:t;lastQ=q;
+ if(drawing()){const M=S.meas[dno()]||[],i=M.findIndex(m=>m.box&&q[0]>m.box[0]-8&&q[0]<m.box[0]+m.box[2]+8&&q[1]>m.box[1]-8&&q[1]<m.box[1]+m.box[3]+8);if(i>=0||sel!==null){sel=i<0?null:i;bar();return paint()}if(two)V.s>fitS()*1.3?fit():zoomAt(q,3);return}
+ const s=cur();if(!s)return;let p=mm(q);
+ if(ncMode()){const nc=ncOf(s),h=nc.parts.filter(o=>p[0]>o.b[0]&&p[0]<o.b[2]&&p[1]>o.b[1]&&p[1]<o.b[3]).sort((a,b)=>(a.b[2]-a.b[0])*(a.b[3]-a.b[1])-(b.b[2]-b.b[0])*(b.b[3]-b.b[1]))[0];stop();if(h){steps[s.id]=h.last+1;pick=h.pi??null}else pick=null;glow=null;return render()}
+ if(S.st[s.id].rot)p=[s.w-p[1],p[0]];const i=s.P.findIndex(o=>p[0]>o.x&&p[0]<o.x+o.s.w&&p[1]>o.y&&p[1]<o.y+o.s.h);
+ glow=null;pick=i<0||(pick!==null&&i===pick)?null:i;render()};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);stage.addEventListener('contextmenu',e=>e.preventDefault());
+stage.addEventListener('wheel',e=>{if(e.target.closest('#code,#rep'))return;e.preventDefault();if(is3d())return zoom3(at(e),Math.exp(-e.deltaY*.0015));zoomAt(at(e),Math.exp(-e.deltaY*.0015))},{passive:false});
+$('#zoom').onclick=e=>{const b=e.target.closest('[data-z]');if(b&&is3d()){+b.dataset.z?zoom3([(W-side())/2,H/2],+b.dataset.z):(d3.cam.fit=1,paint());return}if(b&&repMode()){+b.dataset.z?rzSet((rz||rzFit())*b.dataset.z):(rz=0,$('#rep').firstElementChild.style.zoom=rzFit());return}if(b)+b.dataset.z?zoomAt([W/2,H/2],+b.dataset.z):fit()};
+
+// ---------- 3D under the press brake: a part, or the whole sklop, drawn with GNEZDO's 3D Extractor (gstep.js) ----------
+const G3=window.GSTEP,V3={add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],k:(a,k)=>[a[0]*k,a[1]*k,a[2]*k],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len:a=>Math.hypot(...a),x:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]};
+/** which drawings of the sample have a 3D model; not every drawing has one */
+const NO3=new Set(['1498-07-03','1498-09-12','1563-46-01','1606-30-03']),has3=n=>!!G3&&!!D[n]&&!D[n].ext&&!NO3.has(n);
+const m3c=new Map;
+/** the sample's model of a drawing, made from the same measures as the drawing itself */
+function model3(n){
+ if(m3c.has(n))return m3c.get(n);const d=D[n],t=d.t,F=[],E=[],s=shape(d),face=(kind,loops,nn,x={})=>F.push({kind,pieces:[{loops,n:nn}],o:loops[0][0],n:nn,...x}),edge=(pts,x={})=>E.push({pts,line:pts.length===2,...x});
+ const hole=(P,N,r,A,B)=>{const c=(f,k)=>Array.from({length:k+1},(_,i)=>f(i*2*Math.PI/k)),K=24,a=c(q=>P(Math.cos(q)*r,Math.sin(q)*r,A),K),b=c(q=>P(Math.cos(q)*r,Math.sin(q)*r,B),K);const pc=[];for(let i=0;i<K;i++)pc.push({loops:[[a[i],a[i+1],b[i+1],b[i]]],n:N(Math.cos((i+.5)*2*Math.PI/K),Math.sin((i+.5)*2*Math.PI/K))});
+  F.push({kind:'cyl',pieces:pc,r,c:P(0,0,(A+B)/2),d:V3.k(V3.sub(P(0,0,B),P(0,0,A)),1/Math.abs(B-A))});for(const[q,z]of[[a,A],[b,B]])edge(q,{line:false,arc:{c:P(0,0,z),r},full:true});return[a.slice(0,-1),b.slice(0,-1)]};
+ let bends=[];
+ if(d.bends){
+  const p=prof(d),h=t/2,l=d.g.len,W=(x,y,z)=>[x,z,-y];let f=0;const L=[],R=[];
+  for(const g of p.S){
+   if(g.arc){const K=6,at=(o,i)=>{const b=g.b0+(g.b1-g.b0)*i/K;return[g.cx+Math.cos(b)*(p.R+o),g.cy+Math.sin(b)*(p.R+o)]};
+    for(const o of[-h,h]){const pc=[];for(let i=0;i<K;i++){const a=at(o,i),b=at(o,i+1),m=g.b0+(g.b1-g.b0)*(i+.5)/K;pc.push({loops:[[W(...a,0),W(...b,0),W(...b,l),W(...a,l)]],n:V3.k(W(Math.cos(m),Math.sin(m),0),Math.sign(o))})}F.push({kind:'cyl',bend:1,pieces:pc,r:p.R+o,c:W(g.cx,g.cy,l/2),d:[0,1,0]});
+     const q=Array.from({length:K+1},(_,i)=>at(o,i));for(const z of[0,l])edge(q.map(a=>W(...a,z)),{line:false,arc:{c:W(g.cx,g.cy,z),r:p.R+o}});for(const i of[0,K])edge([W(...at(o,i),0),W(...at(o,i),l)],{thin:1});(o*g.sg<0?L:R).push(...q)}f+=p.R*Math.abs(g.b1-g.b0);continue}
+   const c=Math.cos(g.a),z=Math.sin(g.a),n=Math.hypot(g.x1-g.x,g.y1-g.y),P=(u,o)=>[g.x+c*u-z*o,g.y+z*u+c*o],hs=s.hs.filter(q=>q[0]>f&&q[0]<f+n),holes={[-h]:[],[h]:[]};
+   for(const[x,y,dd]of hs){const[a,b]=hole((u,v,o)=>W(...P(x-f+u,o),y+v),(u,v)=>W(c*u,z*u,v),dd/2,-h,h);holes[-h].push(a);holes[h].push(b)}
+   for(const o of[-h,h]){const a=P(0,o),b=P(n,o);face('plane',[[W(...a,0),W(...b,0),W(...b,l),W(...a,l)],...holes[o]],V3.k(W(-z,c,0),Math.sign(o)));for(const y of[0,l])edge([W(...a,y),W(...b,y)]);(o>0?L:R).push(a,b)}
+   if(g===p.S[0]||g===p.S.at(-1)){const u=g===p.S[0]?0:n,a=P(u,-h),b=P(u,h);face('plane',[[W(...a,0),W(...b,0),W(...b,l),W(...a,l)]],W(c*(u?1:-1),z*(u?1:-1),0));edge([W(...a,0),W(...a,l)]);edge([W(...b,0),W(...b,l)]);for(const y of[0,l])edge([W(...a,y),W(...b,y)])}
+   f+=n}
+  // the two ends; an arc's outer and inner side change with the way it turns, so the points go along the section
+  const A=[],B=[];for(const g of p.S){if(g.arc)for(let i=0;i<=6;i++){const b=g.b0+(g.b1-g.b0)*i/6,x=Math.cos(b),y=Math.sin(b),o=-g.sg*h;A.push([g.cx+x*(p.R+o),g.cy+y*(p.R+o)]);B.push([g.cx+x*(p.R-o),g.cy+y*(p.R-o)])}else for(const[x,y]of[[g.x,g.y],[g.x1,g.y1]]){const a=-Math.sin(g.a)*h,b=Math.cos(g.a)*h;A.push([x+a,y+b]);B.push([x-a,y-b])}}
+  for(const y of[0,l])face('plane',[[...A,...B.reverse()].map(q=>W(...q,y))],[0,y?1:-1,0]),B.reverse();
+  bends=d.g.A.map(a=>({a:Math.abs(a),r:t,l,up:a<0}));
+ }else{
+  const H=[[],[]],P=(x,y,z)=>[x,s.h-y,z];for(const[x,y,dd]of s.hs){const[a,b]=hole((u,v,o)=>P(x+u,y+v,o),(u,v)=>[u,-v,0],dd/2,0,t);H[0].push(a);H[1].push(b)}
+  let o;if(s.out.r){const[a,b]=hole((u,v,z)=>P(s.out.c[0]+u,s.out.c[1]+v,z),(u,v)=>[u,-v,0],s.out.r,0,t);o=[a,b]}else{o=[0,t].map(z=>s.out.map(q=>P(...q,z)));s.out.forEach((q,i)=>{const r=s.out[(i+1)%s.out.length],a=P(...q,0),b=P(...r,0),n=V3.x(V3.sub(b,a),[0,0,1]);face('plane',[[a,b,P(...r,t),P(...q,t)]],V3.k(n,1/(V3.len(n)||1)));edge([a,b]);edge([P(...q,t),P(...r,t)]);edge([a,P(...q,t)])})}
+  face('plane',[o[0],...H[0]],[0,0,-1]);face('plane',[o[1],...H[1]],[0,0,1])}
+ const b={name:n,d:n,faces:F,edges:E,places:[G3.ID],t,bends};m3c.set(n,b);return b;
+}
+const box3=(b,m=G3.ID)=>{const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const e of b.edges)for(const p of e.pts){const q=G3.at(m,p);for(let i=0;i<3;i++){if(q[i]<lo[i])lo[i]=q[i];if(q[i]>hi[i])hi[i]=q[i]}}return{lo,hi,c:V3.k(V3.add(lo,hi),.5)}};
+/** the sample's assemblies: where the middle of each part stands, and which way its X and Z point */
+const S62=[.469,0,-.883],N62=[.883,0,.469],stiff=(k,s)=>V3.add([k*-175,0,430],V3.add([k*S62[0]*s,0,S62[2]*s],[k*-N62[0]*38,0,-N62[2]*38]));
+const ASM3={'N26-0668Telo zalogovnika':[['1606-10-01',[0,-370,430],[1,0,0],[0,-1,0]],['1606-10-01',[0,370,430],[-1,0,0],[0,1,0]],['1606-10-02',[-175,0,430],S62,N62],['1606-10-02',[175,0,430],[-S62[0],0,S62[2]],[-N62[0],0,N62[2]]],...[-120,120].flatMap(s=>[['1606-10-03',stiff(1,s),S62,N62],['1606-10-03',stiff(-1,s),[-S62[0],0,S62[2]],[-N62[0],0,N62[2]]]]),['1606-10-04',[0,-360,520],[1,0,0],[0,-1,0]]],
+ 'N26-0654Korito':[...[600,1800,3000].flatMap(y=>[['1563-45-01',[0,y,-150],[1,0,0],[0,0,1]],['1563-45-02',[0,y,15],[1,0,0],[0,0,-1]]]),['1563-45-03',[0,-4,-150],[1,0,0],[0,-1,0]],['1563-45-03',[0,3604,-150],[1,0,0],[0,-1,0]]]};
+const asmOf=n=>G3&&D[n]?.o?ASM3[D[n].o.id+D[n].sk]:null;
+const d3={cam:null,key:'',sc:null,asm:false,sel:null,iso:null,ex:0,tool:'spin',pk:[],file:null,mv:0,zv:null,pc:[],img:null},CAM=()=>({yaw:-.7,pitch:.5,zoom:1,ox:0,oy:0,fit:1});
+const is3d=()=>!S.set&&isB()&&S.src[S.m]==='d3',can3=()=>!!(d3.file||has3(dno())||asmOf(dno()));
+/** what is shown: the bodies, each at its places */
+function scene3(){
+ const n=dno(),file=d3.file,whole=file?d3.iso===null&&file.multi:(d3.asm||!has3(n))&&!!asmOf(n),key=JSON.stringify([file?.id,file?d3.iso:n,whole]);if(d3.key===key&&d3.sc)return d3.sc;
+ let it=[];if(file)file.bodies.forEach((b,i)=>{if(d3.iso===null||d3.iso===i)(d3.iso===null?b.places:[G3.ID]).forEach(m=>it.push({b,m,g:i}))});
+ else if(whole){const g=new Map;for(const[k,pos,x,z]of asmOf(n)){const b=model3(k),R={x,y:V3.x(z,x),z,o:[0,0,0]};it.push({b,m:{...R,o:V3.sub(pos,G3.at(R,box3(b).c))},g:g.get(k)??(g.set(k,g.size),g.size-1)})}}
+ else if(has3(n))it=[{b:model3(n),m:G3.ID,g:0}];
+ const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const q of it){q.box=box3(q.b,q.m);for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],q.box.lo[i]);hi[i]=Math.max(hi[i],q.box.hi[i])}q.faces=q.b.faces.map(f=>({f,pieces:f.pieces.map(p=>({loops:p.loops.map(l=>l.map(a=>G3.at(q.m,a))),n:G3.dirOf(q.m,p.n)}))}));q.edges=q.b.edges.map(e=>({e,pts:e.pts.map(a=>G3.at(q.m,a))}))}
+ d3.key=key;d3.cam=CAM();d3.pk=[];d3.ex=0;d3.sel=whole&&!file?it.findIndex(q=>q.b.d===n):null;if(d3.sel<0)d3.sel=null;
+ return d3.sc={it,whole,c:V3.k(V3.add(lo,hi),.5),size:Math.max(1,V3.len(V3.sub(hi,lo)))};
+}
+const TINT=[[176,200,214],[190,208,178],[214,200,170],[200,188,214],[176,210,204],[216,188,186],[186,190,200],[206,212,176]];
+let pr3=null;
+/** the zoom and place that fill the screen, seen from where the camera is */
+function fit3(sc){const c=d3.cam,cy=Math.cos(c.yaw),sy=Math.sin(c.yaw),cp=Math.cos(c.pitch),sp=Math.sin(c.pitch);let a=1e9,b=-1e9,e=1e9,f=-1e9;for(const q of sc.it){const o=d3.ex&&sc.whole?V3.k(V3.sub(q.box.c,sc.c),d3.ex):[0,0,0];for(let i=0;i<8;i++){const p=[0,1,2].map(k=>(i>>k&1?q.box.hi[k]:q.box.lo[k])+o[k]-sc.c[k]),u=cy*p[0]-sy*p[1],v=-(sp*(sy*p[0]+cy*p[1])+cp*p[2]);a=Math.min(a,u);b=Math.max(b,u);e=Math.min(e,v);f=Math.max(f,v)}}
+ const s=Math.min((W-side()-50)/(b-a||1),(H-100)/(f-e||1));c.zoom=s*sc.size/(Math.min(W-side(),H-50)*.92);c.ox=-(a+b)/2*s;c.oy=-(e+f)/2*s;c.fit=0}
+function paint3(g){
+ const sc=scene3();if(!sc.it.length||!W||!H)return;const c=d3.cam;if(c.fit)fit3(sc);const s=Math.min(W-side(),H-50)*.92*c.zoom/sc.size,cy=Math.cos(c.yaw),sy=Math.sin(c.yaw),cp=Math.cos(c.pitch),sp=Math.sin(c.pitch),X=(W-side())/2+c.ox,Y=H/2+22+c.oy,C=sc.c;
+ const off=q=>d3.ex&&sc.whole?V3.k(V3.sub(q.box.c,C),d3.ex):[0,0,0],pr=(p,o)=>{const x=p[0]+o[0]-C[0],y=p[1]+o[1]-C[1],z=p[2]+o[2]-C[2],y1=sy*x+cy*y;return[X+(cy*x-sy*y)*s,Y-(sp*y1+cp*z)*s,cp*y1-sp*z]};pr3={pr,off,s};
+ const k=d3.mv?Math.min(1,dpr*.6):Math.max(2,dpr),zv=d3.zv=G3.newZView(W,H,k,d3.zv),eps=Math.max(.02,sc.size*2e-4);d3.pc=[];
+ sc.it.forEach((q,qi)=>{const o=off(q),dim=sc.whole&&d3.sel!==null&&sc.it[d3.sel].g!==q.g,on=sc.whole&&d3.sel!==null&&!dim,base=on?[242,190,48]:dim?[205,212,214]:q.b.color||(sc.whole?TINT[q.g%TINT.length]:[190,203,209]);
+  q.faces.forEach((f,fi)=>{const pick_=d3.pk.some(p=>p.q===qi&&p.fi===fi),col=pick_?[226,120,190]:!sc.whole&&f.f.bend?[232,184,200]:base;for(const p of f.pieces){const n=p.n,x=cy*n[0]-sy*n[1],y=sy*n[0]+cy*n[1],l=.42+.58*Math.abs(x*-.29+(cp*y-sp*n[2])*-.83+(sp*y+cp*n[2])*.48);G3.fillPiece(zv,p.loops.map(a=>a.map(v=>pr(v,o))),d3.pc.length,[col[0]*l,col[1]*l,col[2]*l]);d3.pc.push([qi,fi])}})});
+ const im=d3.img??=document.createElement('canvas');if(im.width!==zv.w||im.height!==zv.h){im.width=zv.w;im.height=zv.h}im.getContext('2d').putImageData(new ImageData(zv.rgba,zv.w,zv.h),0,0);g.drawImage(im,0,0,W,H);
+ const A=new Path2D,B=new Path2D;sc.it.forEach(q=>{const o=off(q);for(const e of q.edges)if(!e.e.thin||!sc.whole)G3.traceSeen(zv,e.pts.map(v=>pr(v,o)),eps,e.e.thin?B:A,null)});g.lineJoin=g.lineCap='round';g.strokeStyle='#2b3a40';g.lineWidth=1.1;g.stroke(A);g.lineWidth=.6;g.stroke(B);
+ g.strokeStyle='#c2188f';g.fillStyle='#c2188f';for(const p of d3.pk){const q=sc.it[p.q],o=off(q);if(p.ei!==undefined){g.lineWidth=5;g.beginPath();q.edges[p.ei].pts.forEach((v,i)=>{const a=pr(v,o);i?g.lineTo(a[0],a[1]):g.moveTo(a[0],a[1])});g.stroke()}}
+ if(d3.pk.length===2){const[a,b]=d3.pk.map(p=>pr(p.at,off(sc.it[p.q])));g.lineWidth=2;g.setLineDash([6,5]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.setLineDash([])}
+}
+const moving3=()=>{clearTimeout(d3.mv);d3.mv=setTimeout(()=>{d3.mv=0;paint()},170)};
+const zoom3=(q,f,to=q)=>{const c=d3.cam,X=(W-side())/2,Y=H/2+22,z=Math.max(.2,Math.min(c.zoom*f,60)),k=z/c.zoom;c.zoom=z;c.ox=to[0]-X-(q[0]-X-c.ox)*k;c.oy=to[1]-Y-(q[1]-Y-c.oy)*k;moving3();paint()};
+/** what is under a point of the screen: with the measuring tool also an edge near it */
+function pick3(q,kind){
+ const zv=d3.zv,sc=d3.sc;if(!zv||!pr3)return null;const zat=(x,y)=>{const c=Math.floor(x*zv.k),r=Math.floor(y*zv.k);return c<0||r<0||c>=zv.w||r>=zv.h?Infinity:zv.z[r*zv.w+c]};
+ if(d3.tool==='meas'){let best=null,bd=kind==='touch'?20:kind==='pen'?12:9;sc.it.forEach((it,qi)=>{const o=pr3.off(it);it.edges.forEach((e,ei)=>{if(e.e.thin)return;let a=null;for(const v of e.pts){const b=pr3.pr(v,o);if(a){const f=foot(q,a,b),t=Math.max(0,Math.min(1,f[2])),x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t,z=a[2]+(b[2]-a[2])*t,d=dist(q,[x,y]);if(d<bd&&z<=Math.max(...[[0,0],[2,0],[-2,0],[0,2],[0,-2]].map(([i,j])=>zat(x+i,y+j)))+sc.size*.004){bd=d;best={q:qi,ei}}}a=b}})});
+  if(best){const e=sc.it[best.q].edges[best.ei];return{...best,k:e.e.arc?'circle':'line',e,at:e.e.arc?G3.at(sc.it[best.q].m,e.e.arc.c):V3.k(V3.add(e.pts[0],e.pts.at(-1)),.5),r:e.e.arc?.r,full:e.e.full}}}
+ const c=Math.floor(q[0]*zv.k),r=Math.floor(q[1]*zv.k);if(c<0||r<0||c>=zv.w||r>=zv.h)return null;const id=zv.id[r*zv.w+c];if(id<0)return null;const[qi,fi]=d3.pc[id],it=sc.it[qi],f=it.faces[fi];
+ const mid=f.f.kind==='cyl'?G3.at(it.m,f.f.c):(p=>V3.k(p.reduce(V3.add,[0,0,0]),1/p.length))(f.pieces[0].loops[0]);return{q:qi,fi,k:f.f.kind,at:mid,n:f.pieces[0].n,r:f.f.r,d:f.f.kind==='cyl'?G3.dirOf(it.m,f.f.d):null};
+}
+/** what one or two picks measure */
+function text3(){
+ const[a,b]=d3.pk,one=p=>p.k==='line'?`Rob, dolžina ${num(V3.len(V3.sub(p.e.pts[0],p.e.pts.at(-1))))} mm`:p.k==='circle'?p.full?`Krog Ø ${num(p.r*2)} mm`:`Lok R ${num(p.r)} mm`:p.k==='cyl'?`Okrogla ploskev R ${num(p.r)} (Ø ${num(p.r*2)}) mm`:'Ravna ploskev';if(!a)return'Dotaknite se roba, luknje ali ploskve.';if(!b)return one(a)+'. Še druga za razdaljo ali kot.';
+ const dir=p=>p.k==='line'?V3.sub(p.e.pts.at(-1),p.e.pts[0]):null,u=v=>V3.k(v,1/(V3.len(v)||1)),D_=V3.sub(b.at,a.at),deg=x=>Math.acos(Math.max(-1,Math.min(1,x)))/rad;
+ if(a.k==='plane'&&b.k==='plane'){const c=V3.dot(a.n,b.n);if(Math.abs(c)>.9999)return`Razdalja med ploskvama: ${num(Math.abs(V3.dot(D_,a.n)))} mm`;const g=deg(c);return`Kot med ploskvama: ${num(180-g)}° (pregib ${num(g)}°)`}
+ const P=a.k==='plane'?a:b.k==='plane'?b:null,o=P===a?b:a;if(P&&(o.k!=='line'||Math.abs(V3.dot(u(dir(o)),P.n))<.001))return`Razdalja do ploskve: ${num(Math.abs(V3.dot(V3.sub(o.at,P.at),P.n)))} mm`;
+ if(a.k==='line'&&b.k==='line'){const x=u(dir(a)),y=u(dir(b)),c=Math.abs(V3.dot(x,y));if(c>.9999)return`Razdalja med robovoma: ${num(V3.len(V3.sub(D_,V3.k(x,V3.dot(D_,x)))))} mm`;return`Kot med robovoma: ${num(deg(c))}°`}
+ return`${a.k!=='line'&&b.k!=='line'?'Med središčema':'Med sredinama'}: ${num(V3.len(D_))} mm`;
+}
+// one finger or the left button turns, two fingers move and zoom, a tap picks
+const dn3=new Map;let g3=null;
+const down3=e=>{if(e.target.closest('#zoom,#src,#no3'))return;stage.setPointerCapture(e.pointerId);const q=at(e);dn3.set(e.pointerId,q);if(dn3.size===2){const[a,b]=[...dn3.values()];g3={g:'two',d:Math.max(20,dist(a,b)),m:[(a[0]+b[0])/2,(a[1]+b[1])/2]}}else if(dn3.size===1)g3={g:'tap',q,pan:e.button>0||e.shiftKey}};
+const move3=e=>{if(!dn3.has(e.pointerId)||!g3)return;const q=at(e),o=dn3.get(e.pointerId);dn3.set(e.pointerId,q);if(g3.g==='two'){const[a,b]=[...dn3.values()];if(!b)return;const d=Math.max(20,dist(a,b)),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];zoom3(g3.m,d/g3.d,m);g3.d=d;g3.m=m;return}
+ if(g3.g==='tap'&&dist(q,g3.q)>(how(e)==='mouse'?4:9))g3.g='turn';if(g3.g!=='turn')return;const c=d3.cam;if(g3.pan){c.ox+=q[0]-o[0];c.oy+=q[1]-o[1]}else{c.yaw+=(q[0]-o[0])*.009;c.pitch=Math.max(-1.55,Math.min(1.55,c.pitch+(q[1]-o[1])*.009))}moving3();paint()};
+const up3=e=>{if(!dn3.delete(e.pointerId))return;const g=g3;g3=g?.g==='two'&&dn3.size?{g:'turn',q:at(e)}:null;if(g?.g!=='tap'||e.type==='pointercancel')return;const p=pick3(g.q,how(e));if(d3.tool==='meas'){const same=p&&d3.pk.findIndex(o=>o.q===p.q&&o.fi===p.fi&&o.ei===p.ei);if(p)d3.pk=same>=0?d3.pk.filter((_,i)=>i!==same):d3.pk.length===2?[p]:[...d3.pk,p]}else if(d3.sc?.whole)d3.sel=p&&!(d3.sel===p.q)?p.q:null;bar3();paint()};
+/** the lines under a 3D picture: the parts of the assembly, or the bends of the part */
+function bar3(){
+ const sc=scene3(),no=$('#no3');no.hidden=!!sc.it.length;const f=d3.file,s=sc.whole&&d3.sel!==null?sc.it[d3.sel]:null;
+ $('#src').innerHTML=(f?`<button class="btn" data-a="x3">${ic('x')}Zapri datoteko</button>${d3.iso!==null&&f.multi?`<button class="btn" data-a="iso0">${ic('back')}Nazaj na sklop</button>`:''}`:sc.it.length?`<div class="seg" role="group" aria-label="3D prikaz"><button data-g3="0" aria-pressed="${!sc.whole}" ${has3(dno())?'':'disabled'}>Del</button><button data-g3="1" aria-pressed="${sc.whole}" ${asmOf(dno())?'':'disabled'}>Sklop</button></div>`:'');
+ if(!sc.it.length){no.innerHTML=`<h2>Za to risbo ni 3D modela</h2><p>Ko je v mapi naročila datoteka STEP s številko risbe ali sklopa, se pokaže tukaj.</p><label class="btn" style="cursor:pointer">${ic('open')}Odpri datoteko STEP<input type="file" class="stf" accept=".step,.stp"></label>`;$('#strip').innerHTML='';$('#foot').innerHTML='<p class="sm">Risba je še vedno na voljo levo zgoraj.</p>';return}
+ if(sc.whole){const G=new Map;sc.it.forEach((q,i)=>{const o=G.get(q.g);o?o.n++:G.set(q.g,{q,i,n:1})});$('#strip').innerHTML=[...G.values()].map(({q,i,n})=>`<button class="pc r" data-q3="${i}" aria-pressed="${!!s&&s.g===q.g}"><b>${esc(q.b.name)}</b><span>${kos(n)}${q.b.d?' · '+esc(D[q.b.d].name):''}${q.b.t?` · ${num(q.b.t)} mm`:''}${q.b.bends.length?' · '+pregib(q.b.bends.length):''}</span></button>`).join('')}
+ else{const b=sc.it[0].b;$('#strip').innerHTML=(b.t?`<div class="pc r"><b>Debelina ${num(b.t)} mm</b><span>${b.bends.length?pregib(b.bends.length):'brez krivljenja'}</span></div>`:`<div class="pc r"><b>${esc(b.name)}</b><span>ni pločevina enake debeline</span></div>`)+b.bends.map((x,i)=>`<div class="pc r"><b>${i+1}. ${num(x.a)}° ${x.up?'gor':'dol'}</b><span>R ${num(x.r)} · dolžina ${num(x.l,0)}</span></div>`).join('')}
+ $('#foot').innerHTML=d3.tool==='meas'?`<p>${text3()}</p>${d3.pk.length?'<button class="btn" data-a="m3x">Počisti</button>':''}`:s?`<p><b>${esc(s.b.name)}</b> ${s.b.d?esc(D[s.b.d].name):''}</p>${s.b.d?`<button class="btn" data-a="part3">${ic('cube')}Samo ta del</button><button class="btn main" data-a="dwg3">${ic('draw')}Odpri risbo</button>`:`<button class="btn main" data-a="part3">${ic('cube')}Samo ta del</button>`}`:`<p class="sm">Z enim prstom vrtite, z dvema premikate in povečate.${sc.whole?' Dotaknite se dela, da ga izberete.':''}</p>`;
+}
+const VIEW3=[['Izometrično',-.7,.5],['Spredaj',0,0],['Zadaj',Math.PI,0],['Z leve',Math.PI/2,0],['Z desne',-Math.PI/2,0],['Od zgoraj',0,1.55],['Od spodaj',0,-1.55]];
+/** a STEP file from the device: read on the device, nothing is sent anywhere */
+async function step3(f){
+ if(f.size>60e6)return toast('Datoteka je prevelika za prototip (največ 60 MB).',false);toast(`Berem ${f.name} …`,false);await new Promise(r=>setTimeout(r,60));let b;try{b=G3.load(await f.text()).filter(q=>q.faces.length)}catch(x){console.warn(x)}
+ if(!b?.length)return toast(`V datoteki ${f.name} ni telesa, ki bi ga znal prebrati.`,false);d3.file={id:Date.now(),name:f.name,bodies:b,multi:b.reduce((n,q)=>n+q.places.length,0)>1};d3.iso=null;d3.tool='spin';S.src[S.m]='d3';render();const n=b.reduce((n,q)=>n+q.places.length,0);toast(`${f.name}: ${n>1?`sklop, ${kos(n)}`:'en del'}.`,false)}
+
+// ---------- screens ----------
+const openD=n=>{const d=D[n];if(!d)return;d3.file=null;d3.iso=null;S.dn[S.m]=n;if(isB()){if(!query()){S.ord=d.o.id;if(!d.bends)S.only=false;S.open[d.o.id+d.sk]=true}S.recent=[n,...S.recent.filter(x=>x!==n)].slice(0,8)}else S.see[S.m]=1;picks=[];hit=null;sel=null;msg='';$('#app').classList.remove('open');render()};
+const step=k=>{const l=shown(),i=l.indexOf(dno())+k;if(l[i])openD(l[i]);else fit()};
+function render(){
+ $('#app').classList.toggle('setup',!!S.set);$('#set').hidden=!S.set;$('#who').innerHTML=ic('person')+`<span>${me().name}</span>`;$('#who').setAttribute('aria-label','Operater: '+me().name);
+ $('#rail').innerHTML=S.mach.map(({id:k,name:t,kind})=>{const c=kind==='bend'?0:queue(k).length;return`<button data-m="${k}" aria-pressed="${!S.set&&S.m===k}">${ic(KIND[kind][1])}<span>${esc(t)}</span>${c?`<b aria-label="čaka ${c}">${c}</b>`:''}</button>`}).join('');
+ if(S.set)return setPage();const s=cur();list(s);if(!repMode()||!s)$('#rep').hidden=true;
+ const wide=innerWidth>940,lb=`<button class="btn sq${S.see[S.m]&&!isB()?' see':''}" id="lst" data-a="list" aria-expanded="${wide?!S.slim:$('#app').classList.contains('open')}" aria-label="${wide?S.slim?'Pokaži seznam':'Skrij seznam':'Seznam'}">${ic(wide?S.slim?'side':'shut':'menu')}</button>`;$('#app').classList.toggle('slim',!!S.slim);
+ if(drawing()){$('#src').innerHTML='';$('#code').hidden=true;const d=D[dno()],l=shown(),i=l.indexOf(dno());
+  $('#head').innerHTML=`${lb}${isB()?'':`<button class="btn" data-a="back" aria-label="Nazaj na tablo">${ic('back')}<span>Nazaj na tablo</span></button>`}<button class="btn sq" data-a="prev" aria-label="Prejšnja risba" ${i<=0?'disabled':''}>${ic('back')}</button><div class="t"><h2>${d.n} ${esc(d.name)}</h2><p class="sm">${d.o.id} · ${d.sk} · ${d.mat} ${d.t} mm · ${kos(pieces(d.n).all)}${d.bends?' · '+pregib(d.bends):''} · ${pieces(d.n).got>=pieces(d.n).all?'vse izrezano':`izrezano ${pieces(d.n).got} od ${pieces(d.n).all}`}</p></div><span class="sm">${i+1} / ${l.length}</span><button class="btn sq" data-a="next" aria-label="Naslednja risba" ${i>=l.length-1?'disabled':''}>${ic('go')}</button>${can()?`<button class="btn rep" data-a="rep">${ic('warn')}Slab kos</button>`:''}`;
+  const t3=is3d();$('#no3').hidden=true;if(t3){const sc=scene3();if(d3.file)$('#head').querySelectorAll('[data-a=rep],[data-a=prev],[data-a=next],.t~.sm').forEach(e=>e.remove());if(d3.file)$('#head').querySelector('.t').innerHTML=`<h2>${esc(d3.file.name)}</h2><p class="sm">3D model iz datoteke${d3.file.multi?`, ${kos(d3.file.bodies.reduce((n,b)=>n+b.places.length,0))}`:''}</p>`;
+   $('#tools').innerHTML=`<button data-src="nest">${ic('draw')}Risba</button><hr>`+(sc.it.length?[['spin','Vrti'],['meas','Mera']].map(([k,t])=>`<button data-t3="${k}" aria-pressed="${d3.tool===k}">${ic(k==='meas'?'dim':k)}${t}</button>`).join('')+`<button data-a="view3">${ic('eye')}Pogled</button>${sc.whole?`<button data-a="burst3" aria-pressed="${!!d3.ex}">${ic('burst')}Razstavi</button>`:''}`:'');bar3()}else{
+  $('#tools').innerHTML=(isB()?`<button data-src="d3">${ic('cube')}3D</button><hr>`:'')+[['hand','Premik'],['dim','Mera'],['round','Premer'],['ang','Kot']].map(([k,t])=>`<button data-t="${k}" aria-pressed="${tool===k}">${ic(k)}${t}</button>`).join('');
+  $('#strip').innerHTML=(isB()?S.recent:l).map(r=>`<button class="pc r" data-d="${r}" aria-pressed="${r===dno()}"><b>${r}</b><span>${esc(D[r].name)}</span></button>`).join('');bar()}
+ }else{$('#tools').innerHTML='';$('#src').innerHTML='';$('#no3').hidden=true;
+  if(!s){$('#head').innerHTML=lb+`<div class="t"><h2>${query()?'Ni zadetkov':'Ni tabel'}</h2></div>`;$('#strip').innerHTML='';$('#foot').innerHTML=`<p class="sm">${query()?'Preverite številko ali izberite drugo vrsto iskanja.':`Programi iz mape ${esc(dirOf(S.m))} se pokažejo tukaj.`}</p>`}
+  else{const z=S.st[s.id];
+   const busy=lock>Date.now();
+   $('#head').innerHTML=`${lb}<div class="t"><h2>${esc(lab(s))} ${s.times>1?`<span class="pill">${z.done} od ${s.times} tabel</span>`:''}${stPill(s)}</h2><p class="sm">Naloga ${esc(s.job)}, tabla ${s.n}${nOf(s)>1?` od ${nOf(s)}`:''} · ${esc(s.mat)} ${s.t} mm · ${s.w} × ${s.h} · ${kos(s.P.length)}</p></div>${canCut()?'':'<span class="pill">samo ogled</span>'}${s.P.length&&can()?`<button class="btn rep" data-a="rep">${ic('warn')}Slab kos</button>`:''}${!canCut()?'':z.st==='cut'?`<button class="btn" data-a="uncut">Ni izrezano</button>`:`<button class="btn go" data-a="cut" ${busy?'disabled':''}>${ic('ok')}Izrezano</button><button class="btn sq" data-a="more" aria-label="Več">${ic('more')}</button>`}`;
+   const g=[...new Set(s.P.map(p=>p.d))];
+   $('#strip').innerHTML=g.map(r=>{const d=D[r],c=s.P.filter(p=>p.d===r).length,on=pick!==null&&s.P[pick]?.d===r;return`<button class="pc" data-p="${s.P.findIndex(p=>p.d===r)}" aria-pressed="${on}"><i style="background:${d.o.c}"></i><b>${esc(r)} ${d.ext?'':esc(d.name)}</b><span>${kos(c)} · ${d.ext?'ni v KOS':`${d.o.id} · ${d.bends?'krivljenje':'brez krivljenja'}`}${(n=>n?` · slabih ${n}`:'')(S.rep.filter(q=>q.s===s.id&&q.d===r).reduce((a,q)=>a+q.n,0))}</span></button>`}).join('');
+   const nm=ncMode(),nc=nm&&ncOf(s),rm=repMode();if(rm){$('#strip').innerHTML='';repDraw(s)}
+   $('#src').innerHTML=`<div class="seg" role="group" aria-label="Prikaz"><button data-src="nest" aria-pressed="${!nm&&!rm}">Razpored</button><button data-src="nc" aria-pressed="${nm}">Program NC</button><button data-src="rep" aria-pressed="${rm}">Poročilo</button></div>`+(nm?`<button class="btn" data-a="code" aria-pressed="${showCode}">${ic('code')}Koda</button>`+(s.file?'':nc.differs?`<span class="pill bad">Program ni enak razporedu: ${[...new Set(nc.miss)].map(d=>`manjka ${nc.miss.filter(x=>x===d).length}× ${d}`).concat(nc.extra?[`dodatnih kosov ${nc.extra}`]:[]).join(', ')}</span>`:'<span class="pill cut">Program je enak razporedu</span>'):'');
+   if(nm)$('#strip').innerHTML=`<div class="sl"><button class="btn sq" data-a="cprev" aria-label="Rez nazaj">${ic('back')}</button><input type="range" id="step" min="0" max="${nc.cuts.length}" value="${stepOf(s)}" aria-label="Koliko rezov je narejenih"><button class="btn sq" data-a="cnext" aria-label="Rez naprej">${ic('go')}</button><button class="btn sq" data-a="play" aria-label="${play?'Ustavi':'Predvajaj'}">${ic(play?'pause':'play')}</button></div>`;
+   footer(s)}}
+ const k=is3d()?'3'+dno()+d3.key:drawing()?'d'+dno():s?s.id+S.st[s.id].rot+(ncMode()?'n':''):'';if(k!==key){key=k;fit()}else paint();
+}
+// ---------- the nest report of a table: the same numbers as GNEZDO's report ----------
+const TECH={laser:{1:[7,.2],1.5:[6,.2],2:[5,.2],3:[3.6,.6],4:[3.2,1.6],5:[2.8,2.2],6:[2.5,2.8],8:[1.9,3.5],10:[1.5,4.5],12:[1.2,7],15:[.95,10]},plasma:{2:[9.8,.2],3:[6.1,.2],4:[4.3,.3],5:[3,.35],6:[3,.35],8:[1.8,.6],10:[1.8,.6],12:[2.2,.6],15:[1.67,.8],20:[1.05,1],25:[.55,2],30:[.375,3.5],35:[.25,4]}};
+const repMode=()=>!drawing()&&S.src[S.m]==='rep',hms=t=>t===null?'—':[Math.floor(t/3600),Math.floor(t/60)%60,Math.round(t)%60].map(v=>String(v).padStart(2,'0')).join(':'),kg=v=>num(v,v>=100?0:1);
+const sArea=q=>Math.abs(q.reduce((a,p,i)=>{const n=q[(i+1)%q.length];return a+p[0]*n[1]-n[0]*p[1]},0))/2,hArea=h=>Array.isArray(h[0])?sArea(h):Math.PI*h[2]*h[2]/4,pArea=s=>(s.out.r?Math.PI*s.out.r**2:sArea(s.out))-s.hs.reduce((a,h)=>a+hArea(h),0);
+const colorNo=n=>{const h=n*137.508%360;return{f:`hsl(${h.toFixed(1)} ${[62,58,70][n%3]}% ${[68,56,76][n%3]}%)`,s:`hsl(${h.toFixed(1)} 55% 28%)`}};
+const pathOf=s=>{const c=(x,y,r)=>`M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`,q=p=>'M'+p.map(a=>a.map(v=>+v.toFixed(2)).join(' ')).join('L')+'Z';return(s.out.r?c(...s.out.c,s.out.r):q(s.out))+s.hs.map(h=>Array.isArray(h[0])?q(h):c(h[0],h[1],h[2]/2)).join('')};
+function report(s){
+ const nc=ncOf(s),z=S.st[s.id],kind=SHEETS.includes(s)&&s.m==='plasma'?'plasma':'laser',tech=TECH[kind][s.t],rho=/\bAL/i.test(s.mat)?2.7:/INOX|\bSS\b|STAINLESS/i.test(s.mat)?7.9:7.85,w8=a=>a*(+s.t||0)*rho/1e6;
+ const len=c=>c.pts.reduce((a,p,i)=>i?a+dist(p,c.pts[i-1]):0,0),tOf=c=>tech?len(c)/1000/tech[0]*60+(c.kind==='mark'?0:tech[1]):0;
+ let cutT=tech?0:null,rapid=tech?0:null,at=[0,nc.h];if(tech)for(const c of nc.cuts){cutT+=tOf(c);rapid+=dist(at,c.pts[0])/1000/(kind==='laser'?60:20)*60;at=c.pts.at(-1)}
+ const all=[...new Set(SHEETS.filter(x=>x.dir===s.dir&&x.job===s.job).sort((a,b)=>a.n-b.n).flatMap(x=>x.P.map(p=>p.d)))],G=s.P.length?[...new Set(s.P.map(p=>p.d))].map(d=>{const q=s.P.filter(p=>p.d===d),np=nc.parts.filter(p=>s.P[p.pi]?.d===d);return{d,no:all.indexOf(d)+1,q,kg:w8(pArea(q[0].s)),t:tech&&np.length?nc.cuts.filter(c=>c.part&&np.includes(c.part)).reduce((a,c)=>a+tOf(c),0)/np.length:null}}).sort((a,b)=>a.no-b.no):[];
+ const cx=Math.min(s.w,Math.max(0,...s.P.map(p=>p.x+p.s.w))),cy=Math.min(s.h,Math.max(0,...s.P.map(p=>p.y+p.s.h)),s.P.length?s.h-Math.min(...s.P.map(p=>p.y)):0),A=s.w*s.h,pa=s.P.reduce((a,p)=>a+pArea(p.s),0),sx=s.w-cx>=50?(s.w-cx)*s.h:0,sy=s.h-cy>=50?cx*(s.h-cy):0,rem=Math.min(sx+sy,A-cx*cy),un=Math.max(0,A-cx*cy-rem);
+ const k=Math.min(688/s.w,400/s.h),w=s.w*k,h=s.h*k,step=[50,100,200,250,500,1000].find(d=>d*k>=40)||1000,tk=n=>Array.from({length:Math.floor(n/step)+1},(_,i)=>i*step),small=[],nos=[];
+ for(const g of G){let one=0;for(const p of g.q){const ring=p.s.out.r&&p.s.hs.some(q=>q[2]>p.s.w*.4),r0=ring?p.s.hs[0][2]/2:0,x=(p.x+p.s.w/2-(ring?(p.s.w/2+r0)/2:0))*k,y=(p.y+p.s.h/2)*k;if(Math.min(p.s.w,p.s.h)*k>=20)nos.push([x,y+6,g.no]);else if(!one++)small.push([x,y,g.no])}}
+ small.sort((a,b)=>a[0]-b[0]);let lx=-99;const T=small.length?30:6,cut=nc.cuts.filter(c=>c.kind==='rest'&&!z.rot);
+ const svg=`<svg class="sh" viewBox="-36 ${-T} ${Math.max(726,w+42)} ${h+T+28}" role="img" aria-label="Tabla ${esc(lab(s))}"><g transform="translate(${(688-w)/2})"><rect width="${w}" height="${h}" fill="#eef3f2" stroke="#6b7d83"/><g transform="scale(${k})">${G.flatMap(g=>{const c=colorNo(g.no),d=pathOf(g.q[0].s);return g.q.map(p=>`<path transform="translate(${p.x} ${p.y})" d="${p.s===g.q[0].s?d:pathOf(p.s)}" fill="${c.f}" stroke="${c.s}" stroke-width="${.9/k}" fill-rule="evenodd"/>`)}).join('')}${cut.map(c=>`<polyline points="${c.pts.map(p=>p.join()).join(' ')}" fill="none" stroke="#c2412d" stroke-width="${1.6/k}" stroke-dasharray="${8/k} ${5/k}"/>`).join('')}</g>${nos.map(([x,y,n])=>`<text class="no" x="${x}" y="${y}">${n}</text>`).join('')}${small.map(([x,y,n])=>{lx=Math.max(x,lx+22);return`<line x1="${lx}" y1="-7" x2="${x}" y2="${y}" stroke="#1b2a30" stroke-width=".7"/><text class="no" x="${lx}" y="-11">${n}</text>`}).join('')}<g class="ru"><line y1="${h+6}" x2="${w}" y2="${h+6}"/>${tk(s.w).map(d=>`<line x1="${d*k}" y1="${h+3}" x2="${d*k}" y2="${h+10}"/><text x="${d*k}" y="${h+21}">${d}</text>`).join('')}<line x1="-6" x2="-6" y2="${h}"/>${tk(s.h).map(d=>`<line x1="-10" x2="-3" y1="${h-d*k}" y2="${h-d*k}"/><text x="-12" y="${h-d*k+3}" style="text-anchor:end">${d}</text>`).join('')}</g></g></svg>`;
+ const c=(k,v,q='')=>`<div class="${q}"><span class="k">${k}</span><b>${v}</b></div>`;
+ return`<section class="rp"><header class="rp-h">${c('Stroj',esc(mach().name))}${c('Naloga',esc(lab(s)),'b')}${c('Tabla',`${s.n} / ${Math.max(nOf(s),s.n)}`,'b p')}${c('Datum in ura',s.file?'—':'24. 12. 2026  13:40')}${c('Ponovitev table',s.times)}${c('Uredil',s.file?'—':'Priprava 1')}</header>
+ <div class="rp-g">${[['Ime naloge',esc(s.job)],['Tabla št.',s.n],['Število kosov',s.P.length],['Material',esc(s.mat)],['Mera table',`${s.w} × ${s.h}`],['Program',esc(s.nc)],['Debelina',s.t+' mm'],['Rezano območje',`${Math.round(cx)} × ${Math.round(cy)}`],['Dolžina reza',num(nc.cuts.filter(c=>c.kind!=='mark').reduce((a,c)=>a+len(c),0)/1000)+' m'],['Hitri gibi (ocena)',hms(rapid)],['Rezanje (ocena)',hms(cutT)],['Skupaj (ocena)',hms(tech?cutT+rapid:null)],['Tabla (kg)',kg(w8(A))],['Kosi (kg)',kg(w8(pa))],['Odpadek (kg)',kg(w8(Math.max(0,cx*cy-pa)))],['Ostanek (kg)',kg(w8(rem))],['Ostanek (%)',num(100*rem/A,0)],['Neizrabljeno (%)',num(100*un/A,0)]].map(([a,b])=>c(a,b)).join('')}</div>
+ ${svg}<table><thead><tr><th>ID</th><th>Del</th><th class="n">Kosov</th><th class="n">Masa (kg)</th><th class="n">Čas reza</th><th></th></tr></thead><tbody>${G.map(g=>{const C=colorNo(g.no),d=D[g.d],q=g.q[0].s,txt=`<b>${d.ext?'':d.o.id+' / '}${esc(g.d)}</b><span>${d.ext?'':esc(d.name)+' · '}${num(q.w)} × ${num(q.h)}${d.ext?' · ni v KOS':d.bends?' · '+pregib(d.bends):''}</span>`;return`<tr><td class="id"><i style="background:${C.f};border-color:${C.s}"></i>${g.no}</td><td>${d.ext?txt.replace('</b>','</b><br>').replaceAll('span','small'):`<button data-d="${esc(g.d)}">${txt}</button>`}</td><td class="n"><b>${g.q.length}</b></td><td class="n">${num(g.kg,2)}</td><td class="n">${g.t===null?'—':`${Math.floor(g.t/60)}:${String(Math.round(g.t%60)).padStart(2,'0')}`}</td><td><svg viewBox="${-q.w*.03} ${-q.h*.03} ${q.w*1.06} ${q.h*1.06}"><path d="${pathOf(q)}" fill-rule="evenodd" vector-effect="non-scaling-stroke"/></svg></td></tr>`}).join('')}</tbody></table></section>`;
+}
+// the size of the report on the screen: the width of the screen at first, two fingers or the buttons change it
+let rz=0,rkey='';const rzFit=()=>{$('#rep').style.paddingInlineEnd=12+side()+'px';return Math.min(1.25,(W-26-side())/794)},rzSet=(v,at=[W/2,H/2])=>{const R=$('#rep'),o=R.firstElementChild;if(!o)return;const a=rz||rzFit();rz=Math.max(rzFit()*.6,Math.min(v,5));const f=rz/a;const x=(R.scrollLeft+at[0])*f-at[0],y=(R.scrollTop+at[1])*f-at[1];o.style.zoom=rz;R.scrollLeft=x;R.scrollTop=y};
+const repDraw=s=>{const R=$('#rep'),k=s.id+S.m+JSON.stringify(S.st[s.id].rot);R.hidden=false;if(rkey!==k){rkey=k;R.innerHTML=report(s);R.scrollTop=0;rz=0}R.firstElementChild.style.zoom=rz||rzFit()};
+{const R=$('#rep');let t=null;const two=e=>{const[a,b]=e.touches,q=R.getBoundingClientRect();return{d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),c:[(a.clientX+b.clientX)/2-q.left,(a.clientY+b.clientY)/2-q.top]}};
+R.addEventListener('touchstart',e=>{t=e.touches.length===2?two(e):null},{passive:true});R.addEventListener('touchmove',e=>{if(!t||e.touches.length!==2)return;e.preventDefault();const n=two(e);rzSet((rz||rzFit())*n.d/t.d,n.c);t=n},{passive:false});R.addEventListener('touchend',()=>t=null)}
+/** the line under a table: what is marked on it and what can be done */
+function footer(s){
+ const z=S.st[s.id],p=pick!==null&&s.P[pick],nm=ncMode();let f='';
+ if(nm){const nc=ncOf(s),k=stepOf(s),n=nc.cuts.length,c=nc.cuts[k],who=c&&esc(c.part?.pi!==undefined?s.P[c.part.pi].d:(c.pl?.name||'').split('_')[0]),what=c&&(c.what||{mark:'označevanje',rest:'rez ostanka'}[c.kind]||'rez');
+  const at=c&&(c.pl&&c.n%10===0?`#530 = ${c.pl.no}, #529 = ${c.n/10}`:c.n!==undefined?`blok N${c.n}`:`vrstica ${c.line+1}`);
+  f=`<p><b>Narejenih rezov: ${k} od ${n}</b><br><span class="sm">${c?`Naslednji: ${who?who+', ':''}${what}. Nadaljevanje: ${at}`:'Vse je izrezano.'}</span></p>`;
+  if(p&&!D[p.d].ext)f+=`<button class="btn" data-d="${p.d}">${ic('draw')}Odpri risbo</button>`;
+  if(z.st!=='cut'&&canCut()){if(k>0&&k<n&&k!==z.step)f+=`<button class="btn main" data-a="part">Zapiši: izrezano do tu</button>`;else if(z.step)f+=`<button class="btn" data-a="unpart">Izbriši stanje</button>`}
+  const C=$('#code');C.hidden=!showCode;if(showCode){const key=s.id+z.rot;if(C.dataset.k!==key){C.dataset.k=key;C.replaceChildren(...nc.lines.map(l=>{const d=document.createElement('div');d.textContent=l;return d}))}C.querySelectorAll('.on').forEach(d=>d.classList.remove('on'));const d=C.children[c?c.line:nc.lines.length-1];d?.classList.add('on');if(d)C.scrollTop=d.offsetTop-C.clientHeight/2}
+  $('#foot').innerHTML=f;return}
+ $('#code').hidden=true;
+
+ if(repMode()){$('#foot').innerHTML='<p class="sm">Dotaknite se dela v tabeli za njegovo risbo.</p>';return}
+ f=`<p class="sm">${p?D[p.d].ext?`${esc(p.d)}: te risbe ni v KOS.`:`${p.d} ${esc(D[p.d].name)}, sklop ${D[p.d].sk}`:z.st==='cut'?`Potrdil ${z.by}, ${z.at}`:'Dotaknite se kosa za njegovo risbo.'}</p>`;
+ if(p&&!D[p.d].ext)f+=`<button class="btn" data-d="${p.d}">${ic('draw')}Odpri risbo</button>`;
+ $('#foot').innerHTML=f;
+}
+/** the line under a drawing: what to do next, and what was measured */
+function bar(){if(!drawing())return;const M=S.meas[dno()]||[];$('#foot').innerHTML=`<p class="${msg?'':'sm'}">${msg||(sel!==null?'Izbrana mera: '+mTxt(M[sel]):HINT[tool])}</p>${sel!==null?'<button class="btn" data-a="mdel">Izbriši mero</button>':''}${M.length||picks.length?'<button class="btn" data-a="mundo">Razveljavi</button><button class="btn" data-a="mclear">Počisti mere</button>':''}`}
+/** the search box each machine has; what is typed and by what it searches is kept for each machine */
+function search(L){
+ if(L.dataset.m!==S.m){L.dataset.m=S.m;const M=isB()?['all','part','ord']:['job','part','ord'];
+  L.innerHTML=`<div class="srch">${ic('find')}<input id="q" type="search" aria-label="Išči" autocomplete="off" enterkeyhint="search"><button data-a="clear" aria-label="Počisti iskanje">${ic('x')}</button></div><div class="seg" role="group" aria-label="Seznam in iskanje po">${M.map(k=>`<button data-k="${k}">${isB()&&k==='part'?'Risba':MODE[k]}</button>`).join('')}</div><div id="res"></div>`;$('#q').value=S.find[S.m]||'';L.scrollTop=0}
+ const k=mode();$('#q').placeholder={all:isB()?'Risba, sklop ali naročilo':'Del, naloga ali naročilo',part:'Številka ali naziv risbe',job:'Številka naloge, npr. 21_1',ord:'Številka ali naziv naročila'}[k];
+ $('[data-a=clear]').hidden=!S.find[S.m];document.querySelectorAll('#list>.seg [data-k]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));
+}
+function list(s){
+ const L=$('#list');search(L);const R=$('#res'),q=query(),byOrd=isB()&&mode()==='ord'&&!q;
+ const row=n=>`<button class="dr" data-d="${n}" aria-current="${drawing()&&n===dno()}"><b>${n}</b><span>${esc(D[n].name)}${D[n].bends?`, ${pregib(D[n].bends)}`:''}${isB()&&has3(n)?'<i class="t3">3D</i>':''}</span>${cutPill(n)}</button>`;
+ // by order: the orders are there to tap, nothing has to be typed
+ if(byOrd){const O=ORD;R.innerHTML='<h2>Izberite naročilo</h2>'+O.map(o=>`<button class="dr" data-o="${o.id}"><b>${o.id}</b><span>${esc(o.name)}</span></button>`).join('');return}
+ if(isB()){
+  if(q){const r=shown();let j='';R.innerHTML=r.map(n=>{const d=D[n],h=d.o.id+d.sk!==j?`<p class="job">${esc(d.sk)}<span>${d.o.id}</span></p>`:'';j=d.o.id+d.sk;return h+row(n)}).join('')||'<p class="empty">Ni zadetkov.</p>';return}
+  const o=ORD.find(x=>x.id===S.ord),v=new Set(shown());
+  R.innerHTML=`<select id="ord" aria-label="Naročilo">${ORD.map(x=>`<option value="${x.id}" ${x===o?'selected':''}>${x.id} ${esc(x.name)}</option>`).join('')}</select><button class="btn chk" data-a="only" aria-pressed="${S.only}">${ic('bend')}Samo risbe s krivljenjem</button>`+o.sk.map(([k,l])=>{const m=l.filter(n=>v.has(n)),op=S.open[o.id+k]??true;return`<button class="sk" data-s="${o.id+k}" aria-expanded="${op}">${ic('go')}<span>${esc(k)}</span><em>${m.length}</em></button>${op?m.map(row).join('')||'<p class="empty">V tem sklopu ni krivljenja.</p>':''}`}).join('');return}
+ const G=groups(),T=tab(),rp=reps();
+ R.innerHTML=(q?'':`<div class="seg" role="group" aria-label="Table"><button data-tab="cut" aria-pressed="${T==='cut'}">Čaka ${queue().length}</button><button data-tab="done" aria-pressed="${T==='done'}">Izrezano ${cutOnes().length}</button><button data-tab="rep" aria-pressed="${T==='rep'}">Slabi ${rp.reduce((a,x)=>a+x.n,0)}</button></div>`)
+  +(T==='rep'&&!q?'<h2>Za ponovni razrez</h2>'+(rp.map(x=>`<button class="dr" data-r="${x.id}"><b>${esc(x.d)}</b><span>${x.why}, ${esc(lab(SH[x.s]))}</span><em class="pill bad" style="font-style:normal">${kos(x.n)}</em></button>`).join('')||'<p class="empty">Ni prijavljenih slabih kosov.</p>')
+  :G.map(g=>`<p class="job">${esc(g.key)}<span>${esc(g.sub)}</span></p><div class="gr">${g.rows.map(x=>{const z=S.st[x.s.id],on=x.s===s&&(!x.d||pick===null||s.P[pick].d===x.d)&&(!x.o||!glow||glow===x.o);return`<button class="jr" data-sh="${x.s.id}" ${x.d?`data-gd="${esc(x.d)}"`:''} ${x.o?`data-go="${esc(x.o)}"`:''} aria-current="${on}"><b>${esc(lab(x.s))}</b><span class="sm">${x.n?kos(x.n):x.s.times>1?`${z.done} od ${x.s.times}`:''}</span><span>${z.st==='wait'&&!z.step&&!q?'':z.st==='cut'&&!q?`<span class="sm">${z.at}</span>`:stPill(x.s)}</span></button>`}).join('')}</div>`).join('')
+  ||(q?'<p class="empty">Ni zadetkov.</p>'+['job','part','ord'].filter(k=>k!==mode()&&groups(S.m,k).length).map(k=>`<button class="btn chk" data-k="${k}">Najdeno pod: ${MODE[k]}</button>`).join('')+S.mach.filter(m=>m.id!==S.m&&m.kind!=='bend'&&groups(m.id).length).map(m=>`<button class="btn chk" data-go2="${m.id}">${ic(KIND[m.kind][1])}Najdeno na: ${esc(m.name)}</button>`).join('')
+   :`<p class="empty">Tukaj ni nobene table.<br>Mapa: ${esc(dirOf(S.m))}</p>`));
+}
+const dlg=$('#dlg');let pickers=[];
+const ask=(title,text,opts)=>{pickers=opts;dlg.className='';dlg.innerHTML=`<h2>${title}</h2>${text?`<p>${text}</p>`:''}${opts.map((o,i)=>`<button class="btn ${o.c||'l'}" data-o="${i}" ${o.off?'disabled':''}>${o.i?ic(o.i):''}${o.t}</button>`).join('')}<button class="btn" data-o="-1">Prekliči</button>`;dlg.showModal()};
+dlg.onclick=e=>{const b=e.target.closest('[data-o]');if(b){dlg.close();pickers[b.dataset.o]?.f()}else if(e.target===dlg&&!dlg.classList.contains('wide'))dlg.close();else dlgMore(e)};
+$('#who').onclick=()=>ask('Kdo dela?','',S.users.map(u=>({t:`${esc(u.name)}<small class="sm" style="margin-inline-start:auto">${ROLE[u.role]}</small>`,i:'person',f(){S.who=u.id;u.last=now();render()}})));
+// ---------- an unusable part ----------
+let rp=null;const repShow=()=>{dlg.className='';dlg.innerHTML=`<h2>Slab kos</h2><p>${esc(rp.d)} ${D[rp.d].ext?'':esc(D[rp.d].name)}, ${esc(lab(SH[rp.s]))}</p><div class="stp"><button class="btn" data-n="-1" aria-label="Manj" ${rp.n<2?'disabled':''}>−</button><output>${rp.n}</output><button class="btn" data-n="1" aria-label="Več" ${rp.n>=rp.max?'disabled':''}>+</button></div><div class="why">${WHY.map((w,i)=>`<button class="btn" data-w="${i}" aria-pressed="${rp.why===i}">${w}</button>`).join('')}</div><button class="btn main" data-send ${rp.why===null?'disabled':''}>Prijavi za ponovni razrez</button><button class="btn" data-o="-1">Prekliči</button>`;if(!dlg.open)dlg.showModal()};
+const repOf=(d,s)=>{rp={d,s:s.id,n:1,why:null,max:Math.max(1,s.P.filter(p=>p.d===d).length*s.times-S.rep.filter(x=>x.s===s.id&&x.d===d).reduce((a,x)=>a+x.n,0))};repShow()};
+// ---------- settings: every machine and its folder ----------
+let dr=null,fbm=null,fbp='';const DIRS=new Set(['/srv','/srv/nc','/srv/nc/laser','/srv/nc/laser/arhiv','/srv/nc/plazma','/srv/nc/plazma/arhiv','/srv/nc/nov stroj','/srv/narocila','/srv/narocila/2026']);
+const count=(p,k)=>k==='bend'?p==='/srv/narocila'?`naročil: ${ORD.length}`:DIRS.has(p)?'ni naročil':'':DIRS.has(p)?`programov: ${SHEETS.filter(s=>s.dir===p).length}`:'';
+const dirMsg=m=>`<span class="sm" ${DIRS.has(m.dir)?'':'style="color:var(--bad);font-weight:600"'}>${m.dir?DIRS.has(m.dir)?count(m.dir,m.kind):'Te mape strežnik ne najde.':'Mapa še ni izbrana.'}</span>`,drOk=()=>dr.every(m=>m.name.trim()&&DIRS.has(m.dir))&&JSON.stringify(dr)!==JSON.stringify(S.mach);
+const setShow=()=>{dlg.close();setPage()};
+const machPage=()=>{dr??=S.mach.map(m=>({...m}));return`<section class="cardx"><h2>Stroji in mape</h2><p>Vsak stroj ima gumb na levi in bere svojo mapo na strežniku. Ime mape velja za strežnik, ne za tablico.</p>${dr.map((m,i)=>`<div class="mc"><label>Ime<input data-f="name" data-i="${i}" id="mn${i}" value="${esc(m.name)}" maxlength="14"></label><label>Vrsta<select data-f="kind" data-i="${i}" id="mk${i}">${Object.entries(KIND).map(([k,[t]])=>`<option value="${k}" ${k===m.kind?'selected':''}>${t}</option>`).join('')}</select></label><label class="w">${m.kind==='bend'?'Mapa z naročili in risbami':'Mapa s programi NC'}<span class="f"><input data-f="dir" data-i="${i}" id="md${i}" value="${esc(m.dir)}" spellcheck="false"><button class="btn" data-browse="${i}">${ic('folder')}Izberi</button></span></label><div class="st w"><span id="ms${i}">${dirMsg(m)}</span>${dr.length>1?`<button class="btn s bad" data-del="${i}">Odstrani</button>`:''}</div></div>`).join('')}<button class="btn" data-add>+ Dodaj stroj</button><div class="inl"><button class="btn main" data-save ${drOk()?'':'disabled'}>Shrani</button><button class="btn" data-reset>Razveljavi spremembe</button></div></section>`};
+const fbShow=()=>{const m=dr[fbm],sub=[...DIRS].filter(d=>d.startsWith(fbp+'/')&&!d.slice(fbp.length+1).includes('/'));dlg.className='wide';dlg.innerHTML=`<h2>Mapa za ${esc(m.name||'nov stroj')}</h2><p class="sm">Na strežniku: <b>${esc(fbp||'/')}</b></p><div class="fb">${fbp?`<button class="dr" data-dir="${esc(fbp.slice(0,fbp.lastIndexOf('/')))}">${ic('up')}<span>Mapa višje</span></button>`:''}${sub.map(d=>`<button class="dr" data-dir="${esc(d)}">${ic('folder')}<b>${esc(d.slice(d.lastIndexOf('/')+1))}</b><span class="sm">${count(d,m.kind).replace(/^.*: 0$/,'')}</span></button>`).join('')}${m.kind==='bend'?'':`<label class="btn" style="cursor:pointer">${ic('open')}Preizkus: naloži mapo s tega računalnika<input type="file" id="ncd" webkitdirectory multiple></label>`}</div><div class="two"><button class="btn" data-fback>Nazaj</button><button class="btn main" data-fok ${fbp?'':'disabled'}>Izberi to mapo</button></div>`;if(!dlg.open)dlg.showModal()};
+function dlgMore(e){const b=e.target.closest('button');if(!b)return;const x=b.dataset;
+ if(x.n){rp.n+=+x.n;repShow()}else if(x.w){rp.why=+x.w;repShow()}
+ else if('send'in x){dlg.close();const q=rp;act(`Prijavljeno: ${kos(q.n)} ${q.d} za ponovni razrez.`,()=>S.rep.unshift({id:Date.now(),d:q.d,s:q.s,n:q.n,why:WHY[q.why],by:me().name,at:now()}))}
+ else if(x.browse){fbm=+x.browse;fbp=DIRS.has(dr[fbm].dir)?dr[fbm].dir:'/srv';fbShow()}else if('dir'in x){fbp=x.dir;fbShow()}else if('fback'in x)setShow();else if('fok'in x){dr[fbm].dir=fbp;setShow()}
+ else if('add'in x){dr.push({id:'m'+Date.now(),name:'Nov stroj',kind:'cnc',dir:''});setPage()}else if(x.del){dr.splice(+x.del,1);setPage()}else if('reset'in x){dr=null;setPage()}
+ else if('save'in x){S.mach=dr.map(m=>({...m,name:m.name.trim()}));dr=null;S.log.unshift({at:now(),who:me().name,t:'Spremenjeni stroji in mape'});if(!S.mach.some(m=>m.id===S.m))S.m=S.mach[0].id;$('#list').dataset.m='';if(isB()&&!dno())S.dn[S.m]=shown()[0];toast('Shranjeno.',false)}}
+dlg.addEventListener('change',async e=>{if(e.target.id==='ncd'){const F=[...e.target.files].filter(f=>/\.(nc|cnc|ncp|tap|iso|txt)$/i.test(f.name)&&f.size<8e6&&f.webkitRelativePath.split('/').length<3).sort((a,b)=>b.name.localeCompare(a.name,'sl',{numeric:true})).slice(0,400),root='/ta računalnik/'+(e.target.files[0]?.webkitRelativePath.split('/')[0]||'mapa');let ok=0,no=0;
+  const keep={m:S.m,l:S.mach};S.mach=[...S.mach,{...dr[fbm],id:'_tmp',dir:root}];for(const f of F){const t=await f.text();let s;try{s=ncTable('_tmp',f.name,t,root)}catch{}if(s){ok++;S.files.push({m:s.m,name:f.name,text:t,dir:root})}else no++}S.mach=keep.l;
+  if(!ok){$('.fb').insertAdjacentHTML('beforeend','<p class="info" style="color:var(--bad);font-weight:600">V tej mapi ni programa, ki bi ga znal prebrati.</p>');return}DIRS.add('/ta računalnik').add(root);dr[fbm].dir=root;setShow();if(no)toast(`Neprebranih datotek: ${no}`,false)}});
+const TABS=()=>[['personal','Osebno','vaš račun'],['device','Ta naprava','samo ta naprava'],...(admin()?[['machines','Stroji in mape','skupno, za vse'],['links','Povezave','GNEZDO in KOS'],['admin','Administracija','uporabniki, kopija baze']]:[]),['history','Zgodovina','kdo je kaj naredil'],['about','O programu','prototip']];
+let ued=null,newKey=null;const seg=(k,label,hint,opts)=>`<div class="opt"><div><b>${label}</b><small>${hint}</small></div><div class="seg" role="group" aria-label="${label}">${opts.map(([v,t])=>`<button data-dev="${k}" data-v="${esc(v)}" aria-pressed="${String(dev[k])===v}">${esc(t)}</button>`).join('')}</div></div>`;
+const PAGE={
+ personal:()=>`<section class="cardx"><h2>Osebno</h2><p>Prijavljeni ste kot <b>${esc(me().name)}</b>, pravice: ${ROLE[me().role]}.</p><h3>Vaše geslo</h3><form class="frm" data-form="pw">${me().pw?'<label>Trenutno geslo<input type="password" autocomplete="off"></label>':''}<label>Novo geslo<input type="password" name="new" autocomplete="off"></label><p class="sm">Prazno pomeni brez gesla. V prototipu se geslo nikamor ne shrani, zato ne vpisujte pravega.</p><button class="btn main">Shrani</button></form></section>`,
+ device:()=>`<section class="cardx"><h2>Ta naprava</h2><p>Velja samo za to tablico, ne glede na to, kdo je prijavljen.</p>${seg('home','Stroj te tablice','Ta stroj se odpre ob zagonu.',[['','Brez'],...S.mach.map(m=>[m.id,m.name])])}${seg('lock','Potrjevanje razreza',dev.home?'Slab kos lahko vedno prijavite.':'Najprej izberite stroj te tablice.',[['false','Na vseh strojih'],['true','Samo na svojem stroju']])}${seg('input','Način dela',{auto:'DETEL sam loči miško, prst in pisalo. Ko na risbi uporabite pisalo, prsti samo še premikajo list.',mouse:'Brez povečevala, natančnejše lovljenje točk.',touch:'Povečevalo nad prstom in širše lovljenje točk.',pen:'Na risbi meri samo pisalo, prsti premikajo list.'}[dev.input],[['auto','Samodejno'],['mouse','Miška'],['touch','Prsti'],['pen','Pisalo']])}${seg('size','Velikost gumbov','',[['normal','Običajna'],['large','Velika (za rokavice)']])}${seg('theme','Videz','»Kot sistem« sledi nastavitvi naprave.',[['light','Svetel'],['dark','Temen'],['auto','Kot sistem']])}</section>`,
+ machines:()=>machPage(),
+ links:()=>[['gnezdo','z GNEZDOM','DETEL iz GNEZDA bere naloge, razporede in poročila. Nazaj zapiše samo, da je tabla izrezana, in prijave slabih kosov. Gnezdenja ne spreminja.','gz_…'],['kos','s KOS','DETEL iz KOS bere naročila, sklope, risbe in kosovnice. V KOS ne zapiše ničesar.','kos_…']].map(([k,t,d,ph])=>`<section class="cardx"><h2>Povezava ${t}</h2><p>${d}</p><form class="frm" data-form="link" data-l="${k}"><label>Naslov<input name="url" required value="${esc(S.links[k].url)}" autocomplete="off"></label><label>Ključ<input name="key" type="password" autocomplete="off" placeholder="${S.links[k].key?'••••••••':ph}"></label><p class="sm">${S.links[k].key?'Ključ je shranjen. Vpišite ga samo, če ga želite zamenjati. ':''}V prototipu ni prave povezave, zato ne vpisujte pravega ključa.</p><button class="btn main">Preveri in shrani</button></form></section>`).join(''),
+ admin(){const ed=(u,w)=>ued?.id===u.id&&ued.w===w,f=(u,w)=>`<form class="inl" data-form="user" data-w="${w}" data-u="${u.id}"><input id="ued" name="v" ${w==='pw'?'type="password" placeholder="Novo geslo"':`value="${esc(u.name)}"`} maxlength="60" autocomplete="off" aria-label="${w==='pw'?'Novo geslo':'Novo ime'}: ${esc(u.name)}"><button class="btn s main">Shrani</button><button type="button" class="btn s" data-ucancel>Prekliči</button></form>`,last=u=>u.role==='admin'&&S.users.filter(x=>x.role==='admin').length<2;
+  return`<section class="cardx"><h2>Administracija</h2><p>Kdo se lahko prijavi v DETEL. To stran vidijo samo skrbniki.</p><h3>Uporabniki</h3><div class="tbl"><table><thead><tr><th>Ime</th><th>Pravice</th><th>Geslo</th><th>Zadnja prijava</th><th>Dodan</th><th></th></tr></thead><tbody>${S.users.map(u=>`<tr><td>${ed(u,'name')?f(u,'name'):`<span class="inl"><b>${esc(u.name)}</b>${u.id===me().id?'<small class="sm">(vi)</small>':''}<button class="btn s" data-ue="name" data-u="${u.id}" aria-label="Preimenuj: ${esc(u.name)}">Preimenuj</button></span>`}</td><td><select data-role="${u.id}" aria-label="Pravice: ${esc(u.name)}" ${last(u)?'disabled title="Zadnji skrbnik mora ostati skrbnik."':''}>${Object.entries(ROLE).map(([k,t])=>`<option value="${k}" ${k===u.role?'selected':''}>${t}</option>`).join('')}</select></td><td>${ed(u,'pw')?f(u,'pw'):`<span class="inl">${u.pw?'Da':'Ne'}<button class="btn s" data-ue="pw" data-u="${u.id}" aria-label="Geslo: ${esc(u.name)}">${u.pw?'Spremeni':'Nastavi'}</button>${u.pw?`<button class="btn s" data-upx="${u.id}">Odstrani</button>`:''}</span>`}</td><td>${u.last||'nikoli'}</td><td>${u.added}</td><td><button class="btn s bad" data-ux="${u.id}" ${u.id===me().id||last(u)?'disabled':''} aria-label="Odstrani: ${esc(u.name)}">Odstrani</button></td></tr>`).join('')}</tbody></table></div>
+  <form class="addu" data-form="add"><b>Dodaj uporabnika</b><input name="name" required maxlength="60" placeholder="Ime" aria-label="Ime novega uporabnika" autocomplete="off"><input name="pw" type="password" placeholder="Geslo (neobvezno)" aria-label="Geslo novega uporabnika" autocomplete="off"><select name="role" aria-label="Pravice novega uporabnika"><option value="operator">Operater</option><option value="viewer">Samo ogled</option><option value="admin">Skrbnik</option></select><button class="btn main">Dodaj</button></form><p class="sm">Skrbnik lahko vse in ureja uporabnike. Operater potrjuje razrez in prijavi slab kos. Samo ogled ne more ničesar spremeniti.</p><p class="sm">Ime se zapiše v zgodovino pri vsaki spremembi. Brez gesla se lahko kot ta uporabnik prijavi vsak, ki pozna ime.</p></section>
+  <section class="cardx"><h3>AI dostop (MCP)</h3><p>AI pomočnik se lahko poveže na DETEL in odgovarja na vprašanja, na primer »Katere table še čakajo?«. AI samo bere. Ničesar ne potrdi in ne prijavi.</p><label class="tick"><input type="checkbox" data-mcp ${S.mcp.on?'checked':''}>MCP vklopljen</label>${newKey?`<div class="addu"><b>Nov ključ za ${esc(newKey)}</b><code>det_primer_v_prototipu</code><button class="btn s" data-khide>Skrij</button></div>`:''}${S.mcp.keys.length?`<div class="tbl"><table><thead><tr><th>Ključ</th><th>Dela kot</th><th>Dodan</th><th>Zadnjič uporabljen</th><th></th></tr></thead><tbody>${S.mcp.keys.map(k=>`<tr><td><b>${esc(k.name)}</b></td><td>${esc(S.users.find(u=>u.id===k.u)?.name||'—')}</td><td>${k.at}</td><td>nikoli</td><td><button class="btn s bad" data-kx="${k.id}">Prekliči ključ</button></td></tr>`).join('')}</tbody></table></div>`:''}<form class="addu" data-form="key"><b>Nov ključ</b><input name="name" maxlength="60" required placeholder="Ime programa" aria-label="Ime programa" autocomplete="off"><select name="u" aria-label="Uporabnik ključa">${S.users.map(u=>`<option value="${u.id}">${esc(u.name)}</option>`).join('')}</select><button class="btn main">Naredi ključ</button></form><p class="sm">Ključ je kot geslo: kdor ga ima, bere vse, kar je v DETLU. Za vsak program naredite svoj ključ.</p></section>
+  <section class="cardx"><h3>Varnostna kopija baze</h3><p>Kopija vsega, kar je v DETLU: stanje tabel, prijave slabih kosov, stroji, uporabniki in zgodovina. Risbe in programi NC niso v njej.</p><button class="btn main" data-copy>Naredi kopijo zdaj</button><div class="tbl"><table><thead><tr><th>Kopija</th><th>Velikost</th><th>Narejena</th></tr></thead><tbody>${S.copies.map(c=>`<tr><td>${c.n}</td><td>${c.size}</td><td>${c.at}</td></tr>`).join('')}</tbody></table></div><p class="sm">Strežnik naredi svojo kopijo vsako noč; ostane zadnjih 14. V pravem programu se kopija tu tudi prenese.</p></section>`},
+ history:()=>`<section class="cardx"><h2>Zgodovina</h2><div class="tbl"><table><thead><tr><th>Kdaj</th><th>Kdo</th><th>Kaj</th></tr></thead><tbody>${S.log.slice(0,200).map(l=>`<tr><td>${l.at}</td><td>${esc(l.who)}</td><td class="wrap" ${l.off?'style="text-decoration:line-through;color:var(--ink2)"':''}>${esc(l.t)}</td></tr>`).join('')}</tbody></table></div></section>`,
+ about:()=>`<section class="cardx"><svg width="84" height="84" viewBox="0 0 400 400" aria-hidden="true">${$('#brand svg').innerHTML}</svg><h2>DETEL</h2><p>Prototip z vzorčnimi podatki. Za operaterje pri laserju, plazmi in krivilnem stroju: kaj je treba rezati, kaj je izrezano, in risbe za krivljenje.</p><p>Spada k programom KOS, GNEZDO in SOVA.</p></section>`};
+function setPage(){
+ const T=TABS();if(!T.some(([k])=>k===S.set))S.set='personal';const E=$('#set'),same=E.dataset.t===S.set,top=E.scrollTop,nx=E.querySelector('nav')?.scrollLeft||0,id=document.activeElement?.id;E.dataset.t=S.set;
+ E.innerHTML=`<nav aria-label="Nastavitve">${T.map(([k,t,d])=>`<button data-tb="${k}" aria-pressed="${k===S.set}">${t}<small>${d}</small></button>`).join('')}<button data-close style="color:var(--acc);font-weight:600">Nazaj na delo</button></nav><main>${PAGE[S.set]()}</main>`;E.scrollTop=same?top:0;E.querySelector('nav').scrollLeft=nx;if(id&&E.querySelector('#'+CSS.escape(id)))$('#'+CSS.escape(id)).focus();if(ued)$('#ued')?.focus()}
+const setOpen=t=>{S.set=t;dr=null;ued=newKey=null;stop();$('#app').classList.remove('open');render()},logged=t=>{S.log.unshift({at:now(),who:me().name,t});toast(t,false)};
+$('#set').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset,u=S.users.find(q=>q.id===+(x.u||x.ux||x.upx));
+ if(x.tb)setOpen(x.tb);else if('close'in x){S.set=null;dr=null;render()}else if(x.dev){devSet({[x.dev]:x.dev==='lock'?x.v==='true':x.v});setPage()}
+ else if(x.ue){ued={id:u.id,w:x.ue};setPage()}else if('ucancel'in x){ued=null;setPage()}
+ else if(x.upx)ask('Odstranim geslo?',`Prijavi se lahko vsak, ki pozna ime ${esc(u.name)}.`,[{t:'Odstrani geslo',c:'main',f(){u.pw=false;logged(`Odstranjeno geslo: ${u.name}`)}}]);
+ else if(x.ux)ask(`Odstranim uporabnika ${esc(u.name)}?`,'Takoj bo odjavljen in se ne bo mogel več prijaviti.',[{t:'Odstrani',c:'main',f(){S.users=S.users.filter(q=>q!==u);S.mcp.keys=S.mcp.keys.filter(k=>k.u!==u.id);logged(`Odstranjen uporabnik: ${u.name}`)}}]);
+ else if(x.kx)ask('Prekličem ključ?','Program s tem ključem se ne bo mogel več povezati.',[{t:'Prekliči ključ',c:'main',f(){S.mcp.keys=S.mcp.keys.filter(k=>k.id!==+x.kx);logged('Preklican ključ za AI dostop')}}]);
+ else if('khide'in x){newKey=null;setPage()}else if('copy'in x){const d=new Date,p=v=>String(v).padStart(2,'0');S.copies.unshift({n:`detel-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.dump`,size:'1,4 MB',at:now()});S.copies.length=Math.min(14,S.copies.length);logged('Narejena varnostna kopija')}
+ else dlgMore(e)});
+$('#set').addEventListener('change',e=>{const x=e.target.dataset;
+ if(x.f){const m=dr[x.i];m[x.f]=x.f==='dir'?e.target.value.trim().replace(/(.)\/+$/,'$1'):e.target.value;if(x.f==='kind')setPage();else{$('#ms'+x.i).innerHTML=dirMsg(m);$('[data-save]').disabled=!drOk()}}
+ else if(x.role){const u=S.users.find(q=>q.id===+x.role);u.role=e.target.value;logged(`Pravice: ${u.name}, ${ROLE[u.role]}`)}else if('mcp'in x){S.mcp.on=e.target.checked;logged(S.mcp.on?'AI dostop je vklopljen':'AI dostop je izklopljen')}});
+$('#set').addEventListener('input',e=>{const x=e.target.dataset;if(x.f==='name'||x.f==='dir'){dr[x.i][x.f]=e.target.value.trim();$('[data-save]').disabled=!drOk()}});
+$('#set').addEventListener('submit',e=>{e.preventDefault();const f=e.target,x=f.dataset,v=k=>(f.elements[k]?.value||'').trim(),taken=(n,not)=>S.users.some(u=>u!==not&&u.name.toLowerCase()===n.toLowerCase());
+ if(x.form==='pw'){me().pw=!!v('new');toast('Geslo je shranjeno.',false)}
+ else if(x.form==='link'){S.links[x.l]={url:v('url'),key:S.links[x.l].key||!!v('key')};toast('Shranjeno. V prototipu ni prave povezave.',false)}
+ else if(x.form==='key'){S.mcp.keys.push({id:Date.now(),name:v('name'),u:+v('u'),at:now()});newKey=v('name');logged(`Nov ključ za AI dostop: ${v('name')}`)}
+ else if(x.form==='add'){const n=v('name');if(!n)return;if(taken(n))return toast(`Uporabnik ${n} že obstaja.`,false);S.users.push({id:Date.now(),name:n,role:v('role'),pw:!!v('pw'),last:null,added:new Date().toLocaleDateString('sl-SI')});logged(`Uporabnik ${n} je dodan.`)}
+ else if(x.form==='user'){const u=S.users.find(q=>q.id===+x.u),t=v('v');if(!t)return;if(x.w==='name'){if(taken(t,u))return toast(`Uporabnik ${t} že obstaja.`,false);const o=u.name;u.name=t;ued=null;logged(`${o} se zdaj imenuje ${t}`)}else{u.pw=true;ued=null;logged(`Nastavljeno geslo: ${u.name}`)}}});
+$('#brand').onclick=e=>{e.stopPropagation();const M=$('#menu');M.hidden=!M.hidden;$('#brand').setAttribute('aria-expanded',!M.hidden);M.innerHTML=`<button data-open="personal">${ic('gear')}Nastavitve</button>${admin()?`<button data-open="admin">${ic('lock')}Administracija</button>`:''}${isB()&&!S.set?`<label>${ic('open')}Odpri datoteko STEP<input type="file" class="stf" accept=".step,.stp"></label>`:''}${isB()||S.set||!can()?'':`<label>${ic('open')}Odpri program NC<input type="file" id="ncf" accept=".nc,.cnc,.ncp,.txt,.tap,.iso"></label>`}<button data-open="about">${ic('info')}O programu</button>`};
+document.addEventListener('click',e=>{if(!e.target.closest('#menu label')){$('#menu').hidden=true;$('#brand').setAttribute('aria-expanded',false)}const o=e.target.closest('[data-open]');if(o)setOpen(o.dataset.open)});
+const stop=()=>{clearInterval(play);play=0},move=k=>{const s=cur(),n=ncOf(s).cuts.length;steps[s.id]=Math.max(0,Math.min(n,stepOf(s)+k));if($('#step'))$('#step').value=steps[s.id];footer(s);paint()};
+const A={
+ list(){if(innerWidth<=940)return $('#app').classList.toggle('open');S.slim=!S.slim;try{localStorage.setItem('detel.slim',S.slim?'1':'')}catch{}render()},prev(){step(-1)},next(){step(1)},only(){S.only=!S.only;if(S.only&&!shown().includes(dno())&&shown()[0])return openD(shown()[0]);render()},back(){S.see[S.m]=0;tool='hand';picks=[];hit=null;sel=null;render()},clear(){S.find[S.m]='';$('#q').value='';pick=null;glow=null;if(isB()){const d=D[dno()];S.ord=d.o.id;S.open[d.o.id+d.sk]=true;if(!d.bends)S.only=false}render()},
+ code(){showCode=!showCode;render()},cprev(){stop();move(-1)},cnext(){stop();move(1)},play(){if(play)stop();else{const s=cur();if(stepOf(s)>=ncOf(s).cuts.length)steps[s.id]=0;play=setInterval(()=>{const s=cur();if(!s||!ncMode()||stepOf(s)>=ncOf(s).cuts.length){stop();render();return}move(1)},140)}render()},
+ part(){const s=cur(),k=stepOf(s);stop();act(`Zapisano za ${lab(s)}: ${k} od ${ncOf(s).cuts.length} rezov.`,()=>{S.st[s.id].step=k})},unpart(){const s=cur();act('Stanje reza je izbrisano.',()=>{delete S.st[s.id].step});steps[s.id]=0;render()},
+ rep(){if(isB()||S.see[S.m]){const d=dno(),s=S.see[S.m]?SH[S.sel[S.m]]:SHEETS.find(x=>S.st[x.id].done&&x.P.some(p=>p.d===d))||SHEETS.find(x=>x.P.some(p=>p.d===d));return s?repOf(d,s):toast('Te risbe ni na nobeni tabli.',false)}
+  const s=cur(),l=[...new Set(s.P.map(p=>p.d))];if(pick!==null)return repOf(s.P[pick].d,s);if(l.length===1)return repOf(l[0],s);ask('Kateri kos je slab?',esc(lab(s)),l.map(d=>({t:`${esc(d)} ${D[d].ext?'':esc(D[d].name)}`,f(){repOf(d,s)}})))},
+ run(){const s=cur(),z=S.st[s.id],r=inDir(S.m).find(x=>S.st[x.id].st==='run');act(`${lab(s)} je na stroju.`+(r&&r!==s?` ${lab(r)} spet čaka.`:''),()=>{if(r&&r!==s)S.st[r.id].st='wait';z.st='run';delete z.why})},
+ cut(){if(lock>Date.now())return;const s=cur(),z=S.st[s.id],left=s.times-z.done-1,q=queue(),i=q.indexOf(s);lock=Date.now()+1500;setTimeout(render,1550);act(left?`${lab(s)}: izrezano ${z.done+1} od ${s.times}.`:`${lab(s)} je izrezana.`,()=>{z.done++;delete z.step;delete steps[s.id];z.at=now();z.by=me().name;pick=null;glow=null;if(!left){z.st='cut';delete z.why;const n=q[i+1]||q[i-1];if(n&&!query())S.sel[S.m]=n.id}})},
+ uncut(){const s=cur(),z=S.st[s.id];act(`${lab(s)} spet čaka.`,()=>{Object.assign(z,{st:'wait',done:z.done-1});const q=S.q[s.dir];if(!q.includes(s.job))q.unshift(s.job)})},
+ more(){const s=cur(),z=S.st[s.id],q=S.q[s.dir].filter(j=>SHEETS.some(x=>x.dir===s.dir&&x.job===j&&S.st[x.id].st!=='cut')),i=q.indexOf(s.job),mv=k=>()=>act(`Naloga ${s.job} je premaknjena.`,()=>{[q[i],q[i+k]]=[q[i+k],q[i]];S.q[s.dir]=[...q,...S.q[s.dir].filter(j=>!q.includes(j))]});
+  ask(esc(lab(s)),`Naloga ${esc(s.job)}, tabla ${s.n}`,[...(z.st==='run'?[]:[{t:z.st==='hold'||z.step?'Nadaljuj na stroju':'Daj na stroj',i:'cut',f:A.run}]),{t:'Nalogo reži prej',i:'up',off:i<=0,f:mv(-1)},{t:'Nalogo reži kasneje',i:'down',off:i>=q.length-1,f:mv(1)},{t:'Odloži tablo',i:'pause',f(){setTimeout(()=>ask('Zakaj je odložena?','',['Ni pločevine','Slaba pločevina','Okvara stroja','Čaka na dodatne dele'].map(t=>({t,f(){act(`${lab(s)} je odložena.`,()=>{z.st='hold';z.why=t})}}))))}},...(s.m==='laser'&&!s.file?[{t:z.rot?'Obrni nazaj':'Obrni za 90° (nov program NC)',i:'rot',f(){act(z.rot?'Spet velja prvotni program.':`Nov program: ${s.nc.replace('.','_R90.')}`,()=>{z.rot=z.rot?0:1;delete z.step;delete steps[s.id]})}}]:[])])},
+ view3(){ask('Pogled','',VIEW3.map(([t,y,p])=>({t,i:'eye',f(){Object.assign(d3.cam,CAM(),{yaw:y,pitch:p});paint()}})))},burst3(){d3.ex=d3.ex?0:.7;d3.cam.fit=1;render()},m3x(){d3.pk=[];bar3();paint()},x3(){d3.file=null;d3.iso=null;render()},iso0(){d3.iso=null;render()},
+ part3(){const q=d3.sc.it[d3.sel];if(q.b.d){d3.asm=false;openD(q.b.d)}else{d3.iso=q.g;render()}},dwg3(){const q=d3.sc.it[d3.sel];S.src[S.m]='nest';openD(q.b.d)},
+ mundo(){if(picks.length)picks=[];else S.meas[dno()].pop();sel=null;msg='';bar();paint()},mclear(){S.meas[dno()]=[];picks=[];sel=null;msg='';bar();paint()},mdel(){S.meas[dno()].splice(sel,1);sel=null;bar();paint()}};
+$('#app').addEventListener('click',e=>{if(e.target.closest('#set'))return;const b=e.target.closest('button');if(!b){if(e.target.id==='veil')$('#app').classList.remove('open');return}const x=b.dataset;
+ if(x.a)A[x.a]();else if(x.m){stop();S.set=null;S.m=x.m;pick=null;glow=null;tool='hand';picks=[];hit=null;sel=null;msg='';if(isB()&&!dno())S.dn[S.m]=shown()[0];render()}
+ else if(x.g3){d3.asm=x.g3==='1';render()}else if(x.t3){d3.tool=x.t3;d3.pk=[];render()}else if(x.q3!==undefined){const i=+x.q3,c=d3.sel!==null&&d3.sc.it[d3.sel].g===d3.sc.it[i].g;d3.sel=c?null:i;bar3();paint()}
+ else if(x.go2){const k=mode();S.find[x.go2]=S.find[S.m];S.mode[x.go2]=k;S.see[x.go2]=0;S.m=x.go2;pick=null;glow=null;render()}
+ else if(x.src){S.src[S.m]=x.src;d3.asm=false;stop();render()}
+ else if(x.tab){S.tab[S.m]=x.tab;S.see[S.m]=0;pick=null;glow=null;render()}else if(x.k){S.mode[S.m]=x.k;S.see[S.m]=0;pick=null;glow=null;render()}
+ else if(x.o&&b.closest('#res')){S.find[S.m]=x.o;$('#q').value=x.o;S.see[S.m]=0;pick=null;glow=null;render()}
+  else if(x.sh){S.sel[S.m]=x.sh;S.see[S.m]=0;stop();const i=x.gd?SH[x.sh].P.findIndex(p=>p.d===x.gd):-1;pick=i<0?null:i;glow=x.go||null;$('#app').classList.remove('open');render()}
+ else if(x.r){const q=S.rep.find(o=>o.id===+x.r);ask(`${esc(q.d)}, ${kos(q.n)}`,`${q.why}. Tabla ${esc(lab(SH[q.s]))}. Prijavil ${q.by}, ${q.at}.`,[{t:'Pokaži tablo',i:'cut',f(){S.sel[S.m]=q.s;S.see[S.m]=0;pick=SH[q.s].P.findIndex(p=>p.d===q.d);render()}},...(D[q.d].ext?[]:[{t:'Odpri risbo',i:'draw',f(){S.sel[S.m]=q.s;openD(q.d)}}]),...(can()?[{t:'Umakni prijavo',i:'x',f(){act('Prijava je umaknjena.',()=>{S.rep=S.rep.filter(o=>o!==q)})}}]:[])])}
+ else if(x.d)openD(x.d);else if(x.s){S.open[x.s]=!(S.open[x.s]??true);render()}else if(x.p!==undefined){const i=+x.p,s=cur();pick=pick!==null&&s.P[pick]?.d===s.P[i].d?null:i;render()}else if(x.t){tool=x.t;picks=[];hit=null;sel=null;msg='';render()}});
+$('#app').addEventListener('input',e=>{if(e.target.id==='step'){stop();const s=cur();steps[s.id]=+e.target.value;footer(s);paint()}else if(e.target.id==='q'){S.find[S.m]=e.target.value;S.see[S.m]=0;pick=null;glow=null;render()}});
+document.addEventListener('change',e=>{if(e.target.classList.contains('stf')){const f=e.target.files[0];$('#menu').hidden=true;$('#app').classList.remove('open');if(f)step3(f);return}if(e.target.id==='ncf'){const f=e.target.files[0];$('#menu').hidden=true;if(f)f.text().then(t=>{let s;try{s=t.length<8e6&&ncTable(S.m,f.name,t)}catch(x){console.warn(x)}if(!s)return toast(`V datoteki ${f.name} ni nobenega reza, ki bi ga znal prebrati.`,false);S.files=[...S.files.filter(q=>q.name!==f.name||q.m!==S.m),{m:S.m,name:f.name,text:t,dir:dirOf(S.m)}];S.sel[S.m]=s.id;S.src[S.m]='nc';S.tab[S.m]='cut';S.find[S.m]='';if($('#q'))$('#q').value='';steps[s.id]=0;pick=null;glow=null;$('#app').classList.remove('open');toast(`${f.name}: ${kos(s.P.length)}, rezov ${ncOf(s).cuts.length}.`,false)})}if(e.target.id==='ord'){S.ord=e.target.value;const l=shown();if(l[0])openD(l[0]);else{S.only=false;openD(shown()[0])}if(innerWidth<=940)$('#app').classList.add('open')}});
+const start=d=>{if(d?.S?.users){S=d.S;for(const f of S.files){ncTable(S.m,f.name,f.text,f.dir);DIRS.add(f.dir)}}else try{S.slim=!!localStorage.getItem('detel.slim')}catch{}devSet();if(!d?.S&&dev.home&&S.mach.some(m=>m.id===dev.home)){S.m=dev.home;if(isB()&&!dno())S.dn[S.m]=shown()[0]}render()};let wasWide=innerWidth>940;addEventListener('resize',()=>{if(wasWide!==(wasWide=innerWidth>940)){$('#app').classList.remove('open');render()}});document.fonts?.ready.then(paint);
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>

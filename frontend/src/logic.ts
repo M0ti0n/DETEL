@@ -1,0 +1,93 @@
+import type { Drawing, Order, Piece, Scrap, Sheet, State } from "./api";
+import { t } from "./i18n";
+
+export const fold = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/đ/g, "d");
+/** for searching: letters and digits only, so that 1606-10-02 is found as 16061002 too */
+export const norm = (x: string) => fold(x).replace(/[^a-z0-9]/g, "");
+const two = (n: number) => String(n).padStart(2, "0");
+export const when = (iso: string) => {
+  const d = new Date(iso), h = `${d.getHours()}:${two(d.getMinutes())}`;
+  return d.toDateString() === new Date().toDateString() ? t("today", { h }) : `${d.getDate()}. ${d.getMonth() + 1}. ${h}`;
+};
+export const num = (v: number, d = 1) => v.toFixed(d).replace(/\.0+$/, "").replace(".", ",");
+/** a number with the right Slovenian form: 1 kos, 2 kosa, 3 kosi, 5 kosov */
+const form = (n: number, f: [string, string, string, string]) => { const r = Math.abs(n) % 100; return `${n} ${f[r === 1 ? 0 : r === 2 ? 1 : r === 3 || r === 4 ? 2 : 3]}`; };
+export const pcs = (n: number) => form(n, t("f.pcs").split("|") as [string, string, string, string]);
+export const bendsN = (n: number) => form(n, t("f.bends").split("|") as [string, string, string, string]);
+export const label = (file: string) => file.replace(/\.[^.]*$/, "");
+export const keyOf = (s: { m: number; file: string }) => `${s.m}|${s.file}`;
+
+// ---- parts and drawings ------------------------------------------------------------------------------------------
+/** A part's file is named after its drawing: number_position_pieces (1234-56-78_P2_3kos; "-" too). Without a position the whole name is the drawing. */
+export function partName(name: string): { no: string; pos: string } {
+  const m = /^(.+?)[\s_-]+(P\d+[A-Z]*)(?:[\s_-]+(\d+)\s*(?:kos|kom|pcs)?)?$/i.exec(name.trim());
+  return m ? { no: m[1].trim(), pos: m[2].toUpperCase() } : { no: name.trim().replace(/[\s_-]+\d+\s*(?:kos|kom|pcs)$/i, ""), pos: "" };
+}
+export interface Known { order: Order; sklop: string; d: Drawing }
+export class Index {
+  private of = new Map<string, Known[]>();
+  private numbers = new Map<string, Order>();
+  constructor(readonly orders: Order[]) {
+    for (const o of orders) {
+      this.numbers.set(orderKey(o.number), o);
+      for (const s of o.sklopi ?? []) for (const d of s.drawings) { const k = norm(d.no), l = this.of.get(k); if (l) l.push({ order: o, sklop: s.name, d }); else this.of.set(k, [{ order: o, sklop: s.name, d }]); }
+    }
+  }
+  order(number: string | null) { return number ? this.numbers.get(orderKey(number)) : undefined; }
+  /** The drawing of a part: in its own order when that is known, otherwise in the newest order that has it. A mirrored part (ZR) is cut from its base drawing. */
+  find(name: string, order: string | null): Known | undefined {
+    const no = norm(partName(name).no), l = this.of.get(no) ?? this.of.get(no + "zr") ?? (no.endsWith("zr") ? this.of.get(no.slice(0, -2)) : undefined), o = this.order(order);
+    return (o && l?.find((x) => x.order === o)) ?? (order && !o ? undefined : l?.[0]);
+  }
+}
+/** N26-834 is also N26-0834 */
+export const orderKey = (s: string) => (s.toUpperCase().match(/[^\W\d_]+|\d+/g) ?? []).map((x) => (/^\d/.test(x) ? x.replace(/^0+(?=\d)/, "") : x)).join("|");
+const COLORS = ["#1e8db5", "#4c9a2a", "#c98a00", "#8a4fb3", "#d0503a", "#a8683a", "#2f9e8f", "#c2497f", "#5b6fc4", "#7d8a2e"];
+/** the color of an order: the same everywhere and on every tablet */
+export const colorOf = (number: string | null | undefined) => { if (!number) return "#71828a"; let h = 7; for (const c of orderKey(number)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; };
+
+// ---- sheets ------------------------------------------------------------------------------------------------------
+export interface Job { job: string; sheets: Sheet[] }
+/** The jobs that wait at a machine, in the order they are cut: first those somebody put in order, then the others, the oldest first. */
+export function queue(s: State, m: number): Job[] {
+  const by = new Map<string, Sheet[]>(), at = new Map(s.queue.filter((q) => q.m === m).map((q) => [q.job, q.sort]));
+  for (const x of s.sheets) if (x.m === m && x.state !== "cut") by.set(x.job, [...(by.get(x.job) ?? []), x]);
+  const first = (l: Sheet[]) => l.reduce((a, x) => (x.at < a ? x.at : a), l[0].at);
+  return [...by].map(([job, l]) => ({ job, sheets: l.sort((a, b) => a.no - b.no || (a.file < b.file ? -1 : 1)) }))
+    .sort((a, b) => (at.get(a.job) ?? 1e9) - (at.get(b.job) ?? 1e9) || (first(a.sheets) < first(b.sheets) ? -1 : 1));
+}
+export const cutOnes = (s: State, m: number) => s.sheets.filter((x) => x.m === m && x.state === "cut").sort((a, b) => (a.when! < b.when! ? 1 : -1));
+export const count = (l: Piece[]) => l.reduce((a, p) => a + p.n, 0);
+
+/** Pieces of a drawing on all sheets of all machines, and the good ones that are cut. Null: on no sheet DETEL knows. */
+export function pieces(s: State, no: string): { all: number; got: number } | null {
+  const k = norm(no);
+  let all = 0, got = 0, any = false;
+  for (const x of s.sheets) for (const p of x.parts) if (norm(partName(p.name).no) === k) { any = true; all += p.n * x.times; got += p.n * x.done; }
+  for (const r of s.scrap) if (norm(partName(r.name).no) === k) got -= r.n;
+  return any ? { all, got: Math.max(0, got) } : null;
+}
+export type Mode = "all" | "job" | "part" | "order";
+export interface Row { s: Sheet; part?: string; order?: string; n?: number }
+export interface Group { key: string; title: string; sub: string; rows: Row[] }
+/** The list of a cutting machine: its sheets grouped by job, by part or by order; only what answers the search. */
+export function groups(x: { s: State; ix: Index; m: number; mode: Mode; q: string; list: Sheet[] }): Group[] {
+  const { ix, mode, list } = x, q = norm(x.q), G = new Map<string, Group>();
+  const add = (key: string, title: string, sub: string, r: Row) => { const g = G.get(key); if (g) g.rows.push(r); else G.set(key, { key, title, sub, rows: [r] }); };
+  for (const s of list) {
+    if (mode === "job" || mode === "all") { if (!q || norm(s.job).includes(q) || norm(label(s.file)).startsWith(q) || fold(s.file).includes(fold(x.q.trim()))) add(s.job, t("jobN", { n: s.job }), matText(s), { s }); continue; }
+    const seen = new Map<string, { n: number; title: string; sub: string }>();
+    for (const p of s.parts) {
+      const k = ix.find(p.name, p.order), number = p.order ?? k?.order.number ?? "", no = partName(p.name).no;
+      const key = mode === "part" ? no : number;
+      if (q && !norm(mode === "part" ? p.name + (k?.d.name ?? "") : number + (k?.order.name ?? ix.order(p.order)?.name ?? "")).includes(q)) continue;
+      const h = seen.get(key);
+      if (h) h.n += p.n; else seen.set(key, { n: p.n, title: mode === "part" ? no : number || t("noOrder"), sub: mode === "part" ? k?.d.name ?? "" : k?.order.name ?? ix.order(p.order)?.name ?? "" });
+    }
+    for (const [key, h] of seen) add(key, h.title, h.sub, { s, n: h.n, ...(mode === "part" ? { part: key } : { order: key }) });
+  }
+  return mode === "job" || mode === "all" ? [...G.values()] : [...G.values()].sort((a, b) => (a.title < b.title ? -1 : 1));
+}
+export const matText = (s: Sheet) => [s.mat, s.t ? `${num(s.t)} mm` : ""].filter(Boolean).join(" ");
+export const scrapOf = (l: Scrap[], s: Sheet, no?: string) => l.filter((r) => r.m === s.m && r.file === s.file && (!no || partName(r.name).no === no)).reduce((a, r) => a + r.n, 0);
+export const drawingsOf = (o: Order) => (o.sklopi ?? []).flatMap((k) => k.drawings);

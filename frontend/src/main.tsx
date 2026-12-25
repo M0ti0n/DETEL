@@ -1,0 +1,161 @@
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { api, ApiError, type Order, type State, type User } from "./api";
+import { C, errorText, useDetel, type Choice, type Ctx } from "./ctx";
+import { Cut, type Src } from "./Cut";
+import { device, keep, read, setDevice } from "./device";
+import { drawingOf, DrawingView, useFiles } from "./Drawing";
+import { t } from "./i18n";
+import { Bird, Icon, KIND_ICON } from "./icons";
+import { OrderList, Search, SheetList, shownDrawings, useSheets } from "./List";
+import { Index, partName, queue, type Mode } from "./logic";
+import { ScrapDialog } from "./Scrap";
+import { Settings, type SetTab } from "./Settings";
+import { unsaved } from "./Viewer";
+import "./styles.css";
+
+setDevice({});
+interface AuthState { user: User | null; fresh: boolean; version: string }
+
+/** What a machine's button shows, kept for each machine while the page is open. */
+export interface Ui {
+  q: string; mode: Mode; tab: "wait" | "done" | "bad"; file: string; src: Src;
+  /** the chosen drawing number on the sheet; glow: the chosen order; see: the drawing opened from the sheet */
+  pick: string | null; glow: string | null; see: string | null;
+  /** press brake: the order, the drawing, only those with plates, which sklopi are open; flat: the drawing, not the 3D model */
+  ord: number | null; no: string; plate: boolean; open: Record<string, boolean>; flat: boolean;
+}
+const START: Ui = { q: "", mode: "job", tab: "wait", file: "", src: "nest", pick: null, glow: null, see: null, ord: null, no: "", plate: false, open: {}, flat: true };
+
+function Root() {
+  const [auth, setAuth] = useState<AuthState | null>(null), [lost, setLost] = useState(false);
+  const [theme, setTh] = useState(() => read("detel.theme", "auto"));
+  const load = useCallback(async () => { try { setAuth(await api<AuthState>("GET", "/auth/state")); setLost(false); } catch { setLost(true); } }, []);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (!lost || auth) return; const h = setTimeout(() => void load(), 3000); return () => clearTimeout(h); });   // the server is starting
+  useEffect(() => { if (theme === "auto") delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = theme; keep("detel.theme", theme); }, [theme]);
+  if (!auth) return lost ? <p className="band">{t("offline")}</p> : null;
+  if (!auth.user) return <SignIn fresh={auth.fresh} done={load} />;
+  return <App key={auth.user.id} me={auth.user} version={auth.version} theme={theme} setTheme={setTh} reloadUser={load} />;
+}
+
+function SignIn({ fresh, done }: { fresh: boolean; done: () => Promise<void> }) {
+  const [name, setName] = useState(fresh ? "Admin" : read("detel.name", "")), [password, setPw] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const go = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr("");
+    try { await api("POST", "/auth/signin", { name, password }); keep("detel.name", name); await done(); } catch (x) { setErr(errorText(x)); setBusy(false); }
+  };
+  return (
+    <main className="signin"><form onSubmit={(e) => void go(e)}>
+      <Bird size={84} /><h1>DETEL</h1>
+      {fresh && <p>{t("signInFresh")}</p>}
+      <label>{t("name")}<input value={name} autoComplete="username" autoFocus={!name} required onChange={(e) => setName(e.target.value)} /></label>
+      <label>{t("password")}<input type="password" value={password} autoComplete="current-password" autoFocus={!!name} onChange={(e) => setPw(e.target.value)} /></label>
+      {err && <p className="bad" role="alert">{err}</p>}
+      <button className="btn main" disabled={busy}>{t("signIn")}</button>
+    </form></main>
+  );
+}
+
+function App(p: { me: User; version: string; theme: string; setTheme: (v: string) => void; reloadUser: () => Promise<void> }) {
+  const { me, reloadUser } = p, can = me.role !== "viewer";
+  const [s, setS] = useState<State | null>(null), [orders, setOrders] = useState<Order[]>([]), [lost, setLost] = useState(false);
+  const [toast, setToast] = useState<{ text: string; ev?: number } | null>(null), th = useRef(0), seq = useRef(0), [dlg, setDlg] = useState<ReactNode>(null), dref = useRef<HTMLDialogElement>(null);
+  const say = useCallback((text: string, ev?: number) => { setToast({ text, ev }); clearTimeout(th.current); th.current = window.setTimeout(() => setToast(null), ev ? 8000 : 5000); }, []);
+  const fail = useCallback((e: unknown) => { if (e instanceof ApiError && e.status === 401) void reloadUser(); else say(errorText(e)); }, [say, reloadUser]);
+  const reload = useCallback(async () => {
+    const n = ++seq.current;
+    try { const x = await api<State>("GET", "/state"); if (n === seq.current) { setS(x); setLost(false); } }
+    catch (e) { if (e instanceof ApiError && e.status === 401) await reloadUser(); else setLost(true); }
+  }, [reloadUser]);
+  // live: the server says when something changed; after a lost connection everything is read again
+  useEffect(() => {
+    let es: EventSource, h = 0, v = "", off = false;
+    const start = () => {
+      es = new EventSource("/api/live");
+      es.onmessage = (m: MessageEvent<string>) => { if (m.data !== v) { v = m.data; void reload(); } };
+      es.onerror = () => { v = ""; setLost(true); if (es.readyState === EventSource.CLOSED && !off) { void reload(); h = window.setTimeout(start, 3000); } };
+      es.onopen = () => setLost(false);
+    };
+    start();
+    return () => { off = true; es.close(); clearTimeout(h); };
+  }, [reload]);
+  // a tablet that was asleep
+  useEffect(() => { const f = () => { if (!document.hidden) void reload(); }; document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, [reload]);
+  const ov = s?.orders;
+  useEffect(() => { if (ov) api<Order[]>("GET", "/orders").then(setOrders).catch(fail); }, [ov, fail]);
+  useEffect(() => { const f = (e: BeforeUnloadEvent) => { if (unsaved()) e.preventDefault(); }; window.addEventListener("beforeunload", f); return () => window.removeEventListener("beforeunload", f); }, []);
+  const ix = useMemo(() => new Index(orders), [orders]);
+
+  const close = useCallback(() => setDlg(null), []), open = useCallback((n: ReactNode) => setDlg(n), []);
+  useEffect(() => { const d = dref.current; if (dlg && d && !d.open) d.showModal(); if (!dlg && d?.open) d.close(); }, [dlg]);
+  const ask = useCallback((title: string, text: string, l: Choice[]) => setDlg(<><h2>{title}</h2>{text && <p>{text}</p>}{l.map((c, i) => <button key={i} className={`btn ${c.cls ?? "l"}`} disabled={c.off} onClick={() => { setDlg(null); c.run(); }}>{c.icon && <Icon n={c.icon} />}{c.t}</button>)}<button className="btn" onClick={() => setDlg(null)}>{t("cancel")}</button></>), []);
+  const act = useCallback(async (name: string, params: Record<string, unknown>, done: string) => {
+    try { const r = await api<{ id: number }>("POST", "/do", { act: name, ...params }); say(done, r.id); await reload(); return true; } catch (e) { fail(e); await reload(); return false; }
+  }, [reload, fail, say]);
+  const undo = async () => { const ev = toast?.ev; setToast(null); if (ev) try { await api("POST", "/undo", { event: ev }); say(t("undoneToast")); await reload(); } catch (e) { fail(e); } };
+
+  if (!s) return lost ? <p className="band">{t("offline")}</p> : null;
+  const ctx: Ctx = { t, theme: p.theme, setTheme: p.setTheme, s, ix, me, can, act, reload, ask, open, close, say, fail };
+  return (
+    <C.Provider value={ctx}>
+      <Work orders={orders} version={p.version} reloadUser={reloadUser} lost={lost} busy={!!dlg} />
+      <dialog ref={dref} onClose={() => { if (!dref.current?.open) close(); }} onClick={(e) => { if (e.target === dref.current) close(); }}>{dlg}</dialog>
+      {toast && <div id="toast" role="status"><span>{toast.text}</span>{toast.ev && <button onClick={() => void undo()}>{t("undo")}</button>}</div>}
+    </C.Provider>
+  );
+}
+
+function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; version: string; reloadUser: () => Promise<void>; lost: boolean; busy: boolean }) {
+  const { s, ix, me, can, ask, open, fail } = useDetel(), admin = me.role === "admin";
+  const [mid, setMid] = useState(() => device.home || +read("detel.machine", "0")), [uis, setUis] = useState<Record<number, Ui>>({}), [setTab, setSetTab] = useState<SetTab | null>(null), [slim, setSlim] = useState(() => read("detel.slim", "") === "1"), [drawer, setDrawer] = useState(false), [narrow, setNarrow] = useState(() => innerWidth <= 940);
+  const m = s.machines.find((x) => x.id === mid) ?? s.machines[0], bend = m?.kind === "bend";
+  const blank = (id: number): Ui => ({ ...START, ...(s.machines.find((x) => x.id === id)?.kind === "bend" ? { mode: "all", ord: +read("detel.order", "0") || null } : {}) });
+  const ui = m ? uis[m.id] ?? blank(m.id) : START, setOf = (id: number, u: Partial<Ui>) => setUis((x) => ({ ...x, [id]: { ...(x[id] ?? blank(id)), ...u } })), set = (u: Partial<Ui>) => setOf(m.id, u);
+  useEffect(() => { const f = () => setNarrow(innerWidth <= 940); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  const goTo = (id: number, u: Partial<Ui> = {}) => { setMid(id); keep("detel.machine", String(id)); setOf(id, u); setSetTab(null); };
+
+  // ---- the press brake's order: the one that was open, else the newest that has drawings ----
+  const order = bend ? orders.find((o) => o.id === ui.ord) ?? orders.find((o) => o.sklopi?.length) ?? orders[0] : undefined;
+  useEffect(() => { if (bend && order && order.id !== ui.ord) set({ ord: order.id }); }, [bend, order?.id]);   // eslint-disable-line
+  useEffect(() => { if (order) { keep("detel.order", String(order.id)); api("POST", `/orders/${order.id}/open`).catch((e: unknown) => { if (!order.sklopi) fail(e); }); } }, [order?.id]);   // eslint-disable-line
+  // a drawing opened from a sheet
+  const sheets = useSheets(m ?? { id: 0, name: "", kind: "laser", error: null }, ui), rows = sheets.groups.flatMap((g) => g.rows.map((r) => r.s)), here = m && !bend ? s.sheets.find((x) => x.m === m.id && x.file === ui.file) : undefined;
+  const sheet = bend ? undefined : here && (ui.see || rows.includes(here)) ? here : rows[0];
+  useEffect(() => { if (sheet && sheet.file !== ui.file) set({ file: sheet.file, pick: null, see: null }); }, [sheet?.file]);   // eslint-disable-line
+  const seen = !bend && ui.see && sheet ? sheet.parts.filter((x) => partName(x.name).no === ui.see).map((x) => ix.find(x.name, x.order))[0] : undefined;
+  const files = useFiles(bend ? order?.id : seen?.order.id);
+
+  const list = useMemo(() => (bend ? shownDrawings(orders, ui).flatMap((g) => g.list.map((d) => ({ o: g.order, no: d.no }))) : []), [bend, orders, ui.q, ui.mode, ui.ord, ui.plate]);   // eslint-disable-line
+  const mine = order ? list.filter((x) => x.o.id === order.id).map((x) => x.no) : [], no = bend && order ? (ui.no && drawingOf(order, ui.no)) || mine[0] : undefined;
+  const openDrawing = (o: Order, n: string) => { set({ ord: o.id, no: n }); setDrawer(false); };
+  const next = () => { if (!sheet || ui.q) return; const l = queue(s, m.id).flatMap((j) => j.sheets), i = l.findIndex((x) => x.file === sheet.file), n = l[i + 1] ?? l[i - 1]; if (n) set({ file: n.file, pick: null, glow: null }); };
+
+  const menu = <button className="btn sq" id="lst" aria-expanded={narrow ? drawer : !slim} aria-label={t(narrow ? "list" : slim ? "showList" : "hideList")} onClick={() => { if (narrow) setDrawer(!drawer); else { setSlim(!slim); keep("detel.slim", slim ? "" : "1"); } }}><Icon n={narrow ? "menu" : slim ? "side" : "shut"} /></button>;
+  const signOut = () => { api("POST", "/auth/signout").then(reloadUser).catch(fail); };
+  const who = () => ask(me.name, t(`r.${me.role}`), [{ t: t("signOut"), icon: "leave", run: signOut }, { t: t(me.hasPassword ? "changePassword" : "setPassword"), icon: "key", run: () => setSetTab("personal") }]);
+  const brand = () => ask("DETEL", t("version", { v: version }), [{ t: t("settings"), icon: "gear", run: () => setSetTab("thisDevice") }, ...(admin ? [{ t: t("machines"), icon: "folder", run: () => setSetTab("machines") }, { t: t("administration"), icon: "people", run: () => setSetTab("administration") }] : []), { t: t("history"), icon: "draw", run: () => setSetTab("history") }, { t: t("lookNow"), icon: "rot", run: () => { api("POST", "/look").catch(fail); } }]);
+  const scrap = () => { if (sheet && ui.see) open(<ScrapDialog s={sheet} no={ui.see} />); };
+  const nos = sheet ? [...new Set(sheet.parts.filter((x) => ix.find(x.name, x.order)).map((x) => partName(x.name).no))] : [];
+  return (
+    <div id="app" className={`${setTab ? "setup" : ""}${slim ? " slim" : ""}${drawer ? " open" : ""}`}>
+      <header id="top"><button id="brand" aria-haspopup="dialog" onClick={brand}><Bird /><b className="nm">DETEL</b></button><span className="sp" />{!can && <span className="note">{t("viewOnlyNote")}</span>}<button id="who" aria-haspopup="dialog" onClick={who}><Icon n="person" /><span>{me.name}</span></button></header>
+      {lost && <p className="band">{t("offline")}</p>}
+      <nav id="rail" aria-label={t("machinesNav")}>{s.machines.map((x) => { const n = x.kind === "bend" ? 0 : queue(s, x.id).reduce((a, j) => a + j.sheets.length, 0); return <button key={x.id} aria-pressed={!setTab && x.id === m?.id} onClick={() => goTo(x.id)}><Icon n={KIND_ICON[x.kind]} /><span>{x.name}</span>{n > 0 && <b aria-label={t("waitN", { n })}>{n}</b>}</button>; })}</nav>
+      {setTab ? <Settings version={version} tab={setTab} setTab={setSetTab} reload={reloadUser} back={() => setSetTab(null)} /> : !m ? <main id="view"><section id="stage"><div id="no3"><h2>{t("noMachines")}</h2>{admin && <button className="btn main" onClick={() => setSetTab("machines")}>{t("machines")}</button>}</div></section></main> : (
+        <>
+          <aside id="list" aria-label={t("list")}><Search m={m} ui={ui} set={set} />
+            {bend ? <OrderList orders={orders} ui={{ ...ui, ord: order?.id ?? null, no: no ?? "" }} set={set} openDrawing={openDrawing} files={files.files} chooseOrder={(id) => set({ ord: id, no: "", mode: ui.mode === "order" ? "all" : ui.mode })} />
+              : <SheetList m={m} ui={{ ...ui, file: sheet?.file ?? "" }} set={set} goTo={goTo} choose={(file, u) => { set({ file, ...u }); setDrawer(false); }} />}</aside>
+          <div id="veil" onClick={() => setDrawer(false)} />
+          <main id="view" className={bend || seen ? "dw" : undefined}>
+            {bend ? (order && no ? <DrawingView order={order} no={no} list={mine.includes(no) ? mine : [no, ...mine]} go={(n) => set({ no: n })} flat={ui.flat} setFlat={(flat) => set({ flat })} menu={menu} busy={busy} files={files.files} bad={files.bad} />
+              : <><header id="head">{menu}<div className="t"><h2>{m.name}</h2></div></header><section id="stage"><div id="no3"><h2>{t(!s.kos ? "kosNotYet" : "chooseDrawing")}</h2>{!s.kos && admin && <button className="btn main" onClick={() => setSetTab("links")}>{t("links")}</button>}{order?.sklopi === null && <p>{t("readingOrder")}</p>}</div></section></>)
+              : seen && sheet ? <DrawingView order={seen.order} no={seen.d.no} list={nos.map((n) => ix.find(n, seen.order.number)?.d.no ?? n)} go={(n) => { const p = sheet.parts.find((x) => ix.find(x.name, x.order)?.d.no === n); if (p) set({ see: partName(p.name).no, pick: partName(p.name).no }); }} flat={ui.flat} setFlat={(flat) => set({ flat })} menu={menu} back={() => set({ see: null })} busy={busy} files={files.files} bad={files.bad} scrap={scrap} />
+                : <Cut s={sheet} ui={ui} set={set} next={next} menu={menu} see={(n) => set({ see: n, pick: n, flat: true })} />}
+          </main>
+        </>)}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<StrictMode><Root /></StrictMode>);

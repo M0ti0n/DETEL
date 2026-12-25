@@ -1,0 +1,76 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useDetel } from "./ctx";
+import { kindOf } from "./device";
+import { Icon } from "./icons";
+
+/** s: pixels for 1 mm; x, y: where the sheet's corner is on the screen */
+export interface At { s: number; x: number; y: number }
+type P = [number, number];
+const far = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** A color of the theme, for drawing on a canvas. */
+export function useColor() {
+  const probe = useRef<HTMLElement | null>(null);
+  return useCallback((name: string) => {
+    if (!probe.current?.isConnected) { probe.current = document.createElement("i"); probe.current.hidden = true; document.body.append(probe.current); }
+    probe.current.style.color = `var(--${name})`;
+    return getComputedStyle(probe.current).color;
+  }, []);
+}
+
+/** A picture that fingers, a pen or the mouse move and zoom. id: another one starts fitted to the screen. */
+export function Stage({ id, w, h, paint, tap, children }: { id: string; w: number; h: number; paint: (g: CanvasRenderingContext2D, v: At) => void; tap: (mm: P) => void; children?: ReactNode }) {
+  const { t } = useDetel(), box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), [size, setSize] = useState({ w: 0, h: 0 }), [v, setV] = useState<At | null>(null);
+  const down = useRef(new Map<number, P>()), ges = useRef<{ g: "tap" | "pan" | "two"; at: P; d?: number } | null>(null);
+  const side = size.w > 620 ? 62 : 0, top = 62;
+  const fitted = useCallback((): At | null => { if (!size.w || !w || !h) return null; const s = Math.min((size.w - 20 - side) / w, (size.h - 20 - top) / h); return { s, x: (size.w - side - w * s) / 2, y: top + (size.h - top - h * s) / 2 }; }, [size, w, h, side]);
+  useEffect(() => { const b = box.current!, r = new ResizeObserver(() => setSize({ w: b.clientWidth, h: b.clientHeight })); r.observe(b); return () => r.disconnect(); }, []);
+  useEffect(() => setV(fitted()), [id, fitted]);
+  useEffect(() => {
+    const c = cv.current!, dpr = Math.min(2, window.devicePixelRatio || 1), r = requestAnimationFrame(() => {
+      if (c.width !== Math.round(size.w * dpr) || c.height !== Math.round(size.h * dpr)) { c.width = Math.round(size.w * dpr); c.height = Math.round(size.h * dpr); }
+      const g = c.getContext("2d")!;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, size.w, size.h);
+      if (v) { g.save(); g.translate(v.x, v.y); g.scale(v.s, v.s); paint(g, v); g.restore(); }
+    });
+    return () => cancelAnimationFrame(r);
+  });
+  const zoom = (at: P, f: number, to = at) => setV((o) => { const l = fitted(); if (!o || !l) return o; const s = Math.max(l.s * 0.6, Math.min(o.s * f, l.s * 60)), k = s / o.s; return { s, x: to[0] - (at[0] - o.x) * k, y: to[1] - (at[1] - o.y) * k }; });
+  const here = (e: { clientX: number; clientY: number }): P => { const r = box.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const mid = (): P => [(size.w - side) / 2, size.h / 2];
+  useEffect(() => {
+    const b = cv.current!, wheel = (e: WheelEvent) => { e.preventDefault(); zoom(here(e), Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); };
+    b.addEventListener("wheel", wheel, { passive: false });
+    return () => b.removeEventListener("wheel", wheel);
+  });
+  const up = (e: React.PointerEvent) => {
+    if (!down.current.delete(e.pointerId)) return;
+    const g = ges.current;
+    ges.current = g?.g === "two" && down.current.size ? { g: "pan", at: [...down.current.values()][0] } : null;
+    if (g?.g === "tap" && e.type === "pointerup" && v) tap([(g.at[0] - v.x) / v.s, (g.at[1] - v.y) / v.s]);
+  };
+  return (
+    <section id="stage" ref={box}>
+      <canvas ref={cv} aria-hidden="true"
+        onPointerDown={(e) => {
+          const q = here(e); cv.current!.setPointerCapture(e.pointerId); down.current.set(e.pointerId, q);
+          if (down.current.size === 2) { const [a, b] = [...down.current.values()]; ges.current = { g: "two", d: Math.max(20, far(a, b)), at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; } else if (down.current.size === 1) ges.current = { g: "tap", at: q };
+        }}
+        onPointerMove={(e) => {
+          const o = down.current.get(e.pointerId), g = ges.current;
+          if (!o || !g) return;
+          const q = here(e); down.current.set(e.pointerId, q);
+          if (g.g === "two") { const [a, b] = [...down.current.values()], d = Math.max(20, far(a, b)), m: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; zoom(g.at, d / g.d!, m); ges.current = { g: "two", d, at: m }; return; }
+          if (g.g === "tap") { if (far(q, g.at) <= (kindOf(e.nativeEvent) === "mouse" ? 4 : 10)) return; ges.current = { g: "pan", at: q }; setV((x) => x && { ...x, x: x.x + q[0] - g.at[0], y: x.y + q[1] - g.at[1] }); return; }
+          setV((x) => x && { ...x, x: x.x + q[0] - o[0], y: x.y + q[1] - o[1] });
+        }}
+        onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()} />
+      <ZoomButtons zoom={(f) => (f ? zoom(mid(), f) : setV(fitted()))} t={t} />
+      {children}
+    </section>
+  );
+}
+
+export const ZoomButtons = ({ zoom, t }: { zoom: (f: number) => void; t: ReturnType<typeof useDetel>["t"] }) => (
+  <div id="zoom"><button className="btn sq" aria-label={t("zoomIn")} onClick={() => zoom(1.5)}>+</button><button className="btn sq" aria-label={t("zoomOut")} onClick={() => zoom(1 / 1.5)}>−</button><button className="btn sq" aria-label={t("fit")} onClick={() => zoom(0)}><Icon n="fit" /></button></div>
+);

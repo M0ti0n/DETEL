@@ -1,0 +1,112 @@
+# DETEL: navodila za uporabo
+
+DETEL je za ljudi ob strojih. Operater laserja ali plazme vidi, kaj čaka na razrez, in potrdi, kaj je izrezano. Operater krivilnega stroja
+odpira risbe in 3D modele ter jih meri. Dela na tablici s prsti ali pisalom, pa tudi na računalniku.
+
+DETEL **samo bere**: v mape strojev, v GNEZDO, v KOS in v mapo z risbami ničesar ne zapiše.
+
+Namestitev je v [INSTALLATION GUIDE](INSTALLATION%20GUIDE/README.md).
+
+## Prijava
+
+Prijavi se z imenom in geslom, ki ti ju da skrbnik. Prijava na tablici velja 30 dni. Zgoraj desno je tvoje ime: tam se odjaviš ali spremeniš geslo.
+
+## Stroji
+
+Na levi ima vsak stroj svoj gumb. Številka na gumbu pove, koliko tabel čaka.
+
+Seznam ob gumbih skriješ in spet pokažeš z gumbom levo zgoraj ob naslovu. Na pokončni tablici se seznam odpre čez sliko.
+
+## Laser in plazma
+
+### Seznam
+
+* **Čaka**, **Izrezano**, **Slabi:** kaj je še za razrez, kaj je potrjeno in kateri kosi so prijavljeni za ponovni razrez.
+* **Naloga**, **Del**, **Naročilo:** po čem je seznam urejen in po čem iščeš. Iskanje gleda čakajoče in izrezane table. Če iskanega ni, DETEL ponudi, kje drugje je.
+* Nov program v mapi stroja se pokaže sam, običajno v nekaj sekundah.
+
+### Tabla
+
+| | |
+|---|---|
+| **Razpored** | kaj je na tabli; barva pomeni naročilo. Dotakni se kosa, da vidiš, čigav je, in odpri njegovo risbo |
+| **Program NC** | tabla, narisana iz programa: točno to bo stroj rezal. Drsnik gre od reza do reza, zeleno je izrezano, oranžno je naslednje |
+| **Poročilo** | poročilo gnezda z deli, masami in ostankom; lahko ga natisneš. Časov rezanja v programu ni, zato jih ni v poročilu |
+
+**Program je enak razporedu** pomeni, da je v programu vsak kos iz GNEZDA in nič drugega. Kadar DETEL prepozna drugačno število kosov, to napiše. Pri skupnem
+rezu in mikro spojih obrisov kosov ni mogoče ločiti, zato je tam opozorilo pričakovano.
+
+### Potrjevanje
+
+* **Izrezano:** tabla je narejena in odpre se naslednja. Če se ista tabla reže večkrat, šteje: 1 od 3, 2 od 3 …
+* Če si se zmotil, takoj pritisni **Razveljavi** v vrstici spodaj. Pozneje: odpri tablo pod *Izrezano* in izberi **Ni izrezano**.
+* **Slab kos:** izberi kos, število in razlog. Prijava čaka pod *Slabi*, dokler je nekdo ne zapre z **Ponovno izrezano**.
+* **⋯** ima še: daj na stroj, nalogo reži prej ali kasneje, odloži tablo (na primer *Ni pločevine*).
+
+### Ko se stroj ustavi
+
+Odpri **Program NC** in drsnik postavi na zadnji narejeni rez. Spodaj piše, kje nadaljevati (števca ali blok programa). **Zapiši: izrezano do tu** to shrani za
+druge. **Koda** pokaže program z označeno vrstico. Podatek pred nadaljevanjem vedno primerjaj s krmilnikom.
+
+## Krivljenje
+
+1. Izberi naročilo. Pod njim so sklopi in v njih risbe, enako kot v KOS. Podsestavi so zamaknjeni.
+2. Dotakni se risbe. Na naslednjo greš s puščico ali s potegom levo oziroma desno.
+3. **Samo risbe s pločevino** skrije tiste, ki po kosovnici nimajo pločevine.
+
+Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih od tistih, ki so v programih.
+
+### Merjenje
+
+| Orodje | |
+|---|---|
+| **Mera** | izberi dve točki, dve črti ali krožnici |
+| **Ø in R** | izberi krog ali lok |
+| **Kot** | izberi dve črti |
+| **Pomožna črta**, **Opomba** | črta čez cel list, besedilo s puščico |
+| **Merilo** | izberi dve točki znane mere in vpiši pravo vrednost |
+
+* S prstom: pridrži, da se pokaže povečevalo, in spusti na pravi točki. Ko uporabiš pisalo, prsti samo še premikajo list.
+* **Vedno velja mera, zapisana na risbi.** Merilo prebere DETEL sam, za vsak pogled posebej. Če ga pogled nima, počaka na eno znano mero. Če napiše, da ga risba ne
+  potrjuje, najprej primerjaj eno zapisano mero.
+* Mere ostanejo, ko greš na drugo risbo. **Shrani** jih pokaže vsem.
+
+### 3D
+
+Gumb **3D** odpre model STEP iz mape naročila. Z enim prstom vrtiš, z dvema premikaš in povečaš.
+
+* **Mera:** dotakni se dveh robov, lukenj ali ploskev.
+* Pri pločevini spodaj pišejo debelina in pregibi: kot, notranji polmer in dolžina.
+* Sestav lahko **razstaviš**, izbereš del, pogledaš samo njega ali odpreš njegovo risbo.
+* Če modela v mapi ni, lahko odpreš datoteko STEP s tablice.
+
+## Nastavitve
+
+Meni odpre gumb **DETEL** levo zgoraj.
+
+* **Ta naprava:** kateri stroj je ob tej tablici, ali sme potrjevati samo na njem, velikost gumbov, način dela in videz.
+* **Zgodovina:** kdo je kaj naredil.
+
+### Samo za skrbnika
+
+* **Stroji in mape:** dodaj ali uredi stroje in vsakemu izberi mapo s programi NC. Spodaj je mapa z naročili in risbami.
+* **Naloge iz GNEZDA:** v GNEZDU pri stroju vklopi zapis datoteke naloge (*Settings → Machines → Folders → Also write a job file*) in nalogo znova shrani. Iz nje DETEL
+  izve naročila, ponovitve in razpored. Za plazmo je to edini vir imen delov.
+* **Povezava s KOS:** naslov in ključ, ki ga narediš v KOS.
+* **Administracija:** uporabniki in varnostna kopija.
+
+| Pravice | |
+|---|---|
+| **Samo ogled** | vidi vse, spremeni nič |
+| **Operater** | potrjuje razrez, prijavlja slabe kose, shranjuje mere |
+| **Skrbnik** | vse, tudi stroji, mape in uporabniki |
+
+## Če kaj ne dela
+
+| | |
+|---|---|
+| Programa ni v seznamu | Preveri mapo in končnice pri stroju. Program, starejši od nastavljenega števila dni, se ne pokaže. Meni DETEL → *Preveri mape strojev zdaj* |
+| »Mape stroja trenutno ni mogoče brati« | Strežnik s programi ne odgovarja. Seznam je zadnji znani; ko se vrne, se osveži sam |
+| Potrjena tabla spet čaka | V mapo je prišel drug program z istim imenom |
+| Risbe ni | V mapi `RISBE` naročila mora biti datoteka, ki se začne s številko risbe |
+| Ni povezave s strežnikom | DETEL poskuša sam. Kar je potrjeno, je shranjeno |

@@ -1,0 +1,29 @@
+# DETEL: rules for working on this repository
+
+- Read `docs/PLAN.md` first. When a decision is made, move it out of "Open questions" and write it down there.
+- DETEL only reads from the machines' folders, GNEZDO, KOS and the orders folder. Never add anything that writes to them.
+- Keep the look of the family: Barlow fonts, the left rail, the settings and the icon style. DETEL's top bar is wine red (`#7a1c40`).
+- It is used standing, with gloves, on a tablet: big targets, few words, nothing that needs hover, right click, double click or a key.
+  A sheet must never be confirmed twice by one press.
+
+## Commits and builds
+
+- Commit finished work and push it. **Never make a build (packages, a release, a version tag) until the owner gives the go.**
+- A build: the version in `Detel.Api.csproj`, `frontend/package.json` and `README.md`, the heading in `CHANGES.md`, then GitHub → Actions →
+  *Build* → *Run workflow* on `main`. GitHub installs and tests the package and publishes the release only when everything passes.
+  A push alone only tests.
+- Before a push, run the tests in [tests/README.md](tests/README.md), each on an empty database.
+- **DETEL is in Slovenian**, as KOS and SOVA: the app (all texts in `frontend/src/i18n.ts`), `NAVODILA.md`, the installation guide and the
+  installer's messages. The user is addressed with "ti". DETEL is declined: DETLA, DETLU. Code, comments, `README.md` and `CHANGES.md` are in English.
+- When something the user sees changes, change `NAVODILA.md` too.
+- Every change gets a line in `CHANGES.md` under `## Next build`. A build moves those lines under its own heading, `## DETEL x.y.z · <date>`.
+- `risbe/risba.py`, `frontend/src/draw` and `frontend/src/Viewer.tsx` come from SOVA, `frontend/src/step` from GNEZDO: a fix there belongs in both.
+
+## What stays out of the repository
+
+The repository is public. Leave out company names, real people's names, other software's and machine makers' product names, server addresses, API
+keys, real programs and real orders. Sample data uses neutral names such as "Operater 1".
+
+## Wording
+
+English text uses American spelling ("color") and plain words.

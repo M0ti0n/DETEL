@@ -1,0 +1,13 @@
+{
+  "//": "DETEL settings. install.sh copies this file to config.json and fills it in; change config.json, not this file.",
+  "ConnectionStrings": {
+    "//": "DETEL's OWN PostgreSQL database and user. Never the database of another program.",
+    "Detel": "Host=localhost;Port=5432;Database=detel;Username=detel;Password=CHANGE_ME"
+  },
+  "//port": "Address and port DETEL listens on. Other PCs open http://<server>:8097",
+  "Urls": "http://0.0.0.0:8097",
+  "Detel": {
+    "TimeZone": "Europe/Ljubljana",
+    "DataDir": "/opt/detel/data"
+  }
+}
