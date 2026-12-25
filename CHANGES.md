@@ -2,6 +2,10 @@
 
 ## Next build
 
+Nothing yet.
+
+## DETEL 0.2.1 · 2026-12-25
+
 - **Inventor drawings with several views are shown right.** Inventor puts all views of a sheet in the same place of the model; each window now shows only its own view,
   not all of them over each other. Also when something was drawn in the model with AutoCAD later. Such drawings open several times faster
 - *En pogled* goes through the views of an Inventor sheet only, not through its dimensions and texts too
