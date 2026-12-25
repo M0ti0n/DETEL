@@ -107,6 +107,8 @@ WDOM=""; if [[ "$WUSER" == *\\* ]]; then WDOM=${WUSER%%\\*}; WUSER=${WUSER#*\\};
 step "3/4 Preizkus"
 # everybody on this server may read it (KOS too), nobody can write: the connection itself is read-only
 OPTS="ro,uid=detel,gid=detel,file_mode=0444,dir_mode=0555,iocharset=utf8,soft,echo_interval=10,nosuid,nodev,noexec"
+# newer kernels remember what is in a folder and may not see a new program for a long time: for a machine the server is asked each time
+[ "$NAME" = risbe ] || OPTS="$OPTS,nohandlecache,actimeo=1"
 VER=""
 for V in 3.1.1 3.0 2.1 2.0; do
   if timeout 40 mount -t cifs "//$SHARE" "$T/m" -o "credentials=$T/cred,$OPTS,vers=$V" 2>"$T/err"; then VER=$V; break; fi
