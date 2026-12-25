@@ -71,7 +71,7 @@ sudo bash detel-mapa.sh risbe
 
 Naročila se preberejo v ozadju. Pri velikih strojih prvič traja nekaj minut.
 
-**GNEZDO** (neobvezno): tabla, potrjena v DETLU, je kot izrezana označena tudi v GNEZDU.
+**GNEZDO** (neobvezno): tabla, ki se začne rezati, je v GNEZDU zaklenjena, izrezana pa tam tudi tako označena.
 
 1. V GNEZDU odpri *Settings → Administration → Status API keys*, vpiši ime DETEL, obkljukaj *May mark sheets as cut* in naredi ključ. Če te kljukice ni, GNEZDO
    najprej posodobi.

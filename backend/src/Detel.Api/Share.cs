@@ -139,7 +139,8 @@ public sealed class Share(NpgsqlDataSource ds, Work work, ILogger<Share> log)
     private const string Instructions = """
         DETEL is the app operators use at the machines of a Slovenian metalworking shop: laser, plasma and press brake.
         Words you will meet:
-        - sheet (tabla): one NC program, for example 21_2 = the second sheet of job (naloga) 21. The operator confirms it as cut.
+        - sheet (tabla): one NC program, for example 21_2 = the second sheet of job (naloga) 21. running = the machine is cutting it now;
+          its parts count as cut only when the sheet is cut. minutes_calculated is an estimate.
         - bad part (slab kos): a part that came out unusable and has to be cut again. status "open" = nobody has cut it again yet;
           "recut" = the operator confirmed that it was. Its order, drawing and position say what has to be nested again.
         - naročilo: a customer order (N26-0654); sklop: a group of its drawings; risba: a drawing; position (P2): one plate of the drawing.
@@ -206,7 +207,7 @@ public sealed class Share(NpgsqlDataSource ds, Work work, ILogger<Share> log)
                     sheets = l.Take(limit).Select(s => new
                     {
                         machine = names[s.M], job = s.P.Job, sheet = Path.GetFileNameWithoutExtension(s.P.File), state = s.State switch { "wait" => "waiting", "run" => "running", "hold" => "on_hold", _ => "cut" }, reason = s.R?.Why,
-                        material = s.P.Mat, thickness_mm = s.P.T > 0 ? s.P.T : (double?)null, size_mm = s.P.W > 0 ? $"{s.P.W:0.#} x {s.P.H:0.#}" : null, times = s.P.Times, times_cut = s.Done, by = s.R?.By, at = s.R?.At, program_from = s.P.At,
+                        material = s.P.Mat, thickness_mm = s.P.T > 0 ? s.P.T : (double?)null, size_mm = s.P.W > 0 ? $"{s.P.W:0.#} x {s.P.H:0.#}" : null, times = s.P.Times, times_cut = s.Done, cutting_since = s.State == "run" ? s.R?.RunAt : null, minutes_calculated = s.R?.Needs is { } q ? (int)Math.Ceiling(q / 60.0) : (int?)null, by = s.R?.By, at = s.R?.At, program_from = s.P.At,
                         parts = s.P.Parts.Select(x => new { part = x.Name, pieces = x.N, order = x.Order }),
                     }),
                 };

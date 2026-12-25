@@ -23,7 +23,7 @@ export function useFiles(ord: number | undefined): { files: OrderFiles | null; b
 }
 
 /** A drawing with its measuring tools, or its 3D model. list: the drawings the arrows and a swipe go through; nav: another way through them; sub: what the line below the title says. */
-export function DrawingView({ order, no, list, go, flat, setFlat, menu, back, busy, files, bad, scrap, nav, sub, extra }: { nav?: { i: number; n: number; go: (k: 1 | -1) => void }; sub?: string; extra?: ReactNode; order: Order; no: string; list: string[]; go: (no: string) => void; flat: boolean; setFlat: (v: boolean) => void; menu: ReactNode; back?: () => void; busy: boolean; files: OrderFiles | null; bad: string; scrap?: () => void }) {
+export function DrawingView({ order, no, list, go, flat, setFlat, menu, back, busy, files, bad, scrap, nav, sub, extra, pos }: { pos?: string; nav?: { i: number; n: number; go: (k: 1 | -1) => void }; sub?: string; extra?: ReactNode; order: Order; no: string; list: string[]; go: (no: string) => void; flat: boolean; setFlat: (v: boolean) => void; menu: ReactNode; back?: () => void; busy: boolean; files: OrderFiles | null; bad: string; scrap?: () => void }) {
   const { t, s, can } = useDetel(), [name, setName] = useState(""), [own, setOwn] = useState<File | null>(null), pick = useRef<HTMLInputElement>(null);
   const hit = (order.sklopi ?? []).flatMap((k) => k.drawings.filter((d) => d.no === no).map((d) => ({ d, sk: k.name })))[0], i = nav ? nav.i : list.indexOf(no), many = nav ? nav.n : list.length, p = pieces(s, no);
   const names = files?.of[no] ?? [], models = files ? files.of3[no] ?? [] : [], loose = files?.files.filter((f) => f.kind === "step" && files.other.includes(f.name)).map((f) => f.name) ?? [];
@@ -49,7 +49,7 @@ export function DrawingView({ order, no, list, go, flat, setFlat, menu, back, bu
       {picker}
       {!flat && (own || all3.length > 0) ? <View3d key={order.id + no} ord={order.id} files={all3} own={own} close={() => setOwn(null)} hasDrawing={(x) => drawingOf(order, x) !== undefined} openDrawing={(x) => { setFlat(true); go(drawingOf(order, x)!); }}>{swap}</View3d>
         : !flat ? <><nav id="tools">{swap}</nav><section id="stage"><div id="no3"><h2>{t("no3d")}</h2><p>{bad || t("no3dHint")}</p><button className="btn" onClick={() => pick.current!.click()}><Icon n="open" />{t("openStep")}</button></div></section><footer id="foot"><p className="sm">{t("still2d")}</p></footer></>
-          : file ? <Viewer key={`${order.id}|${file}`} ord={order.id} files={names.map((n) => files!.files.find((f) => f.name === n)!).filter(Boolean)} name={file} setName={setName} busy={busy} swipe={step} extra={swap} />
+          : file ? <Viewer key={`${order.id}|${file}`} ord={order.id} files={names.map((n) => files!.files.find((f) => f.name === n)!).filter(Boolean)} name={file} setName={setName} busy={busy} swipe={step} extra={swap} pos={pos} />
             : <><nav id="tools">{swap}</nav><section id="stage"><div id="no3"><h2>{bad ? t("cannotRead") : files ? t("noDrawing") : t("readingFiles")}</h2><p>{bad || (files ? t(files.folder ? "noFile" : "noFolder") : "")}</p></div></section><footer id="foot" /></>}
     </>
   );

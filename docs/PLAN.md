@@ -7,8 +7,12 @@
 - **The list** is text only: jobs with their sheets (21_1, 21_2), or drawing numbers. It folds away. Search by job, by part, by order.
 - **What a sheet looks like comes from the NC program.** GNEZDO's job file (Settings → Machines → Folders → *Also write a job file*) adds part names,
   orders, repeats and the layout. Without it a plasma program has no part names.
-- **Confirmations are kept in DETEL's own database.** Nothing is written to KOS or the machines' folders. GNEZDO is told which sheets are cut, by the
-  program's name and the job's id from the job file. A sheet cut several times is told when all of them are cut. The operator never waits for GNEZDO.
+- **Confirmations are kept in DETEL's own database.** Nothing is written to KOS or the machines' folders. GNEZDO is told which sheets are being cut and
+  which are cut, by the program's name and the job's id from the job file. The operator never waits for GNEZDO.
+- **Start and end of cutting are two things.** A sheet can take hours. From the start it must not be changed in GNEZDO; its parts are there only at the end, so
+  only then does it count as cut (press brake, SOVA later). A sheet that was begun stays locked while it is on hold.
+- **A sheet counts as cut by itself** when its calculated time plus a tenth is over, so that a forgotten press does not hold anything up. The time comes from GNEZDO
+  (Simulation), when it is told about the start. Without it only the operator confirms.
 - **The press brake confirms what is bent**, by pieces of each position. It can do so by thickness or material over all orders, because parts of one
   thickness from several orders are bent together so that the tool stays. Which positions are bent at all nobody writes down in KOS, so all plates are
   listed until somebody marks a position as never bent; that counts for the drawing in every order.
@@ -20,6 +24,8 @@
 - **Press brake:** the same order as KOS: order, sklop, drawing; below a drawing those of its sub-assemblies.
 - **3D models** are STEP files in the order's RISBE folder with the number of the drawing. Those that fit no drawing (often the whole assembly) can be opened
   from every drawing of the order.
+- **Positions on a drawing** are found by their texts: a number alone in a circle (balloon), or a title such as "Poz. 2". The end of the balloon's line is where the part is.
+- **The views** to look at alone are the windows of the sheet, its blocks, or otherwise lines that lie together.
 - **Measuring** never guesses a scale: a view that does not say it asks for one known dimension.
 - The nest report has no cutting times: neither the program nor the job file has them.
 

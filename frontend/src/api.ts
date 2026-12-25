@@ -1,13 +1,15 @@
 export type Kind = "laser" | "plasma" | "cnc" | "bend";
 /** error: the machine's folder cannot be read now, or none is set */
 export interface Machine { id: number; name: string; kind: Kind; error: string | null }
-export interface MachineSet { id: number; name: string; kind: Kind; dir: string; jobDir: string; ext: string; days: number }
+export interface MachineSet { id: number; name: string; kind: Kind; dir: string; jobDir: string; ext: string; days: number; auto: boolean }
 export interface Piece { name: string; n: number; order: string | null }
 export type SheetState = "wait" | "run" | "hold" | "cut";
 /** One NC program, that is one sheet; gone: cut, and the program was taken out of the folder since. */
 export interface Sheet {
   m: number; file: string; job: string; no: number; at: string; mat: string; t: number; w: number; h: number; times: number; nest: boolean; parts: Piece[];
   state: SheetState; done: number; step: number | null; steps: number | null; why: string | null; by: string | null; when: string | null; gone: boolean;
+  /** being cut since; seconds cut before a stop; how long the machine needs for the sheet, when GNEZDO said it */
+  runAt: string | null; runS: number; needs: number | null;
 }
 export interface Scrap { id: number; m: number; file: string; name: string; n: number; why: string; by: string; at: string }
 /** One plate of a drawing in one order: pieces needed, good ones cut, bent; ready: cut and still to be bent; flat: never bent. */
@@ -15,7 +17,7 @@ export interface Plate {
   key: string; order: string; ord: number | null; no: string; name: string; sklop: string; pos: string; position: string; t: number; mat: string; l: number; w: number;
   all: number; cut: number; bent: number; ready: number; flat: boolean; by: string | null; at: string | null; sheets: string[];
 }
-export interface State { machines: Machine[]; sheets: Sheet[]; queue: { m: number; job: string; sort: number }[]; scrap: Scrap[]; orders: string; kos: boolean; drawings: boolean }
+export interface State { machines: Machine[]; sheets: Sheet[]; queue: { m: number; job: string; sort: number }[]; scrap: Scrap[]; orders: string; now: string; kos: boolean; drawings: boolean }
 export interface Drawing { no: string; name: string; qty: number; parent: string; sheet: boolean }
 /** sklopi null: not read from KOS yet */
 export interface Order { id: number; number: string; name: string; customer: string; url: string; sklopi: { name: string; drawings: Drawing[] }[] | null }

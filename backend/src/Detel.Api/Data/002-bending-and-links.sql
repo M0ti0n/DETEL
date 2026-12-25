@@ -28,12 +28,18 @@ CREATE TABLE told (
   machine_id bigint NOT NULL REFERENCES machine ON DELETE CASCADE,
   file       text NOT NULL,
   hash       text NOT NULL,
-  cut        boolean NOT NULL,
+  state      text NOT NULL,               -- waiting, cutting or cut
+  seconds    int,                         -- how long the machine cuts the sheet once, as GNEZDO calculated it
   gid        text,                        -- the job's id in GNEZDO
   problem    text,                        -- why GNEZDO did not take it: a program it never sent, for example
   at         timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (machine_id, file)
 );
+
+-- Cutting takes hours, and from its start the sheet is not to be changed any more. run_at: since when the machine cuts it now; run_s: the
+-- seconds it was cut before it was stopped. auto: a sheet counts as cut by itself when its time is over.
+ALTER TABLE sheet ADD COLUMN run_at timestamptz, ADD COLUMN run_s int NOT NULL DEFAULT 0;
+ALTER TABLE machine ADD COLUMN auto boolean NOT NULL DEFAULT true;
 
 -- keys other apps and AI agents read with; only the hash of a key is kept
 CREATE TABLE api_key (

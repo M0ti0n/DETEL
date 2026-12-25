@@ -4,7 +4,8 @@ import { errorText, useDetel } from "./ctx";
 import { kindOf, device } from "./device";
 import { add, clipLine, dist, findSnap, foot, mul, orthoSnap, pickEntity, sub, unit, type Aid, type Pick, type Pt, type SnapKind } from "./draw/geo";
 import { across, labelAt, measure, moveLabel, pickPoint, anchor, scaleAt, scaleText, valueText, viewAt, type Mark, type MarkData, type Tool } from "./draw/marks";
-import { fileUrl, loadSheets, nearby, type FileInfo, type Sheet, type View } from "./draw/sheet";
+import { around, areaAt, find as findSpots, frameOf, positions, spots, type Spot } from "./draw/find";
+import { fileUrl, loadSheets, nearby, type Box, type FileInfo, type Sheet, type View } from "./draw/sheet";
 import type { Key } from "./i18n";
 import { when } from "./logic";
 
@@ -39,8 +40,8 @@ const TOOLS: Tool[] = ["hand", "dim", "round", "ang", "aid", "note", "scale"];
 const kept = new Map<string, Mark[]>();
 export const unsaved = () => [...kept.values()].some((l) => l.length);
 
-/** One drawing file. swipe: the next or the previous drawing, when the whole sheet is in sight. */
-export function Viewer({ ord, files, name, setName, busy, swipe, extra }: { ord: number; files: FileInfo[]; name: string; setName: (n: string) => void; busy: boolean; swipe: (k: 1 | -1) => void; extra?: ReactNode }) {
+/** One drawing file. swipe: the next or the previous drawing, when the whole sheet is in sight; pos: a position to show when it is opened. */
+export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: { pos?: string; ord: number; files: FileInfo[]; name: string; setName: (n: string) => void; busy: boolean; swipe: (k: 1 | -1) => void; extra?: ReactNode }) {
   const { t, can } = useDetel(), key = `${ord}|${name}`;
   const [sheets, setSheets] = useState<Sheet[] | null>(null), [bad, setBad] = useState(""), [page, setPage] = useState(0);
   const [saved, setSaved] = useState<Mark[]>([]), [own, setOwn0] = useState<Mark[]>(() => kept.get(key) ?? []), [sel, setSel] = useState<number | null>(null);
@@ -51,6 +52,26 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra }: { ord:
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), glass = useRef<HTMLCanvasElement>(null), next = useRef(-1 - (kept.get(key)?.length ?? 0) - Math.max(0, ...(kept.get(key) ?? []).map((m) => -m.id)));
   const sheet = sheets?.[page], info = files.find((f) => f.name === name);
 
+  // ---- a position or a text on the drawing, and one view alone ----
+  const [bar, setBar] = useState(false), [seek, setSeek] = useState(""), [hits, setHits] = useState<{ page: number; s: Spot }[]>([]), [hitNo, setHitNo] = useState(0), [area, setArea] = useState<number | null>(null);
+  const known = useMemo(() => (sheets ?? []).map(spots), [sheets]), named = useMemo(() => positions(known.flat()), [known]);
+  const look = useCallback((b: Box) => {
+    if (!size.w) return;
+    const top = bar ? 68 : 0, w = b[2] - b[0], h = b[3] - b[1], s = Math.min((size.w - 24) / w, (size.h - top - 24) / h, 400);   // below the open search
+    setV({ s, ox: size.w / 2 - ((b[0] + b[2]) / 2) * s, oy: (size.h + top) / 2 + ((b[1] + b[3]) / 2) * s });
+  }, [size, bar]);
+  const goHit = (l: { page: number; s: Spot }[], i: number) => { setHits(l); setHitNo(i); setArea(null); setPage(l[i].page); look(frameOf(sheets![l[i].page], l[i].s)); };
+  const seekFor = (what: string, quiet?: boolean) => {
+    // the sheet in sight first, then the others
+    const l = (sheets ?? []).flatMap((x, p) => findSpots(x, known[p], what).map((s) => ({ page: p, s }))).sort((a, b) => +(a.page !== page) - +(b.page !== page));
+    setSeek(what);
+    if (l.length) { goHit(l, 0); setMsg(""); return; }
+    setHits([]); if (!quiet) say("find.none", { w: what });
+  };
+  const showArea = (i: number | null) => { setHits([]); setArea(i); if (i === null) fit(); else look(around(sheet!, sheet!.areas[i])); };
+  const wanted = useRef("");
+  // the plate that was chosen in the list, as soon as the drawing is there
+  useEffect(() => { if (!sheets || !size.w || !pos || wanted.current === `${key}|${pos}`) return; wanted.current = `${key}|${pos}`; seekFor(pos, true); }, [sheets, size.w, pos, key]);   // eslint-disable-line
   const marks = useMemo(() => [...saved, ...own].filter((m) => m.page === page), [saved, own, page]);
   const near = useMemo(() => nearby(sheet?.ents ?? []), [sheet]);
   const say = (k: Key, a?: Record<string, unknown>) => setMsg(t(k, a));
@@ -61,7 +82,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra }: { ord:
   useEffect(() => {
     if (!info) return;
     let off = false, end = () => {};
-    setSheets(null); setBad(""); setPage(0); setV(null); setSaved([]); setSel(null); setPicks([]); setHit(null); setMsg("");
+    setSheets(null); setBad(""); setPage(0); setV(null); setSaved([]); setSel(null); setPicks([]); setHit(null); setMsg(""); setHits([]); setArea(null); setSeek(""); wanted.current = "";
     loadSheets(ord, info).then((r) => {
       if ("error" in r) { if (!off) { const k = `e.${r.error}`; setBad(t(k as Key)); } return; }
       if (off) { r.close(); return; }
@@ -293,8 +314,13 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra }: { ord:
     if (g.g === "pan" && g.from && tool === "hand" && down.current.size === 0) { const x = q.x - g.from.x, y = q.y - g.from.y; if (Math.abs(x) > 90 && Math.abs(x) > 2.5 * Math.abs(y) && e.timeStamp - g.t! < 700) { fit(); swipe(x < 0 ? 1 : -1); } return; }
     if (g.g !== "press") return;
     if (tool !== "hand" && !(k === "touch" && fingersMove)) { const h = find(q, k, tool, from()); setHit(null); if (h) place(h); else say(tool === "round" ? "m.round" : "m.lines"); return; }
-    setSel(markAt(q, k)?.id ?? null);
+    const m = markAt(q, k), two = tapped.current && e.timeStamp - tapped.current.t < 350 && dist(tapped.current.q, q) < 30;
+    tapped.current = two ? null : { t: e.timeStamp, q };
+    // twice on a view: that view alone; twice again: the whole sheet
+    if (two && !m && sheet.areas.length > 1) { const i = areaAt(sheet, mm(q), 0.04); if (area !== null) showArea(null); else if (i >= 0) showArea(i); return; }
+    setSel(m?.id ?? null);
   };
+  const tapped = useRef<{ t: number; q: Pt } | null>(null);
   useEffect(() => {
     const b = box.current!, wheel = (e: WheelEvent) => { e.preventDefault(); zoom(here(e), Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); };
     b.addEventListener("wheel", wheel, { passive: false });
@@ -334,16 +360,21 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra }: { ord:
     <section className="view" aria-label={name}>
       <header>
         {files.length > 1 && <select aria-label={t("file")} value={name} onChange={(e) => setName(e.target.value)}>{files.map((f) => <option key={f.name} value={f.name}>{f.name}{f.marks ? ` (${t("nMarks", { n: f.marks })})` : ""}</option>)}</select>}
-        {sheets && sheets.length > 1 && <select className="pg_" aria-label={t("sheet")} value={page} onChange={(e) => { setPage(+e.target.value); setV(null); setSel(null); reset(); }}>{sheets.map((x, i) => <option key={i} value={i}>{t("sheetN", { n: x.name })}</option>)}</select>}
+        {sheets && sheets.length > 1 && <select className="pg_" aria-label={t("sheet")} value={page} onChange={(e) => { setPage(+e.target.value); setV(null); setSel(null); setHits([]); setArea(null); reset(); }}>{sheets.map((x, i) => <option key={i} value={i}>{t("sheetN", { n: x.name })}</option>)}</select>}
         {sheet && <span className="sc">{t("t.scale")}: {scales.length ? scales.slice(0, 4).join(", ") : t("notSet")}</span>}
         <span className="sp" />
-        <button onClick={() => zoom({ x: size.w / 2, y: size.h / 2 }, 1 / 1.4)} aria-label={t("zoomOut")}>−</button><button onClick={() => zoom({ x: size.w / 2, y: size.h / 2 }, 1.4)} aria-label={t("zoomIn")}>+</button><button onClick={fit}>{t("fit")}</button>
+        {sheet && sheets!.some((x) => x.texts.length > 0) && <button aria-pressed={bar} aria-label={t("find.open")} onClick={() => { setBar(!bar); if (bar) { setHits([]); setSeek(""); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.500a6.500 6.500 0 1013 0a6.500 6.500 0 10-13 0M15.300 15.300L21 21" /></svg></button>}
+        {sheet && sheet.areas.length > 1 && (area === null ? <button onClick={() => showArea(Math.max(0, areaAt(sheet, mm({ x: size.w / 2, y: size.h / 2 }), 9)))}>{t("oneView")}</button>
+          : <span className="vw"><button aria-label={t("prevView")} onClick={() => showArea((area + sheet.areas.length - 1) % sheet.areas.length)}>‹</button><b>{t("viewN", { a: area + 1, b: sheet.areas.length })}</b><button aria-label={t("nextView")} onClick={() => showArea((area + 1) % sheet.areas.length)}>›</button></span>)}
+        <button onClick={() => zoom({ x: size.w / 2, y: size.h / 2 }, 1 / 1.4)} aria-label={t("zoomOut")}>−</button><button onClick={() => zoom({ x: size.w / 2, y: size.h / 2 }, 1.4)} aria-label={t("zoomIn")}>+</button><button onClick={() => { setArea(null); fit(); }}>{t("fit")}</button>
         <a href={fileUrl(ord, name, true)} download>{t("download")}</a>
       </header>
       <nav aria-label={t("tools")}>{extra}{TOOLS.map((x) => <button key={x} aria-pressed={tool === x} disabled={!sheet} onClick={() => choose(x)}><svg viewBox="0 0 24 24" aria-hidden="true">{ICON[x]}</svg>{t(`t.${x}`)}</button>)}</nav>
       <div ref={box} className={`sheet${tool === "hand" ? "" : " cross"}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { if (!down.current.size) setHit(null); }} onContextMenu={(e) => e.preventDefault()}>
         <canvas ref={canvas} />
         {v && sheet && <svg className="over" width={size.w} height={size.h}>
+          {area !== null && sheet.areas[area] && (() => { const b = around(sheet, sheet.areas[area]), p = px({ x: b[0], y: b[3] }), q = px({ x: b[2], y: b[1] }); return <path className="veil" fillRule="evenodd" d={`M0 0H${size.w}V${size.h}H0ZM${p.x} ${p.y}H${q.x}V${q.y}H${p.x}Z`} />; })()}
+          {hits.map((h, i) => { if (h.page !== page) return null; const p = px(h.s.at), r = Math.max(h.s.r * v.s * (h.s.how === "balloon" ? 1.25 : 1.1), 14), q = h.s.to && px(h.s.to); return <g key={i} className={`hit${i === hitNo ? " on" : ""}`}><circle cx={p.x} cy={p.y} r={r} />{q && i === hitNo && <><line x1={p.x} y1={p.y} x2={q.x} y2={q.y} /><circle className="pt" cx={q.x} cy={q.y} r={9} /></>}</g>; })}
           {marks.map((m) => <MarkView key={m.id} m={m} exact={sheet.exact} px={px} endless={endless} on={m.id === sel} handles={m.id === sel ? handles(m) : []} />)}
           <g className="now">{picks.map((h, i) => { const p = px(h.p); return <circle key={i} cx={p.x} cy={p.y} r={5} />; })}
             {picks.length === 1 && hit && (tool === "aid" ? endless(picks[0].p, hit.p) : <line x1={px(picks[0].p).x} y1={px(picks[0].p).y} x2={px(hit.p).x} y2={px(hit.p).y} />)}
@@ -352,6 +383,11 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra }: { ord:
         {lens && <div className="lens" style={{ left: Math.max(4, Math.min(size.w - LOUPE - 4, lens.x - LOUPE / 2)), top: lens.y > LOUPE + 60 ? lens.y - LOUPE - 50 : lens.y + 70 }}><canvas ref={glass} width={LOUPE * dpr} height={LOUPE * dpr} /><b>{hit?.snap ? t(`sn.${hit.snap}`) : t("sn.free")}</b></div>}
         {!sheet && <div className="wait">{bad ? <><p>{bad}</p><a className="btn main" href={fileUrl(ord, name, true)} download>{t("download")}</a></> : <p>{t("openingDrawing")}</p>}</div>}
       </div>
+      {bar && sheet && <div className="fnd">
+        <form onSubmit={(e) => { e.preventDefault(); (e.currentTarget.elements[0] as HTMLInputElement).blur(); if (seek.trim()) seekFor(seek); }}><input type="search" enterKeyHint="search" autoComplete="off" aria-label={t("find.open")} placeholder={t("find.ph")} value={seek} onChange={(e) => setSeek(e.target.value)} /></form>
+        {named.map((x) => <button key={x} aria-pressed={hits.length > 0 && hits[hitNo].s.pos === x} onClick={() => (hits.length > 1 && hits[hitNo].s.pos === x ? goHit(hits, (hitNo + 1) % hits.length) : seekFor(x))}>{/^\d/.test(x) ? `P${x}` : x}</button>)}
+        {hits.length > 1 && <button onClick={() => goHit(hits, (hitNo + 1) % hits.length)}>{t("find.next", { a: hitNo + 1, b: hits.length })}</button>}
+      </div>}
       {form && <form className="ask" onSubmit={(e) => {
         e.preventDefault();
         if (form.kind === "scale") { const n = Number(text.trim().replace(",", ".")); if (n > 0) setScale(n); }

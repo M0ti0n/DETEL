@@ -15,7 +15,7 @@ export function Search({ m, ui, set }: { m: Machine; ui: Ui; set: (u: Partial<Ui
   return (
     <>
       <div className="srch"><Icon n="find" /><input type="search" enterKeyHint="search" autoComplete="off" aria-label={t("search")} placeholder={t(bend && ui.sort !== "order" ? "ph.b.t" : bend ? `ph.b.${ui.mode as "all"}` : `ph.${ui.mode as "job"}`)} value={ui.q} onChange={(e) => set({ q: e.target.value, pick: null, glow: null, see: null })} />{ui.q && <button aria-label={t("clearSearch")} onClick={() => set({ q: "", pick: null, glow: null })}><Icon n="x" /></button>}</div>
-      {bend && <div className="seg" role="group" aria-label={t("sortBy")}>{SORTS.map((k) => <button key={k} aria-pressed={ui.sort === k} onClick={() => set({ sort: k, sel: [], key: "" })}>{t(`sort.${k}`)}</button>)}</div>}
+      {bend && <div className="seg" role="group" aria-label={t("sortBy")}>{SORTS.map((k) => <button key={k} aria-pressed={ui.sort === k} onClick={() => set({ sort: k, sel: [], key: "", only: "" })}>{t(`sort.${k}`)}</button>)}</div>}
       {(!bend || ui.sort === "order") && <div className="seg" role="group" aria-label={t("searchBy")}>{modes.map((k) => <button key={k} aria-pressed={ui.mode === k} onClick={() => set({ mode: k, pick: null, glow: null, see: null })}>{t(bend && k === "part" ? "by.drawing" : `by.${k}`)}</button>)}</div>}
     </>
   );

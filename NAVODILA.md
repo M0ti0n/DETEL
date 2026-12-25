@@ -3,7 +3,7 @@
 DETEL je za ljudi ob strojih. Operater laserja ali plazme vidi, kaj čaka na razrez, in potrdi, kaj je izrezano. Operater krivilnega stroja
 odpira risbe in 3D modele ter jih meri. Dela na tablici s prsti ali pisalom, pa tudi na računalniku.
 
-DETEL v mape strojev, v KOS in v mapo z risbami **ničesar ne zapiše**. GNEZDU sporoči samo, katere table so izrezane.
+DETEL v mape strojev, v KOS in v mapo z risbami **ničesar ne zapiše**. GNEZDU sporoči samo, katere table se režejo in katere so izrezane.
 
 Namestitev je v [INSTALLATION GUIDE](INSTALLATION%20GUIDE/README.md).
 
@@ -29,20 +29,25 @@ Seznam ob gumbih skriješ in spet pokažeš z gumbom levo zgoraj ob naslovu. Na 
 
 | | |
 |---|---|
-| **Razpored** | kaj je na tabli; barva pomeni naročilo. Dotakni se kosa, da vidiš, čigav je, in odpri njegovo risbo |
+| **Razpored** | kaj je na tabli; barva pomeni naročilo. Dotakni se kosa, da vidiš, čigav je, in odpri njegovo risbo. **Imena** skrije ali pokaže številke na kosih |
 | **Program NC** | tabla, narisana iz programa: točno to bo stroj rezal. Drsnik gre od reza do reza, zeleno je izrezano, oranžno je naslednje |
 | **Poročilo** | poročilo gnezda z deli, masami in ostankom; lahko ga natisneš. Časov rezanja v programu ni, zato jih ni v poročilu |
 
 **Program je enak razporedu** pomeni, da je v programu vsak kos iz GNEZDA in nič drugega. Kadar DETEL prepozna drugačno število kosov, to napiše. Pri skupnem
 rezu in mikro spojih obrisov kosov ni mogoče ločiti, zato je tam opozorilo pričakovano.
 
-### Potrjevanje
+### Začetek in konec reza
 
+* **Začni rez** pritisni, ko stroj začne rezati. Od takrat je tabla v GNEZDU zaklenjena in je nihče ne more več spremeniti. Deli še ne štejejo kot izrezani.
 * **Izrezano:** tabla je narejena in odpre se naslednja. Če se ista tabla reže večkrat, šteje: 1 od 3, 2 od 3 …
+* Ko začneš naslednjo tablo, DETEL vpraša, ali je prejšnja izrezana. Tako je dovolj en pritisk na tablo.
+* Če pozabiš potrditi: DETEL od GNEZDA izve, koliko časa se tabla reže, in jo po izteku (z desetino rezerve) sam potrdi. V seznamu piše, koliko časa še.
+* Če se stroj ustavi, izberi **⋯ → Odloži tablo**. Ura takrat stoji. **Nadaljuj rez** jo spet požene.
+* **⋯ → Že izrezano:** za tablo, pri kateri začetka nisi pritisnil. **⋯ → Rez se ni začel:** začetek je bil pomota, tabla v GNEZDU ni več zaklenjena.
 * Če si se zmotil, takoj pritisni **Razveljavi** v vrstici spodaj. Pozneje: odpri tablo pod *Izrezano* in izberi **Ni izrezano**.
-* Če je DETEL povezan z GNEZDOM, je potrjena tabla tudi tam označena kot izrezana. Če GNEZDO takrat ne odgovarja, DETEL to pošlje pozneje.
+* Če je DETEL povezan z GNEZDOM, se začetek in konec reza pokažeta tudi tam. Če GNEZDO takrat ne odgovarja, DETEL to pošlje pozneje.
 * **Slab kos:** izberi kos, število in razlog. Prijava čaka pod *Slabi*, dokler je nekdo ne zapre z **Ponovno izrezano**.
-* **⋯** ima še: daj na stroj, nalogo reži prej ali kasneje, odloži tablo (na primer *Ni pločevine*).
+* **⋯** ima še: nalogo reži prej ali kasneje, odloži tablo (na primer *Ni pločevine*).
 
 ### Ko se stroj ustavi
 
@@ -72,6 +77,15 @@ Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih o
 * **Vse** kaže tudi, kar še ni izrezano. Kar ni potrjeno pri laserju ali plazmi, je samo tam.
 * **Slab kos** prijaviš tudi tukaj. Kos gre v ponovni razrez, novi pa spet čaka na krivljenje.
 
+### Pozicije in pogledi na risbi
+
+* **Lupa** nad risbo pokaže pozicije, ki imajo na risbi balonček ali svoj naslov (*Poz. 2*). Dotakni se pozicije: risba se poveča tja, pika pokaže, na kateri del kaže
+  črta balončka. Če je pozicija na več mestih, pritisni še enkrat.
+* V polje vpiši tudi drugo besedilo, na primer mero ali material, in potrdi.
+* Ko risbo odpreš iz seznama po debelini, je pozicija pokazana takoj.
+* **En pogled** (ali dvojni dotik na pogled) pokaže samo en pogled, ostalo zatemni. Puščici gresta na naslednjega, **Cel list** nazaj.
+* Deluje, kadar so v datoteki prava besedila (DWG, DXF, večina PDF). Na skenu ne.
+
 ### Merjenje
 
 | Orodje | |
@@ -91,7 +105,7 @@ Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih o
 
 Gumb **3D** odpre model STEP iz mape naročila. Z enim prstom vrtiš, z dvema premikaš in povečaš.
 
-* **Mera:** dotakni se dveh robov, lukenj ali ploskev.
+* **Mera:** dotakni se dveh oglišč, robov, lukenj ali ploskev. Med luknjama meri od osi do osi, od luknje do roba pravokotno. Spodaj so še ΔX, ΔY in ΔZ.
 * Pri pločevini spodaj pišejo debelina in pregibi: kot, notranji polmer in dolžina.
 * Sestav lahko **razstaviš**, izbereš del, pogledaš samo njega ali odpreš njegovo risbo.
 * Če modela v mapi ni, lahko odpreš datoteko STEP s tablice.
@@ -111,6 +125,7 @@ Meni odpre gumb **DETEL** levo zgoraj.
 * **Povezave:**
   * **KOS:** naslov in ključ, ki ga narediš v KOS.
   * **GNEZDO:** naslov in ključ. V GNEZDU ga narediš pod *Settings → Administration → Status API keys*, s kljukico *May mark sheets as cut*.
+    Pri vsakem stroju lahko izklopiš *Po izteku časa je tabla izrezana*.
   * **Dostop za SOVO in AI:** ključ, s katerim SOVA ali AI agent bere slabe kose, table in krivljenje. Pokaže se samo enkrat. Spremeniti z njim ni mogoče ničesar.
     AI agentu lahko naročiš na primer: »Naredi poročilo o slabih kosih zadnjega tedna.«
 * **Administracija:** uporabniki in varnostna kopija.

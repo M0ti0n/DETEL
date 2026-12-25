@@ -1,6 +1,7 @@
 // PDF drawings. Loaded only when one is opened. A PDF made by a CAD program has its lines in it; a scan is only a picture.
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import type { Text } from "./find";
 import { dist, type Entity, type Pt } from "./geo";
 import { roundOf, type Sheet } from "./sheet";
 
@@ -18,7 +19,7 @@ export async function loadPdf(url: string): Promise<{ sheets: Sheet[]; close: ()
     const page = await doc.getPage(n), base = page.getViewport({ scale: 1 }), w = base.width * MM, h = base.height * MM;
     const ents = await lines(page, base.transform as M, h).catch(() => []);
     sheets.push({
-      name: String(n), w, h, scale: null, views: [], ents, exact: ents.length > 3 ? 1 : 0,
+      name: String(n), w, h, scale: null, views: [], ents, texts: await texts(page, base.transform as M, h).catch(() => []), areas: [], exact: ents.length > 3 ? 1 : 0,
       paint: async (c, v, stop) => {
         const g = c.getContext("2d")!;
         const r = page.render({ canvas: c, canvasContext: g, background: "rgba(0,0,0,0)", viewport: page.getViewport({ scale: v.s * MM, offsetX: v.ox, offsetY: v.oy - h * v.s }) });
@@ -29,6 +30,17 @@ export async function loadPdf(url: string): Promise<{ sheets: Sheet[]; close: ()
     });
   }
   return { sheets, close: () => void task.destroy() };
+}
+
+/** The texts of a page with their places, when the program that made it wrote them as texts. */
+async function texts(page: pdfjs.PDFPageProxy, top: M, h: number): Promise<Text[]> {
+  const c = await page.getTextContent();
+  return c.items.flatMap((x) => {
+    if (!("str" in x) || !x.str.trim()) return [];
+    const m = mul(top, x.transform as M), n = Math.hypot(m[0], m[1]) || 1, up = Math.hypot(m[2], m[3]) || 1, u = [m[0] / n, m[1] / n], v = [m[2] / up, m[3] / up], tall = up * 0.72, w = x.width;
+    const p = [[0, 0], [w, 0], [0, tall], [w, tall]].map(([a, b]) => ({ x: (m[4] + u[0] * a + v[0] * b) * MM, y: h - (m[5] + u[1] * a + v[1] * b) * MM })), xs = p.map((q) => q.x), ys = p.map((q) => q.y);
+    return [{ s: x.str.trim(), box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as Text["box"], kind: "t" as const }];
+  }).slice(0, 6000);
 }
 
 /** The drawn lines of a page, in mm on the sheet. */

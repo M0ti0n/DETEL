@@ -84,33 +84,68 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
         return new { job };
     }
 
+    /// <summary>The clock stands: what was cut until now is kept.</summary>
+    private const string Paused = "run_s = run_s + CASE WHEN run_at IS NULL THEN 0 ELSE extract(epoch FROM now() - run_at)::int END, run_at = NULL";
+
+    /// <summary>Sheets whose time is over count as cut, when nobody said so before. A tenth is added: the calculated time is never exact.</summary>
+    public async Task Ripe()
+    {
+        await using var c = await ds.OpenConnectionAsync();
+        var l = await c.Rows("""
+            SELECT s.id, s.machine_id, s.file, s.done, (s.info->>'times')::int FROM sheet s JOIN machine m ON m.id = s.machine_id AND m.auto JOIN told t ON t.machine_id = s.machine_id AND t.file = s.file AND t.hash = s.hash
+            WHERE s.state = 'run' AND s.run_at IS NOT NULL AND t.seconds > 0 AND s.run_s + extract(epoch FROM now() - s.run_at) >= t.seconds * 1.1
+            """, r => (Id: r.GetInt64(0), M: r.GetInt64(1), File: r.GetString(2), Done: r.GetInt32(3), Times: r.GetInt32(4)));
+        foreach (var x in l)
+        {
+            await using var tx = await c.BeginTransactionAsync();
+            await c.Exec("SELECT pg_advisory_xact_lock(7302)");
+            var ev = await c.One<long>("INSERT INTO event (user_id, user_name, act, machine_id, args) VALUES (NULL, 'DETEL', 'sheet.cut', $1, $2) RETURNING id", x.M, Json.Of(new { sheet = Path.GetFileNameWithoutExtension(x.File), n = x.Done + 1, of = x.Times, auto = true }));
+            await c.Exec("SELECT set_config('detel.event', $1, true)", ev.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // unless somebody pressed something in the meantime; the name stays that of who began it
+            if (await c.Exec("UPDATE sheet SET done = done + 1, state = CASE WHEN done + 1 >= $3 THEN 'cut' ELSE 'wait' END, step = NULL, steps = NULL, at = now(), run_at = NULL, run_s = 0 WHERE id = $1 AND state = 'run' AND done = $2", x.Id, x.Done, x.Times) == 0) { await tx.RollbackAsync(); continue; }
+            await tx.CommitAsync();
+            live.Bump(); gnezdo.Kick();
+        }
+    }
+
     private async Task<object> OnSheet(NpgsqlConnection c, Who who, Machines.Machine m, string act, JsonElement p)
     {
         var s = await Sheet(c, who, m.Id, Str(p, "file", 300));
         Task Set(string state, int done, int? step = null, int? steps = null, string? why = null) =>
-            c.Exec("UPDATE sheet SET state = $2, done = $3, step = $4, steps = $5, why = $6, user_name = $7, at = now() WHERE id = $1", s.Id, state, done, step, steps, why, who.Name);
+            c.Exec("UPDATE sheet SET state = $2, done = $3, step = $4, steps = $5, why = $6, user_name = $7, at = now(), run_at = NULL, run_s = 0 WHERE id = $1", s.Id, state, done, step, steps, why, who.Name);
         switch (act)
         {
             case "sheet.run":
                 if (s.State == "cut") throw new Refused("isCut");
-                // one sheet at a time lies on the machine
-                await c.Exec("UPDATE sheet SET state = 'wait' WHERE machine_id = $1 AND state = 'run' AND id <> $2", m.Id, s.Id);
-                await c.Exec("UPDATE sheet SET state = 'run', why = NULL, user_name = $2, at = now() WHERE id = $1", s.Id, who.Name);
-                return new { sheet = s.Label };
+                if (s.State == "run") throw new Refused("isRunning");
+                // one sheet at a time lies on the machine: the operator says what became of the other one
+                var other = (await c.Rows("SELECT id, file, done, (info->>'times')::int FROM sheet WHERE machine_id = $1 AND state = 'run' AND id <> $2", r => (Id: r.GetInt64(0), File: r.GetString(1), Done: r.GetInt32(2), Times: r.GetInt32(3)), m.Id, s.Id)).FirstOrDefault();
+                string? ended = null;
+                if (other.Id != 0)
+                {
+                    ended = Path.GetFileNameWithoutExtension(other.File);
+                    var was = p.TryGetProperty("other", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
+                    if (was == "cut") await c.Exec("UPDATE sheet SET done = done + 1, state = CASE WHEN done + 1 >= $2 THEN 'cut' ELSE 'wait' END, step = NULL, steps = NULL, why = NULL, user_name = $3, at = now(), run_at = NULL, run_s = 0 WHERE id = $1", other.Id, other.Times, who.Name);
+                    else if (was == "hold") await c.Exec($"UPDATE sheet SET state = 'hold', why = $2, user_name = $3, at = now(), {Paused} WHERE id = $1", other.Id, Str(p, "why", 80), who.Name);
+                    else throw new Refused("otherRuns", new { sheet = ended });
+                    ended = was == "cut" ? ended : null;
+                }
+                await c.Exec("UPDATE sheet SET state = 'run', why = NULL, user_name = $2, at = now(), run_at = now() WHERE id = $1", s.Id, who.Name);
+                return new { sheet = s.Label, cut = ended };
             case "sheet.hold":
                 if (s.State == "cut") throw new Refused("isCut");
                 var why = Str(p, "why", 80);
-                await c.Exec("UPDATE sheet SET state = 'hold', why = $2, user_name = $3, at = now() WHERE id = $1", s.Id, why, who.Name);
+                await c.Exec($"UPDATE sheet SET state = 'hold', why = $2, user_name = $3, at = now(), {Paused} WHERE id = $1", s.Id, why, who.Name);
                 return new { sheet = s.Label, why };
-            case "sheet.wait":
+            case "sheet.wait":   // not begun after all
                 if (s.State is not ("run" or "hold")) throw new Refused("notFound", null, 404);
-                await c.Exec("UPDATE sheet SET state = 'wait', why = NULL, user_name = $2, at = now() WHERE id = $1", s.Id, who.Name);
+                await c.Exec("UPDATE sheet SET state = 'wait', why = NULL, step = NULL, steps = NULL, user_name = $2, at = now(), run_at = NULL, run_s = 0 WHERE id = $1", s.Id, who.Name);
                 return new { sheet = s.Label };
             case "sheet.cut":
                 // the number the tablet has seen: a second press, or another tablet, must not count one sheet twice
                 if (s.State == "cut" || Num(p, "done", 0, 100_000) != s.Done) throw new Refused("isCut");
                 var n = s.Done + 1;
-                await Set(n >= s.Times ? "cut" : s.State == "hold" ? "wait" : s.State, n);
+                await Set(n >= s.Times ? "cut" : "wait", n);
                 return new { sheet = s.Label, n, of = s.Times };
             case "sheet.uncut":
                 if (s.Done == 0) throw new Refused("notFound", null, 404);
@@ -148,7 +183,7 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
     }
 
     // ---- what everybody sees -------------------------------------------------------------------------------------
-    public sealed record Row(long Machine, string File, string Hash, string State, int Done, int? Step, int? Steps, string? Why, string Info, string By, DateTime At);
+    public sealed record Row(long Machine, string File, string Hash, string State, int Done, int? Step, int? Steps, string? Why, string Info, string By, DateTime At, DateTime? RunAt, int RunS, int? Needs);
 
     /// <summary>A sheet of a cutting machine with what was done with it. Gone: cut, and the program was taken out of the folder since.</summary>
     public sealed record OnFloor(long M, Programs.Prog P, Row? R, bool Gone) { public int Done => R?.Done ?? 0; public string State => R?.State ?? "wait"; }
@@ -157,8 +192,8 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
     public async Task<List<OnFloor>> Floor(NpgsqlConnection c, List<Machines.Machine>? all = null)
     {
         var machines = all ?? await Machines.All(c);
-        var rows = await c.Rows("SELECT machine_id, file, hash, state, done, step, steps, why, info::text, user_name, at FROM sheet WHERE state <> 'cut' OR at > now() - interval '90 days' ORDER BY at DESC LIMIT 5000",
-            r => new Row(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4), r.IsDBNull(5) ? null : r.GetInt32(5), r.IsDBNull(6) ? null : r.GetInt32(6), r.Str(7), r.GetString(8), r.GetString(9), r.GetDateTime(10)));
+        var rows = await c.Rows("SELECT s.machine_id, s.file, s.hash, s.state, s.done, s.step, s.steps, s.why, s.info::text, s.user_name, s.at, s.run_at, s.run_s, t.seconds FROM sheet s LEFT JOIN told t ON t.machine_id = s.machine_id AND t.file = s.file AND t.hash = s.hash WHERE s.state <> 'cut' OR s.at > now() - interval '90 days' ORDER BY s.at DESC LIMIT 5000",
+            r => new Row(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4), r.IsDBNull(5) ? null : r.GetInt32(5), r.IsDBNull(6) ? null : r.GetInt32(6), r.Str(7), r.GetString(8), r.GetString(9), r.GetDateTime(10), r.IsDBNull(11) ? null : r.GetDateTime(11), r.GetInt32(12), r.IsDBNull(13) ? null : r.GetInt32(13)));
         var of = rows.ToDictionary(r => (r.Machine, r.File));
         var sheets = new List<OnFloor>();
         foreach (var m in machines.Where(m => m.Kind != "bend"))
@@ -188,11 +223,12 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
             sheets = (await Floor(c, machines)).Select(s => new
             {
                 s.M, s.P.File, s.P.Job, s.P.No, s.P.At, s.P.Mat, s.P.T, s.P.W, s.P.H, s.P.Times, s.P.Nest, s.P.Parts,
-                state = s.State, done = s.Done, s.R?.Step, s.R?.Steps, s.R?.Why, by = s.R?.By, when = s.R?.At, s.Gone,
+                state = s.State, done = s.Done, s.R?.Step, s.R?.Steps, s.R?.Why, by = s.R?.By, when = s.R?.At, s.Gone, s.R?.RunAt, runS = s.R?.RunS ?? 0, s.R?.Needs,
             }),
             queue = await c.Rows("SELECT machine_id, job, sort FROM job_order ORDER BY machine_id, sort", r => new { m = r.GetInt64(0), job = r.GetString(1), sort = r.GetInt32(2) }),
             scrap = await c.Rows("SELECT id, machine_id, file, name, n, why, user_name, at FROM scrap WHERE closed_at IS NULL ORDER BY at DESC LIMIT 1000", r => new { id = r.GetInt64(0), m = r.GetInt64(1), file = r.GetString(2), name = r.GetString(3), n = r.GetInt32(4), why = r.GetString(5), by = r.GetString(6), at = r.GetDateTime(7) }),
             orders = await c.One<string>("SELECT count(*) || '-' || coalesce(extract(epoch FROM max(read_at))::text, '') || '-' || coalesce(sum(place), 0) FROM ord"),
+            now = DateTime.UtcNow,
             kos = await c.Setting("kos.url") is not null, drawings = await c.Setting("drawings.root") is not null,
         };
     }

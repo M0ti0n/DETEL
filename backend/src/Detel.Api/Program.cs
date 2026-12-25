@@ -95,6 +95,14 @@ public static class Program
         // a call with something other than JSON ends here too: a form of another site, for example
         app.Map("/api/{**rest}", (HttpContext x) => { throw x.Request.ContentType is not null && !x.Request.HasJsonContentType() ? new Refused("badRequest", null, 415) : new Refused("notFound", null, 404); });
         app.MapFallbackToFile("index.html");
+        // sheets whose calculated time is over
+        _ = Task.Run(async () =>
+        {
+            var work = app.Services.GetRequiredService<Work>();
+            using var every = new PeriodicTimer(TimeSpan.FromSeconds(15));
+            while (await every.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                try { await work.Ripe(); } catch (Exception e) when (e is NpgsqlException or InvalidOperationException) { log.LogWarning(e, "The sheets whose time is over could not be read"); }
+        });
         await app.RunAsync();
     }
 

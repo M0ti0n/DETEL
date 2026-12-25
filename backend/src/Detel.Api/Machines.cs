@@ -6,14 +6,14 @@ namespace Detel.Api;
 /// <summary>The machines (the buttons in the left rail) and their folders. What everybody shares, so only an admin changes it.</summary>
 public static class Machines
 {
-    public sealed record Machine(long Id, string Name, string Kind, string Dir, string JobDir, string Ext, int Days);
-    public record Edit(string? Name, string? Kind, string? Dir, string? JobDir, string? Ext, int? Days);
+    public sealed record Machine(long Id, string Name, string Kind, string Dir, string JobDir, string Ext, int Days, bool Auto = true);
+    public record Edit(string? Name, string? Kind, string? Dir, string? JobDir, string? Ext, int? Days, bool? Auto = null);
     public record Order(long[]? Ids);
     private static readonly string[] Kinds = ["laser", "plasma", "cnc", "bend"];
     private static readonly EnumerationOptions Flat = new() { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
 
-    public static Task<List<Machine>> All(NpgsqlConnection c) => c.Rows("SELECT id, name, kind, dir, job_dir, ext, days FROM machine ORDER BY sort, id",
-        r => new Machine(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetInt32(6)));
+    public static Task<List<Machine>> All(NpgsqlConnection c) => c.Rows("SELECT id, name, kind, dir, job_dir, ext, days, auto FROM machine ORDER BY sort, id",
+        r => new Machine(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4), r.GetString(5), r.GetInt32(6), r.GetBoolean(7)));
     public static async Task<Machine> One(NpgsqlConnection c, long id) => (await All(c)).Find(m => m.Id == id) ?? throw new Refused("notFound", null, 404);
 
     /// <summary>A path on this server. A Windows path is no path here: that folder has to be connected first (folder.sh).</summary>
@@ -40,7 +40,7 @@ public static class Machines
         var ext = string.Join(' ', Programs.Extensions(e.Ext ?? was?.Ext ?? "").Select(x => x[1..].ToLowerInvariant()));
         if (ext.Length == 0) ext = "nc cnc ncp";
         if (ext.Length > 100 || !Regex.IsMatch(ext, "^[a-z0-9 ]+$")) throw new Refused("badExt");
-        return new(was?.Id ?? 0, name, kind, kind == "bend" ? "" : CleanPath(e.Dir ?? was?.Dir), kind == "bend" ? "" : CleanPath(e.JobDir ?? was?.JobDir), ext, Math.Clamp(e.Days ?? was?.Days ?? 60, 1, 3650));
+        return new(was?.Id ?? 0, name, kind, kind == "bend" ? "" : CleanPath(e.Dir ?? was?.Dir), kind == "bend" ? "" : CleanPath(e.JobDir ?? was?.JobDir), ext, Math.Clamp(e.Days ?? was?.Days ?? 60, 1, 3650), e.Auto ?? was?.Auto ?? true);
     }
 
     /// <summary>How many programs and job files are there, so that a wrong folder shows at once.</summary>
@@ -62,7 +62,7 @@ public static class Machines
             var m = Clean(e, null);
             var found = await Check(m, ct);
             await using var c = await ds.OpenConnectionAsync(ct);
-            await c.Exec("INSERT INTO machine (name, kind, dir, job_dir, ext, days, sort) VALUES ($1, $2, $3, $4, $5, $6, (SELECT coalesce(max(sort), 0) + 1 FROM machine))", m.Name, m.Kind, m.Dir, m.JobDir, m.Ext, m.Days);
+            await c.Exec("INSERT INTO machine (name, kind, dir, job_dir, ext, days, auto, sort) VALUES ($1, $2, $3, $4, $5, $6, $7, (SELECT coalesce(max(sort), 0) + 1 FROM machine))", m.Name, m.Kind, m.Dir, m.JobDir, m.Ext, m.Days, m.Auto);
             live.Bump(); p.Kick();
             return Results.Ok(found);
         });
@@ -71,7 +71,7 @@ public static class Machines
             await using var c = await ds.OpenConnectionAsync(ct);
             var m = Clean(e, await One(c, id));
             var found = await Check(m, ct);
-            await c.Exec("UPDATE machine SET name = $2, kind = $3, dir = $4, job_dir = $5, ext = $6, days = $7 WHERE id = $1", id, m.Name, m.Kind, m.Dir, m.JobDir, m.Ext, m.Days);
+            await c.Exec("UPDATE machine SET name = $2, kind = $3, dir = $4, job_dir = $5, ext = $6, days = $7, auto = $8 WHERE id = $1", id, m.Name, m.Kind, m.Dir, m.JobDir, m.Ext, m.Days, m.Auto);
             live.Bump(); p.Kick();
             return Results.Ok(found);
         });

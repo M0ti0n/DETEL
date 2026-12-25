@@ -220,7 +220,7 @@ function Machines() {
 }
 
 function MachineForm({ m, done }: { m?: MachineSet; done: () => void }) {
-  const { t, ask, say, fail, open, close } = useDetel(), [v, setV] = useState({ name: m?.name ?? "", kind: m?.kind ?? ("laser" as Kind), dir: m?.dir ?? "", jobDir: m?.jobDir ?? "", ext: m?.ext ?? "nc cnc ncp", days: String(m?.days ?? 60) }), [busy, setBusy] = useState(false);
+  const { t, ask, say, fail, open, close } = useDetel(), [v, setV] = useState({ name: m?.name ?? "", kind: m?.kind ?? ("laser" as Kind), dir: m?.dir ?? "", jobDir: m?.jobDir ?? "", ext: m?.ext ?? "nc cnc ncp", days: String(m?.days ?? 60), auto: m?.auto ?? true }), [busy, setBusy] = useState(false);
   const put = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p })), cuts = v.kind !== "bend";
   const save = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true);
@@ -232,7 +232,8 @@ function MachineForm({ m, done }: { m?: MachineSet; done: () => void }) {
       <label>{t("name")}<input required maxLength={30} value={v.name} onChange={(e) => put({ name: e.target.value })} /></label>
       <label>{t("kind")}<select value={v.kind} onChange={(e) => put({ kind: e.target.value as Kind })}>{KINDS.map((k) => <option key={k} value={k}>{t(`k.${k}`)}</option>)}</select></label>
       {cuts ? <>{dir("dir", "dirHint")}{dir("jobDir", "jobDirHint")}
-        <label>{t("ext")}<input value={v.ext} onChange={(e) => put({ ext: e.target.value })} /><small>{t("extHint")}</small></label><label>{t("days")}<input type="number" min={1} max={3650} value={v.days} onChange={(e) => put({ days: e.target.value })} /><small>{t("daysHint")}</small></label></> : <p className="w sm">{t("bendHint")}</p>}
+        <label>{t("ext")}<input value={v.ext} onChange={(e) => put({ ext: e.target.value })} /><small>{t("extHint")}</small></label><label>{t("days")}<input type="number" min={1} max={3650} value={v.days} onChange={(e) => put({ days: e.target.value })} /><small>{t("daysHint")}</small></label>
+        <label className="w ckb"><input type="checkbox" checked={v.auto} onChange={(e) => put({ auto: e.target.checked })} /><span>{t("auto")}<small>{t("autoHint")}</small></span></label></> : <p className="w sm">{t("bendHint")}</p>}
       <div className="w two"><button className="btn main" disabled={busy}>{t("save")}</button><button type="button" className="btn" onClick={done}>{t("cancel")}</button>{m && <button type="button" className="btn bad" onClick={() => ask(t("removeMachineQ", { n: m.name }), t("removeMachineT"), [{ t: t("remove"), icon: "x", run: () => { api("DELETE", `/machines/${m.id}`).then(done).catch(fail); } }])}>{t("remove")}</button>}</div>
     </form>
   );

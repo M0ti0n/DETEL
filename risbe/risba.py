@@ -267,7 +267,7 @@ def _backend():
             super().__init__()
             self.lines, self.stack, self.off = Lines(), [], 0
             self.blocks, self.open, self.dims, self.window = [], [], [], None
-            self.windows = []
+            self.windows, self.names = [], []   # names: of the blocks
             # blocks: [start, end, x scale, y scale, the block around it, window]
 
         def enter_entity(self, entity, properties):
@@ -277,6 +277,7 @@ def _backend():
             if not self.off:
                 if kind == "INSERT":   # a block in a block already comes with the scales of both
                     self.blocks.append([len(self.lines.ents), 0, abs(entity.dxf.get("xscale", 1)), abs(entity.dxf.get("yscale", 1)), self.open[-1] if self.open else None, self.window])
+                    self.names.append(str(entity.dxf.get("name", "")))
                     self.open.append(len(self.blocks) - 1)
                 elif kind == "DIMENSION":
                     self.dims.append((entity, self.open[-1] if self.open else None, self.window))
@@ -533,11 +534,133 @@ def scales(lay, get, model, trust):
     return [[v[0] - e, v[1] - e, v[2] + e, v[3] + e, *v[4:]] for v in out + views], base, sure or bool(out + views)
 
 
+# ---------------------------------------------------------------- texts and views, to find a position and look at one view
+NO_VIEW = re.compile(r"title|border|frame|okvir|glava|parts.?list|partslist|revision|table|kosovnica|balloon|pozicij|symbol|legend", re.I)
+
+
+def _picture():
+    """The picture of a sheet; on the way it notes each text with the place it takes on the sheet."""
+    from ezdxf.addons.drawing import svg as dsvg
+
+    class Picture(dsvg.SVGBackend):
+        def __init__(self):
+            super().__init__()
+            self.stack, self.texts, self.at = [], [], None
+
+        def enter_entity(self, entity, properties):
+            super().enter_entity(entity, properties)
+            self.stack.append(entity)
+            if self.at is None and entity.dxftype() in ("TEXT", "MTEXT", "ATTRIB"):
+                self.at = [math.inf, math.inf, -math.inf, -math.inf]
+                self.own = entity
+
+        def exit_entity(self, entity):
+            super().exit_entity(entity)
+            e = self.stack.pop()
+            if self.at is not None and e is self.own:
+                kinds = {x.dxftype() for x in self.stack}
+                if self.at[0] <= self.at[2] and len(self.texts) < 6000:
+                    t = e.plain_text(split=False) if e.dxftype() == "MTEXT" else e.plain_text()
+                    if t.strip():
+                        self.texts.append([" ".join(t.split())[:200], *self.at, "d" if kinds & {"DIMENSION", "ARC_DIMENSION"} else "b" if kinds & {"MULTILEADER", "MLEADER"} else "t"])
+                self.at = None
+
+        def _see(self, pts):
+            if self.at is not None:
+                a = self.at
+                for p in pts:
+                    a[0], a[1], a[2], a[3] = min(a[0], p.x), min(a[1], p.y), max(a[2], p.x), max(a[3], p.y)
+
+        def draw_line(self, start, end, properties):
+            self._see((start, end))
+            super().draw_line(start, end, properties)
+
+        def draw_solid_lines(self, lines, properties):
+            lines = list(lines)
+            self._see(p for ab in lines for p in ab)
+            super().draw_solid_lines(lines, properties)
+
+        def draw_path(self, path, properties):
+            if self.at is not None:
+                self._see(path.control_vertices())
+            super().draw_path(path, properties)
+
+        def draw_filled_paths(self, paths, properties):
+            paths = list(paths)
+            if self.at is not None:
+                self._see(p for q in paths for p in q.control_vertices())
+            super().draw_filled_paths(paths, properties)
+
+        def draw_filled_polygon(self, points, properties):
+            if self.at is not None:
+                self._see(points.vertices())
+            super().draw_filled_polygon(points, properties)
+
+    return Picture()
+
+
+def areas(get, w, h):
+    """The views of a sheet as they lie on it, each as a box: the windows of the sheet, the blocks (each view of an Inventor drawing is one), and
+    otherwise lines that lie together."""
+    import numpy as np
+    ents = get.lines.ents
+    if not ents:
+        return []
+    box = np.array([_box([e]) for e in ents], float)
+    of = lambda idx: [float(box[idx, 0].min()), float(box[idx, 1].min()), float(box[idx, 2].max()), float(box[idx, 3].max())]
+    big = lambda q: q[2] - q[0] > 0.72 * w and q[3] - q[1] > 0.72 * h
+    small = lambda q: max(q[2] - q[0], q[3] - q[1]) < 0.025 * max(w, h)
+    out, used = [], np.zeros(len(ents), bool)
+    for v, a, b in get.windows:
+        c, x, y = v.dxf.center, v.dxf.width / 2, v.dxf.height / 2
+        q = [c.x - x, c.y - y, c.x + x, c.y + y]
+        used[a:b] = True
+        # one window over the whole sheet: the views are what is in it
+        if big(q):
+            used[a:b] = False
+        elif b - a >= 3:
+            out.append(q)
+    kids = {}
+    for n, x in enumerate(get.blocks):
+        kids.setdefault(x[4], []).append(n)
+
+    def look(n, name):
+        a, b = get.blocks[n][:2]
+        if b <= a or used[a:b].all():
+            return
+        name = name or get.names[n]
+        if NO_VIEW.search(get.names[n]):
+            used[a:b] = True
+            return
+        q = of(range(a, b))
+        if big(q):
+            for k in kids.get(n, []):
+                look(k, "")
+        elif b - a >= 3 and not small(q):
+            out.append(q)
+            used[a:b] = True
+    for n in kids.get(None, []):
+        look(n, "")
+    rest = [i for i in range(len(ents)) if not used[i] and not (box[i, 2] - box[i, 0] > 0.72 * w or box[i, 3] - box[i, 1] > 0.72 * h)]
+    if len(out) < 2 and rest:
+        # not made of blocks: what lies together
+        found = {}
+        for i, g in zip(rest, _groups(box[rest], max(w, h))):
+            found.setdefault(g, []).append(i)
+        for idx in found.values():
+            q = of(idx)
+            if len(idx) >= 3 and not small(q) and not big(q):
+                out.append(q)
+    # one inside another (a hatch, a detail's frame): the outer one
+    inside = lambda p, q: p is not q and p[0] >= q[0] - 1e-6 and p[1] >= q[1] - 1e-6 and p[2] <= q[2] + 1e-6 and p[3] <= q[3] + 1e-6
+    out = [p for n, p in enumerate(out) if not any(inside(p, q) and (not inside(q, p) or m < n) for m, q in enumerate(out))]
+    return sorted(out, key=lambda q: (-(q[2] - q[0]) * (q[3] - q[1])))[:60]
+
+
 # ---------------------------------------------------------------- sheets
 def sheets(dxf):
     from ezdxf import recover
     from ezdxf.addons.drawing import Frontend, RenderContext, config, layout
-    from ezdxf.addons.drawing import svg as dsvg
     from ezdxf.math import BoundingBox2d
 
     try:
@@ -576,7 +699,7 @@ def sheets(dxf):
         model = lay.is_modelspace
         if not len(lay) or model and out:   # the sheets are what was drawn to be read; without them, everything there is
             continue
-        be = dsvg.SVGBackend()
+        be = _picture()
         draw(lay, be)
         if model:
             box = be.player().bbox()
@@ -612,7 +735,9 @@ def sheets(dxf):
                 moved.append([e[0], r4(e[1] - x0), r4(e[2] - y0), *map(r4, e[3:])])
             else:
                 moved.append([e[0], *(r4(v - (x0 if i % 2 == 0 else y0)) for i, v in enumerate(e[1:]))])
-        out.append({"name": "Model" if model else lay.name, "w": round(w, 2), "h": round(h, 2), "scale": base, "sure": sure, "views": [[r4(v[0] - x0), r4(v[1] - y0), r4(v[2] - x0), r4(v[3] - y0), v[4], *([v[5]] if v[5] else [])] for v in views], "ents": moved, "svg": svg})
+        out.append({"name": "Model" if model else lay.name, "w": round(w, 2), "h": round(h, 2), "scale": base, "sure": sure, "views": [[r4(v[0] - x0), r4(v[1] - y0), r4(v[2] - x0), r4(v[3] - y0), v[4], *([v[5]] if v[5] else [])] for v in views], "ents": moved, "svg": svg,
+                    "texts": [[t[0], *(r4(v - (x0 if n % 2 == 0 else y0)) for n, v in enumerate(t[1:5])), t[5]] for t in be.texts],
+                    "areas": [[r4(q[0] - x0), r4(q[1] - y0), r4(q[2] - x0), r4(q[3] - y0)] for q in areas(get, w, h)]})
     if not out:
         raise Problem("emptyDrawing")
     return out

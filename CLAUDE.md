@@ -2,7 +2,7 @@
 
 - Read `docs/PLAN.md` first. When a decision is made, move it out of "Open questions" and write it down there.
 - DETEL only reads from the machines' folders, KOS and the orders folder. Never add anything that writes to them. GNEZDO is told one thing: which
-  sheets are cut (`Gnezdo.cs`), with a key made for that. Other apps and AI agents only read from DETEL (`Share.cs`).
+  sheets are being cut or are cut (`Gnezdo.cs`), with a key made for that. Other apps and AI agents only read from DETEL (`Share.cs`).
 - Keep the look of the family: Barlow fonts, the left rail, the settings and the icon style. DETEL's top bar is wine red (`#7a1c40`).
 - It is used standing, with gloves, on a tablet: big targets, few words, nothing that needs hover, right click, double click or a key.
   A sheet must never be confirmed twice by one press.
@@ -21,6 +21,7 @@
 - When something the user sees changes, change `NAVODILA.md` too.
 - Every change gets a line in `CHANGES.md` under `## Next build`. A build moves those lines under its own heading, `## DETEL x.y.z · <date>`.
 - `risbe/risba.py`, `frontend/src/draw` and `frontend/src/Viewer.tsx` come from SOVA, `frontend/src/step` from GNEZDO: a fix there belongs in both.
+  `step/measure3d.ts` has to give the same numbers as the 3D Extractor.
 
 ## What stays out of the repository
 

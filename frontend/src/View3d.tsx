@@ -6,18 +6,19 @@ import { fileUrl } from "./draw/sheet";
 import { Icon } from "./icons";
 import { bendsN, num, partName, pcs } from "./logic";
 import { at as place, dirOf, fillPiece, ID, newZView, traceSeen, type B3, type E3, type F3, type Mat } from "./step/bodies";
+import { delta, refPoint, relate, type MPick, type Val } from "./step/measure3d";
 import type { V3 } from "./step/step";
 import type { ZView } from "./step/zbuf";
 import { ZoomButtons } from "./Stage";
 
-const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a: V3) => Math.hypot(...a), unit = (a: V3) => mul(a, 1 / (len(a) || 1));
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k], len = (a: V3) => Math.hypot(...a);
 type P = [number, number];
 const far = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 interface Item { b: B3; m: Mat; g: number; lo: V3; hi: V3; c: V3; faces: { f: F3; pieces: { loops: V3[][]; n: V3 }[] }[]; edges: { e: E3; pts: V3[] }[] }
 interface Scene { items: Item[]; whole: boolean; c: V3; size: number }
 interface Cam { yaw: number; pitch: number; zoom: number; ox: number; oy: number }
 /** what was tapped with the measuring tool */
-interface Pick3 { q: number; fi?: number; ei?: number; k: "line" | "circle" | F3["kind"]; at: V3; n?: V3; r?: number; full?: boolean; pts?: V3[] }
+interface Pick3 { q: number; id: string; fi?: number; m: MPick; pts?: V3[] }
 const TINT = [[176, 200, 214], [190, 208, 178], [214, 200, 170], [200, 188, 214], [176, 210, 204], [216, 188, 186], [186, 190, 200], [206, 212, 176]];
 const VIEWS = [["iso", -0.7, 0.5], ["front", 0, 0], ["rear", Math.PI, 0], ["left", Math.PI / 2, 0], ["right", -Math.PI / 2, 0], ["top", 0, 1.55], ["bottom", 0, -1.55]] as const;
 const ISO: Cam = { yaw: -0.7, pitch: 0.5, zoom: 1, ox: 0, oy: 0 };
@@ -106,8 +107,8 @@ export function View3d({ ord, files, own, close, hasDrawing, openDrawing, childr
     const A = new Path2D();
     for (const q of sc.items) { const o = off(q); for (const e of q.edges) traceSeen(z, e.pts.map((v) => pr(v, o)), eps, A, null); }
     g.lineJoin = g.lineCap = "round"; g.strokeStyle = "#2b3a40"; g.lineWidth = 1.1; g.stroke(A); g.strokeStyle = "#c2188f";
-    for (const p of picks) if (p.pts) { const o = off(sc.items[p.q]); g.lineWidth = 5; g.beginPath(); p.pts.forEach((v, i) => { const a = pr(v, o); if (i) g.lineTo(a[0], a[1]); else g.moveTo(a[0], a[1]); }); g.stroke(); }
-    if (picks.length === 2) { const [a, b] = picks.map((p) => pr(p.at, off(sc.items[p.q]))); g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]); }
+    for (const p of picks) if (p.m.kind === "point") { const a = pr(p.m.p, off(sc.items[p.q])); g.beginPath(); g.arc(a[0], a[1], 8, 0, 7); g.fillStyle = "#c2188f"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = "#fff"; g.stroke(); g.strokeStyle = "#c2188f"; } else if (p.pts) { const o = off(sc.items[p.q]); g.lineWidth = 5; g.beginPath(); p.pts.forEach((v, i) => { const a = pr(v, o); if (i) g.lineTo(a[0], a[1]); else g.moveTo(a[0], a[1]); }); g.stroke(); }
+    if (picks.length === 2) { const [a, b] = picks.map((p) => pr(refPoint(p.m), off(sc.items[p.q]))); g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.setLineDash([]); }
   }, [sc, view, sel, picks, off, quick, W, H]);
   // coarse while it moves, sharp when it rests
   const moving = () => { setQuick(true); clearTimeout(rest.current); rest.current = window.setTimeout(() => setQuick(false), 170); };
@@ -133,12 +134,22 @@ export function View3d({ ord, files, own, close, hasDrawing, openDrawing, childr
           a = b;
         }
       }); });
-      if (best) { const [qi, ei] = best as [number, number], it = sc.items[qi], e = it.edges[ei]; return { q: qi, ei, k: e.e.arc ? "circle" : "line", at: e.e.arc ? place(it.m, e.e.arc.c) : mul(add(e.pts[0], e.pts[e.pts.length - 1]), 0.5), r: e.e.arc?.r, full: e.e.full, pts: e.pts }; }
+      if (best) { const [qi, ei] = best as [number, number], it = sc.items[qi], e = it.edges[ei];
+        const A = e.pts[0], B = e.pts[e.pts.length - 1], o = off(it), arc = e.e.arc;
+        // near an end of the edge: the corner itself; on a short edge only right at it
+        if (!e.e.full) {
+          const pa = view.pr(A, o), pb = view.pr(B, o), da = far(q, [pa[0], pa[1]]), db = far(q, [pb[0], pb[1]]);
+          if (Math.min(da, db) < Math.min(reach * 0.75, far([pa[0], pa[1]], [pb[0], pb[1]]) * 0.25)) { const p = da < db ? A : B; return { q: qi, id: `p${p.map((v) => v.toFixed(3)).join()}`, m: { kind: "point", p } }; }
+        }
+        if (arc) return { q: qi, id: `e${ei}`, m: { kind: "circle", c: place(it.m, arc.c), z: dirOf(it.m, arc.z), r: arc.r, full: !!e.e.full }, pts: e.pts };
+        if (e.e.line || e.pts.length === 2) return { q: qi, id: `e${ei}`, m: { kind: "line", a: A, b: B }, pts: e.pts };
+      }
     }
     const c = Math.floor(q[0] * z.k), r = Math.floor(q[1] * z.k);
     if (c < 0 || r < 0 || c >= z.w || r >= z.h || z.id[r * z.w + c] < 0) return null;
     const [qi, fi] = ids.current[z.id[r * z.w + c]], it = sc.items[qi], f = it.faces[fi], l = f.pieces[0].loops[0];
-    return { q: qi, fi, k: f.f.kind, at: f.f.kind === "cyl" ? place(it.m, f.f.c!) : mul(l.reduce(add, [0, 0, 0]), 1 / l.length), n: f.pieces[0].n, r: f.f.r };
+    if (f.f.kind === "other" || (f.f.kind === "cyl" && !f.f.d)) return tool === "meas" ? null : { q: qi, id: "", fi, m: { kind: "point", p: l[0] } };   // a cone, a sphere: nothing to measure, but the part can be chosen
+    return { q: qi, id: `f${fi}`, fi, m: f.f.kind === "cyl" ? { kind: "cyl", c: place(it.m, f.f.c!), d: dirOf(it.m, f.f.d!), r: f.f.r! } : { kind: "plane", o: mul(l.reduce(add, [0, 0, 0]), 1 / l.length), n: f.pieces[0].n } };
   };
   const up = (e: React.PointerEvent) => {
     if (!down.current.delete(e.pointerId)) return;
@@ -146,22 +157,20 @@ export function View3d({ ord, files, own, close, hasDrawing, openDrawing, childr
     ges.current = g?.g === "two" && down.current.size ? { g: "turn", at: here(e) } : null;
     if (g?.g !== "tap" || e.type === "pointercancel") return;
     const k = kindOf(e.nativeEvent), p = under(g.at, k === "touch" ? 20 : k === "pen" ? 12 : 9);
-    if (tool === "meas") { if (p) setPicks((l) => { const i = l.findIndex((o) => o.q === p.q && o.fi === p.fi && o.ei === p.ei); return i >= 0 ? l.filter((_, n) => n !== i) : l.length === 2 ? [p] : [...l, p]; }); }
+    if (tool === "meas") { if (p) setPicks((l) => { const i = l.findIndex((o) => o.q === p.q && o.id === p.id); return i >= 0 ? l.filter((_, n) => n !== i) : l.length === 2 ? [p] : [...l, p]; }); }
     else if (sc?.whole) setSel(p && sel !== p.q ? p.q : null);
   };
   useEffect(() => { const b = cv.current!, wheel = (e: WheelEvent) => { e.preventDefault(); zoom(here(e), Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }; b.addEventListener("wheel", wheel, { passive: false }); return () => b.removeEventListener("wheel", wheel); });
 
   // ---- what was measured ----
-  const measured = (): string => {
-    const [a, b] = picks, one = (p: Pick3) => p.k === "line" ? t("3.edge", { v: num(len(sub(p.pts![0], p.pts![p.pts!.length - 1]))) }) : p.k === "circle" ? (p.full ? t("3.circle", { v: num(p.r! * 2) }) : t("3.arc", { v: num(p.r!) })) : p.k === "cyl" ? t("3.cyl", { v: num(p.r!), d: num(p.r! * 2) }) : t("3.plane");
+  const f2 = (v: number) => (Math.round(v * 100) / 100).toString().replace(".", ",");
+  const measured = (): ReactNode => {
+    const [a, b] = picks.map((p) => p.m);
+    const one = (m: MPick) => m.kind === "line" ? t("3.edge", { v: f2(len(sub(m.a, m.b))) }) : m.kind === "circle" ? (m.full ? t("3.circle", { v: f2(m.r * 2) }) : t("3.arc", { v: f2(m.r) })) : m.kind === "cyl" ? t("3.cyl", { v: f2(m.r), d: f2(m.r * 2) }) : m.kind === "point" ? t("3.corner") : t("3.plane");
     if (!a) return t("3.hint");
     if (!b) return `${one(a)} ${t("3.second")}`;
-    const dir = (p: Pick3) => sub(p.pts![p.pts!.length - 1], p.pts![0]), D = sub(b.at, a.at), deg = (x: number) => (Math.acos(Math.max(-1, Math.min(1, x))) * 180) / Math.PI;
-    if (a.k === "plane" && b.k === "plane") { const c = dot(a.n!, b.n!); if (Math.abs(c) > 0.9999) return t("3.planes", { v: num(Math.abs(dot(D, a.n!))) }); const g = deg(c); return t("3.planesA", { v: num(180 - g), b: num(g) }); }
-    const pl = a.k === "plane" ? a : b.k === "plane" ? b : null, o = pl === a ? b : a;
-    if (pl && (o.k !== "line" || Math.abs(dot(unit(dir(o)), pl.n!)) < 0.001)) return t("3.toPlane", { v: num(Math.abs(dot(sub(o.at, pl.at), pl.n!))) });
-    if (a.k === "line" && b.k === "line") { const x = unit(dir(a)), c = Math.abs(dot(x, unit(dir(b)))); return c > 0.9999 ? t("3.edges", { v: num(len(sub(D, mul(x, dot(D, x))))) }) : t("3.edgesA", { v: num(deg(c)) }); }
-    return t(a.k !== "line" && b.k !== "line" ? "3.centers" : "3.middles", { v: num(len(D)) });
+    const [first, ...rest] = relate(a, b), say = (x: Val) => (x.v === undefined ? t(x.k) : `${t(x.k)} ${f2(x.v)}${x.deg ? "°" : " mm"}`), d = delta(a, b);
+    return <><b className="big">{say(first)}</b><small>{[...rest.map(say), `ΔX ${f2(d[0])}  ΔY ${f2(d[1])}  ΔZ ${f2(d[2])}`].join(" · ")}</small></>;
   };
   const chosen = sc?.whole && sel !== null ? sc.items[sel] : null, one = sc && !sc.whole ? sc.items[0]?.b : null, isThin = one?.t;
   const groups = sc?.whole ? [...new Map(sc.items.map((q, i) => [q.g, i] as const).reverse())].reverse().map(([g, i]) => ({ g, i, b: sc.items[i].b, n: sc.items.filter((q) => q.g === g).length })) : [];

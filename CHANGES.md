@@ -6,8 +6,17 @@
   material, many at once, so that parts of the same thickness are bent without changing the tool. *Za krivljenje* shows what is cut and not bent yet
 - A position that is never bent is marked once (*Brez krivljenja*) and leaves the list, in other orders too
 - A part that came out unusable can be reported at the press brake too; when it was already bent, the new one waits to be bent again
-- **A sheet confirmed as cut is marked as cut in GNEZDO too** (Povezave), also when it is taken back or undone. When GNEZDO does not answer, DETEL
+- **Cutting has a start and an end.** *Začni rez* locks the sheet in GNEZDO at once, so that nobody changes it any more; its parts count as cut only when it is
+  cut: when the operator presses *Izrezano*, when the next sheet is begun, or by itself when the time GNEZDO calculated is over (with a tenth added; each
+  machine can have this switched off). The clock stands while the sheet is on hold. The list shows how long it still takes
+- DETEL tells GNEZDO (Povezave) which sheets are being cut and which are cut, also when it is taken back or undone. When GNEZDO does not answer, DETEL
   sends it later and the operator does not wait. Needs a GNEZDO whose keys can have *May mark sheets as cut*
+- **Names on the sheet can be hidden** (*Imena*), in the layout and in the NC program, for each tablet
+- **Finding a position on a drawing:** the magnifier lists the positions that have a balloon or a title of their own (*Poz. 2*), shows where one is and the part its
+  line points to, and finds any other text. A plate opened from the list by thickness is shown at once
+- **One view alone:** *En pogled*, or a double tap on a view (each view of an Inventor drawing is a block). The rest is dimmed; the arrows go to the next one
+- **Measuring in 3D is calculated as in GNEZDO's 3D Extractor:** corners too, between the axes of two holes, a hole or a corner straight to an edge or a face, the wall
+  between holes, and how far apart they are along X, Y and Z
 - **SOVA and AI agents can read** unusable parts, sheets and bending, with a key an admin makes (Povezave): `GET /api/v1/bad-parts`,
   `GET /api/v1/orders/{number}`, and an MCP connector at `/mcp`. Nothing can be changed with a key
 

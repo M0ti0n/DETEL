@@ -8,11 +8,11 @@ export const INPUTS: Input[] = ["auto", "mouse", "touch", "pen"];
 export const SIZES: Size[] = ["normal", "large"];
 const one = <V extends string>(all: V[], v: string) => all.find((x) => x === v) ?? all[0];
 /** home: the machine this tablet stands at (0: none); lock: sheets can be confirmed only there */
-export const device = { input: one(INPUTS, read("detel.input", "auto")), size: one(SIZES, read("detel.size", "normal")), home: +read("detel.home", "0") || 0, lock: read("detel.lock", "") === "1" };
+export const device = { input: one(INPUTS, read("detel.input", "auto")), size: one(SIZES, read("detel.size", "normal")), home: +read("detel.home", "0") || 0, lock: read("detel.lock", "") === "1", names: read("detel.names", "1") === "1" };
 
 export function setDevice(d: Partial<typeof device>) {
   Object.assign(device, d);
-  keep("detel.input", device.input); keep("detel.size", device.size); keep("detel.home", String(device.home)); keep("detel.lock", device.lock ? "1" : "");
+  keep("detel.input", device.input); keep("detel.size", device.size); keep("detel.home", String(device.home)); keep("detel.lock", device.lock ? "1" : ""); keep("detel.names", device.names ? "1" : "");
   const e = document.documentElement.dataset;
   e.input = device.input; e.size = device.size;
 }

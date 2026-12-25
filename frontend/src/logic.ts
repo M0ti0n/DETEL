@@ -9,6 +9,13 @@ export const when = (iso: string) => {
   const d = new Date(iso), h = `${d.getHours()}:${two(d.getMinutes())}`;
   return d.toDateString() === new Date().toDateString() ? t("today", { h }) : `${d.getDate()}. ${d.getMonth() + 1}. ${h}`;
 };
+/** what the server's clock says now: that of a tablet may be wrong */
+let ahead = 0;
+export const serverTime = (iso: string) => { ahead = Date.parse(iso) - Date.now(); };
+/** seconds a sheet was cut until now, and how many are left when it is known how long it takes */
+export const clockOf = (s: Sheet) => { const done = s.runS + (s.runAt ? Math.max(0, (Date.now() + ahead - Date.parse(s.runAt)) / 1000) : 0); return { done, left: s.needs ? Math.max(0, s.needs - done) : null }; };
+/** 2 h 05 min */
+export const span = (sec: number) => { const m = Math.max(1, Math.round(sec / 60)), h = Math.floor(m / 60); return h ? `${h} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`; };
 export const num = (v: number, d = 1) => v.toFixed(d).replace(/\.0+$/, "").replace(".", ",");
 /** a number with the right Slovenian form: 1 kos, 2 kosa, 3 kosi, 5 kosov */
 const form = (n: number, f: [string, string, string, string]) => { const r = Math.abs(n) % 100; return `${n} ${f[r === 1 ? 0 : r === 2 ? 1 : r === 3 || r === 4 ? 2 : 3]}`; };

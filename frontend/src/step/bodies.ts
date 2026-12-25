@@ -76,7 +76,7 @@ function placesOf(text: string): Map<number, Mat[]> {
 }
 
 export interface F3 { pieces: { loops: V3[][]; n: V3 }[]; kind: "plane" | "cyl" | "other"; o?: V3; n?: V3; c?: V3; d?: V3; r?: number }
-export interface E3 { pts: V3[]; line: boolean; arc?: { c: V3; r: number }; full?: boolean }
+export interface E3 { pts: V3[]; line: boolean; arc?: { c: V3; z: V3; r: number }; full?: boolean }
 export interface B3 { name: string; faces: F3[]; edges: E3[]; places: Mat[]; t: number | null; bends: { a: number; r: number; l: number; up: boolean }[]; color?: number[]; material?: string }
 
 // fewer points on a curve (the reader keeps one each 0.4 mm, for cutting): the same ones from both ends
@@ -90,7 +90,7 @@ export function load(text: string): B3[] {
     const s = b.solid, seen = new Map<number, E3>();
     const faces = s.faces.map((f0): F3 => {
       const f: Face = { ...f0, loops: f0.loops.map((l) => ({ ...l, edges: l.edges.map((e) => ({ ...e, pts: thin(e.pts, e.line) })) })) };
-      for (const l of f.loops) for (const e of l.edges) if (!seen.has(e.id)) { const a = e.pts[0], z = e.pts[e.pts.length - 1]; seen.set(e.id, { pts: e.pts, line: !!e.line, ...(e.arc ? { arc: { c: e.arc.c, r: e.arc.r }, full: Math.hypot(...sub3(a, z)) < 1e-6 } : {}) }); }
+      for (const l of f.loops) for (const e of l.edges) if (!seen.has(e.id)) { const a = e.pts[0], z = e.pts[e.pts.length - 1]; seen.set(e.id, { pts: e.pts, line: !!e.line, ...(e.arc ? { arc: { c: e.arc.c, z: e.arc.z, r: e.arc.r }, full: Math.hypot(...sub3(a, z)) < 1e-6 } : {}) }); }
       const loops = f.loops.map((l) => l.edges.flatMap((e) => e.pts)), pts = loops.flat();
       if (f.surf.kind === "cyl") {
         let st = null; try { st = cylStrips(f, 9); } catch { /* as a flat piece */ }

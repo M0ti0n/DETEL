@@ -9,7 +9,7 @@ import { drawingOf, DrawingView, useFiles } from "./Drawing";
 import { t } from "./i18n";
 import { Bird, Icon, KIND_ICON } from "./icons";
 import { OrderList, Search, SheetList, shownDrawings, useSheets } from "./List";
-import { Index, num, partName, pcs, queue, type Mode } from "./logic";
+import { Index, num, partName, pcs, queue, serverTime, type Mode } from "./logic";
 import { ScrapDialog } from "./Scrap";
 import { Settings, type SetTab } from "./Settings";
 import { unsaved } from "./Viewer";
@@ -68,7 +68,7 @@ function App(p: { me: User; version: string; theme: string; setTheme: (v: string
   const fail = useCallback((e: unknown) => { if (e instanceof ApiError && e.status === 401) void reloadUser(); else say(errorText(e)); }, [say, reloadUser]);
   const reload = useCallback(async () => {
     const n = ++seq.current;
-    try { const x = await api<State>("GET", "/state"); if (n === seq.current) { setS(x); setLost(false); } }
+    try { const x = await api<State>("GET", "/state"); if (n === seq.current) { serverTime(x.now); setS(x); setLost(false); } }
     catch (e) { if (e instanceof ApiError && e.status === 401) await reloadUser(); else setLost(true); }
   }, [reloadUser]);
   // live: the server says when something changed; after a lost connection everything is read again
@@ -165,6 +165,7 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
             {bend ? (order && no ? <DrawingView order={order} no={no} list={mine.includes(no) ? mine : [no, ...mine]} go={(n) => set({ no: n })} flat={ui.flat} setFlat={(flat) => set({ flat })} menu={menu} busy={busy} files={files.files} bad={files.bad} scrap={badBent}
                 nav={over ? { i: pi, n: pl.length, go: (k) => openPlate(pl[pi >= 0 ? pi + k : k > 0 ? Math.min(last.current, pl.length - 1) : last.current - 1]) } : undefined}
                 sub={plate ? [plate.position, plate.t > 0 && `${num(plate.t)} mm`, plate.mat, pcs(plate.all), plate.order].filter(Boolean).join(" · ") : undefined}
+                pos={plate && !(plate.ord !== order.id || plate.no !== no) ? plate.position || undefined : undefined}
                 extra={<BendButton m={m} list={plateOf(plates, order.id, no)} no={no} order={order.number} />} />
               : <><header id="head">{menu}<div className="t"><h2>{m.name}</h2></div></header><section id="stage"><div id="no3"><h2>{t(!s.kos ? "kosNotYet" : "chooseDrawing")}</h2>{!s.kos && admin && <button className="btn main" onClick={() => setSetTab("links")}>{t("links")}</button>}{order?.sklopi === null && <p>{t("readingOrder")}</p>}</div></section></>)
               : seen && sheet ? <DrawingView order={seen.order} no={seen.d.no} list={nos.map((n) => ix.find(n, seen.order.number)?.d.no ?? n)} go={(n) => { const p = sheet.parts.find((x) => ix.find(x.name, x.order)?.d.no === n); if (p) set({ see: partName(p.name).no, pick: partName(p.name).no }); }} flat={ui.flat} setFlat={(flat) => set({ flat })} menu={menu} back={() => set({ see: null })} busy={busy} files={files.files} bad={files.bad} scrap={scrap} />

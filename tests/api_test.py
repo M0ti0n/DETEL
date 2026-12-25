@@ -10,7 +10,7 @@ def call(m, p, d=None, want=200, who=None):
     try: x = (who or admin).open(r, timeout=60); code, body = x.status, x.read()
     except urllib.error.HTTPError as e: code, body = e.code, e.read()
     assert code == want or (want == 200 and code == 204), (m, p, d, code, body[:400]); return json.loads(body) if body[:1] in b"{[" and body else body
-def until(f, what, s=40):
+def until(f, what, s=45):
     for _ in range(s * 4):
         r = f()
         if r: return r
@@ -51,12 +51,14 @@ ok("the machines' folders are read: job, sheet, material, repeats, parts and ord
 # ---- the operator's work
 do = lambda act, want=200, who=op, **d: call("POST", "/do", {"act": act, **d}, want, who); get = lambda file: next(x for x in S()["sheets"] if x["file"] == file)
 A, B2 = {"machine": L, "file": "21_1.CNC"}, {"machine": L, "file": "21_2.CNC"}
-do("sheet.run", **A); assert get("21_1.CNC")["state"] == "run"; do("sheet.run", **B2); assert get("21_1.CNC")["state"] == "wait" and get("21_2.CNC")["state"] == "run"
+do("sheet.run", **A); assert get("21_1.CNC")["state"] == "run"; assert get("21_1.CNC")["runAt"] and do("sheet.run", want=400, **A)["code"] == "isRunning"
+x = do("sheet.run", want=400, **B2); assert x["code"] == "otherRuns" and x["args"]["sheet"] == "21_1", x; do("sheet.run", want=400, other="hold", **B2); do("sheet.run", other="hold", why="Okvara stroja", **B2); x = get("21_1.CNC"); assert (x["state"], x["why"], x["runAt"]) == ("hold", "Okvara stroja", None) and get("21_2.CNC")["state"] == "run"
+e = do("sheet.run", other="cut", **A)["id"]; x = get("21_2.CNC"); assert (x["state"], x["done"], x["runAt"]) == ("wait", 1, None) and get("21_1.CNC")["state"] == "run", x; assert call("GET", "/history")[0]["args"] == {"sheet": "21_1", "cut": "21_2"}; call("POST", "/undo", {"event": e}, who=op); assert get("21_2.CNC")["state"] == "run" and get("21_2.CNC")["done"] == 0; do("sheet.wait", **B2)
 do("sheet.hold", why="Ni pločevine", **A); x = get("21_1.CNC"); assert (x["state"], x["why"], x["by"]) == ("hold", "Ni pločevine", "Operater 1"); do("sheet.wait", **A); assert get("21_1.CNC")["why"] is None
 do("sheet.part", step=7, steps=20, **A); assert (get("21_1.CNC")["step"], get("21_1.CNC")["steps"]) == (7, 20); do("sheet.part", step=21, steps=20, want=400, **A)
 e = do("sheet.cut", done=0, **A)["id"]; x = get("21_1.CNC"); assert (x["state"], x["done"], x["step"]) == ("cut", 1, None); assert do("sheet.cut", done=0, want=400, **A)["code"] == "isCut"; assert do("sheet.run", want=400, **A)["code"] == "isCut"
-call("POST", "/undo", {"event": e}, who=op); x = get("21_1.CNC"); assert (x["state"], x["done"], x["step"]) == ("wait", 0, 7), x; assert call("POST", "/undo", {"event": e}, 400, op)["code"] == "nothingToUndo"
-e1 = do("sheet.cut", done=0, **B2)["id"]; x = get("21_2.CNC"); assert (x["state"], x["done"]) == ("run", 1); assert do("sheet.cut", done=0, want=400, **B2)["code"] == "isCut"
+call("POST", "/undo", {"event": e}, who=op); x = get("21_1.CNC"); assert (x["state"], x["done"], x["step"]) == ("wait", 0, 7), x; do("sheet.hold", why="x", **A); do("sheet.wait", **A); assert get("21_1.CNC")["step"] is None; assert call("POST", "/undo", {"event": e}, 400, op)["code"] == "nothingToUndo"
+e1 = do("sheet.cut", done=0, **B2)["id"]; x = get("21_2.CNC"); assert (x["state"], x["done"]) == ("wait", 1); assert do("sheet.cut", done=0, want=400, **B2)["code"] == "isCut"
 do("sheet.cut", done=1, **B2); assert call("POST", "/undo", {"event": e1}, 400, op)["code"] == "undoLater"; do("sheet.cut", done=2, **B2); assert get("21_2.CNC")["state"] == "cut"; do("sheet.uncut", **B2); x = get("21_2.CNC"); assert (x["state"], x["done"]) == ("wait", 2)
 ok("on the machine, on hold, stopped half way, cut, cut three times, taken back; one sheet is never counted twice")
 res = []
@@ -125,6 +127,13 @@ e = do("sheet.uncut", **A)["id"]; until(lambda: "21_1.CNC" not in gz()["cut"], "
 gz({"away": True}); e = do("sheet.cut", machine=P, file="0148P1.NCP", done=0)["id"]; until(lambda: call("GET", "/settings/gnezdo")["problem"] == "gnezdoOther", "GNEZDO is away"); g = call("GET", "/settings/gnezdo"); assert g["waiting"] == 1 and g["sent"] == 2 and "key" not in g, g
 gz({"away": False}); do("sheet.cut", machine=P, file="0149P1.NCP", done=0); until(lambda: "0148P1.NCP" in gz()["cut"], "told when it is back"); g = until(lambda: (lambda g: g if g["unknown"] else None)(call("GET", "/settings/gnezdo")), "a program GNEZDO does not know"); assert g["unknown"][0]["file"] == "0149P1.NCP" and g["waiting"] == 0 and g["problem"] is None, g
 call("POST", "/undo", {"event": e}, who=op); until(lambda: "0148P1.NCP" not in gz()["cut"], "an undone first act is told too"); do("sheet.uncut", machine=P, file="0149P1.NCP"); until(lambda: call("GET", "/settings/gnezdo")["waiting"] == 0, "all is told"); m_ = len(gz()["calls"]); call("PUT", "/settings/gnezdo", {"url": ""}); do("sheet.uncut", **A); do("sheet.cut", done=0, **A); time.sleep(1); assert len(gz()["calls"]) == m_, gz()["calls"][m_:]
+call("PUT", "/settings/gnezdo", {"url": GZ, "key": "gzcut_test"}); until(lambda: call("GET", "/settings/gnezdo")["waiting"] == 0, "all is told again"); Z = {"machine": P, "file": "0148P1.NCP"}
+gz({"seconds": 14400}); do("sheet.run", **Z); until(lambda: gz()["cutting"] == {"0148P1.NCP": "Operater 1"} and "0148P1.NCP" not in gz()["cut"], "begun: locked there, not cut"); x = until(lambda: (lambda x: x if x["needs"] else None)(get("0148P1.NCP")), "how long it takes is known"); assert x["needs"] == 14400 and x["runS"] == 0, x
+time.sleep(1.2); do("sheet.hold", why="Okvara stroja", **Z); x = get("0148P1.NCP"); assert x["runS"] >= 1 and x["runAt"] is None; time.sleep(1); assert "0148P1.NCP" in gz()["cutting"], "on hold it stays locked"; do("sheet.wait", **Z); until(lambda: gz()["cutting"] == {}, "not begun after all: free again"); assert get("0148P1.NCP")["runS"] == 0
+m2 = next(m for m in call("GET", "/machines") if m["id"] == P); assert m2["auto"]; call("PUT", f"/machines/{P}", {"auto": False}); gz({"seconds": 1}); do("sheet.run", **Z); time.sleep(18); assert get("0148P1.NCP")["state"] == "run", "only where it is switched on"
+call("PUT", f"/machines/{P}", {"auto": True}); until(lambda: get("0148P1.NCP")["state"] == "cut", "the time is over: cut"); until(lambda: "0148P1.NCP" in gz()["cut"], "told"); h = call("GET", "/history")[0]; assert h["by"] == "DETEL" and h["args"] == {"sheet": "0148P1", "n": 1, "of": 1, "auto": True} and get("0148P1.NCP")["by"] == "Operater 1", h
+call("POST", "/undo", {"event": h["id"]}, who=op); do("sheet.wait", **Z); gz({"seconds": None}); until(lambda: gz()["cutting"] == {}, "free"); call("PUT", "/settings/gnezdo", {"url": ""})
+ok("begun: locked in GNEZDO at once, cut when the operator says so or when the time GNEZDO calculated is over; the clock stands while it is stopped")
 ok("GNEZDO is told which sheets are cut, taken back and undone; it waits when GNEZDO is away; a key that only reads is refused")
 
 # ---- other apps and AI agents read, with a key
