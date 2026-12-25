@@ -14,7 +14,7 @@ Environment=DOTNET_NOLOGO=1
 ExecStart=/opt/detel/program/Detel.Api
 Restart=on-failure
 RestartSec=5
-# DETEL writes only its own folder (data: the keys that sign the sign-ins)
+# DETEL writes its own folder (data: the keys that sign the sign-ins), and turned programs into the folder of a laser when it may
 NoNewPrivileges=true
 ProtectSystem=full
 ProtectHome=true

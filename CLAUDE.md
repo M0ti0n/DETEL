@@ -1,8 +1,11 @@
 # DETEL: rules for working on this repository
 
 - Read `docs/PLAN.md` first. When a decision is made, move it out of "Open questions" and write it down there.
-- DETEL only reads from the machines' folders, KOS and the orders folder. Never add anything that writes to them. GNEZDO is told one thing: which
+- DETEL only reads from the machines' folders, KOS and the orders folder. One exception: a laser program turned by 90° is saved as a new file beside the
+  original (`Turn.cs`), calculated on the server from the file there. Never overwrite, change or delete a program, and never add anything else that writes. GNEZDO is told one thing: which
   sheets are being cut or are cut (`Gnezdo.cs`), with a key made for that. Other apps and AI agents only read from DETEL (`Share.cs`).
+- `Turn.cs` and `draw/faces.ts` follow GNEZDO's NC View (`tools/ncview`: `ncrotate.c`, `ncfaces.c`). A fix in one goes into the other; the result must be the same
+  to the byte.
 - Keep the look of the family: Barlow fonts, the left rail, the settings and the icon style. DETEL's top bar is wine red (`#7a1c40`).
 - It is used standing, with gloves, on a tablet: big targets, few words, nothing that needs hover, right click, double click or a key.
   A sheet must never be confirmed twice by one press.

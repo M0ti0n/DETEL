@@ -1,12 +1,14 @@
 export type Kind = "laser" | "plasma" | "cnc" | "bend";
 /** error: the machine's folder cannot be read now, or none is set */
 export interface Machine { id: number; name: string; kind: Kind; error: string | null }
-export interface MachineSet { id: number; name: string; kind: Kind; dir: string; jobDir: string; ext: string; days: number; auto: boolean }
+export interface MachineSet { id: number; name: string; kind: Kind; dir: string; jobDir: string; ext: string; days: number; auto: boolean; tableW: number; tableH: number }
 export interface Piece { name: string; n: number; order: string | null }
 export type SheetState = "wait" | "run" | "hold" | "cut";
+/** The same program turned, a file beside it; ok: made from the program as it is now */
+export interface Turned { deg: number; file: string; at: string; ok: boolean }
 /** One NC program, that is one sheet; gone: cut, and the program was taken out of the folder since. */
 export interface Sheet {
-  m: number; file: string; job: string; no: number; at: string; mat: string; t: number; w: number; h: number; times: number; nest: boolean; parts: Piece[];
+  m: number; file: string; job: string; no: number; at: string; mat: string; t: number; w: number; h: number; times: number; nest: boolean; parts: Piece[]; turns: Turned[];
   state: SheetState; done: number; step: number | null; steps: number | null; why: string | null; by: string | null; when: string | null; gone: boolean;
   /** being cut since; seconds cut before a stop; how long the machine needs for the sheet, when GNEZDO said it */
   runAt: string | null; runS: number; needs: number | null;

@@ -24,7 +24,8 @@ The user interface is in **Slovenian**. The user manual (Slovenian) is in [NAVOD
 - **The sheet is drawn from the NC program**, so the operator sees what will really be cut, cut by cut, and where to go on after a stop.
 - **Izrezano** confirms a sheet; **Slab kos** reports a part that has to be cut again. Every step can be undone, and the history says who did it.
 - **The press brake** follows the orders of KOS: order, sklop, drawing. Drawings are measured in the scale of each view, STEP models are turned, taken apart and measured.
-- DETEL writes nothing into the machines' folders, KOS or the orders folder. GNEZDO is told which sheets are being cut and which are cut, when an admin connects it.
+- **A laser program can be turned by 90°**, to fit a part or a small nest to a remnant. It is saved as a new file beside the original, when that folder allows it.
+- Otherwise DETEL writes nothing into the machines' folders, and never into KOS or the orders folder. GNEZDO is told which sheets are being cut and which are cut, when an admin connects it.
 
 ## Install
 

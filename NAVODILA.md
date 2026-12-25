@@ -3,7 +3,7 @@
 DETEL je za ljudi ob strojih. Operater laserja ali plazme vidi, kaj čaka na razrez, in potrdi, kaj je izrezano. Operater krivilnega stroja
 odpira risbe in 3D modele ter jih meri. Dela na tablici s prsti ali pisalom, pa tudi na računalniku.
 
-DETEL v mape strojev, v KOS in v mapo z risbami **ničesar ne zapiše**. GNEZDU sporoči samo, katere table se režejo in katere so izrezane.
+DETEL v KOS in v mapo z risbami **ničesar ne zapiše**. V mapo laserja shrani samo program, ki ga zavrtiš; izvirnega ne spremeni nikoli. GNEZDU sporoči samo, katere table se režejo in katere so izrezane.
 
 Namestitev je v [INSTALLATION GUIDE](INSTALLATION%20GUIDE/README.md).
 
@@ -33,8 +33,21 @@ Seznam ob gumbih skriješ in spet pokažeš z gumbom levo zgoraj ob naslovu. Na 
 | **Program NC** | tabla, narisana iz programa: točno to bo stroj rezal. Drsnik gre od reza do reza, zeleno je izrezano, oranžno je naslednje |
 | **Poročilo** | poročilo gnezda z deli, masami in ostankom; lahko ga natisneš. Časov rezanja v programu ni, zato jih ni v poročilu |
 
-**Program je enak razporedu** pomeni, da je v programu vsak kos iz GNEZDA in nič drugega. Kadar DETEL prepozna drugačno število kosov, to napiše. Pri skupnem
-rezu in mikro spojih obrisov kosov ni mogoče ločiti, zato je tam opozorilo pričakovano.
+**Program je enak razporedu** pomeni, da je v programu vsak kos iz GNEZDA in nič drugega. Kadar DETEL prepozna drugačno število kosov, to napiše.
+
+### Zavrti program (laser)
+
+Kadar kos ali majhno gnezdo ne gre na ostanek, kot je narisano, ga lahko zavrtiš.
+
+1. Odpri **Program NC** in pritisni **Zavrti**. Izberi 90°, 180° ali 270° in poglej, kako bo ležalo in koliko prostora potrebuje.
+2. **Shrani:** v mapi stroja nastane nov program, na primer `19_1_R90.CNC`. Izvirni ostane, kot je.
+3. Na stroju naloži zavrteni program. V DETLU začneš in potrdiš isto tablo kot vedno; tako je označena tudi v GNEZDU.
+
+* Zavrti se samo lega kosov, zato je vsak kos izrezan enako kot prej. Rez ostanka je izpuščen, ker velja za prvotno tablo.
+* Če zavrteno ne gre na tablo ali mizo, DETEL to pove in ne shrani ničesar.
+* **Preden prvič režeš zavrten program, preizkusi en majhen kos na odpadku.**
+* Če se izvirni program pozneje spremeni, DETEL opozori, da je zavrteni star. Zavrti ga znova.
+* Zavrtenih programov DETEL ne briše. Ko umakneš izvirnega, umakni tudi tega z `_R90`.
 
 ### Začetek in konec reza
 
@@ -122,6 +135,7 @@ Meni odpre gumb **DETEL** levo zgoraj.
 ### Samo za skrbnika
 
 * **Stroji in mape:** dodaj ali uredi stroje in vsakemu izberi mapo s programi NC. Spodaj je mapa z naročili in risbami.
+* **Miza stroja:** pri laserju vpiši, kako velika je. Program se zavrti samo, če gre nanjo.
 * **Naloge iz GNEZDA:** v GNEZDU pri stroju vklopi zapis datoteke naloge (*Settings → Machines → Folders → Also write a job file*) in nalogo znova shrani. Iz nje DETEL
   izve naročila, ponovitve in razpored. Za plazmo je to edini vir imen delov.
 * **Povezave:**
@@ -135,7 +149,7 @@ Meni odpre gumb **DETEL** levo zgoraj.
 | Pravice | |
 |---|---|
 | **Samo ogled** | vidi vse, spremeni nič |
-| **Operater** | potrjuje razrez in krivljenje, prijavlja slabe kose, shranjuje mere |
+| **Operater** | potrjuje razrez in krivljenje, zavrti program za laser, prijavlja slabe kose, shranjuje mere |
 | **Skrbnik** | vse, tudi stroji, mape in uporabniki |
 
 ## Če kaj ne dela
@@ -147,5 +161,6 @@ Meni odpre gumb **DETEL** levo zgoraj.
 | Potrjena tabla spet čaka | V mapo je prišel drug program z istim imenom |
 | Ni pozicij *Za krivljenje* | Table morajo biti potrjene kot izrezane. Vse ostalo je pod *Vse* |
 | Tabla v GNEZDU ni označena | Nastavitve → Povezave → GNEZDO: tam piše, kaj čaka in katerih programov GNEZDO ne pozna |
+| Zavrtenega programa ni mogoče shraniti | Mapa laserja je povezana samo za branje. Skrbnik znova zažene `detel-mapa.sh laser` in dovoli shranjevanje |
 | Risbe ni | V mapi `RISBE` naročila mora biti datoteka, ki se začne s številko risbe |
 | Ni povezave s strežnikom | DETEL poskuša sam. Kar je potrjeno, je shranjeno |

@@ -9,7 +9,7 @@ using Npgsql;
 namespace Detel.Api;
 
 /// <summary>
-/// The NC programs in the folders of the cutting machines. DETEL only ever reads there. Each folder is looked at every few seconds
+/// The NC programs in the folders of the cutting machines. DETEL only reads there; the one thing it saves is a program turned by 90 degrees (Turn.cs). Each folder is looked at every few seconds
 /// (a folder on another server does not tell when something changes); a program is read once, and again when it changed.
 /// What is on a sheet comes from the program itself and, when GNEZDO writes its job files, from those: they also know the
 /// orders, and the part names of programs that have none in them.
@@ -18,8 +18,10 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
 {
     /// <summary>A part on a sheet: its name, how many of it, and its order when a job file says.</summary>
     public sealed record Piece(string Name, int N, string? Order);
+    /// <summary>The same program turned, for the same sheet, as a file beside it. Ok: it was made from the program as it is now.</summary>
+    public sealed record Turned(int Deg, string File, DateTime At, bool Ok);
     /// <summary>One program, that is one sheet. Times: how many sheets are cut with it. Nest: a job file knows the layout. Gid: the job's id in GNEZDO.</summary>
-    public sealed record Prog(string File, string Job, int No, DateTime At, long Size, string Hash, string Mat, double T, double W, double H, int Times, bool Nest, IReadOnlyList<Piece> Parts, string? Gid = null);
+    public sealed record Prog(string File, string Job, int No, DateTime At, long Size, string Hash, string Mat, double T, double W, double H, int Times, bool Nest, IReadOnlyList<Piece> Parts, string? Gid = null, IReadOnlyList<Turned>? Turns = null);
     public sealed record Folder(string? Error, IReadOnlyList<Prog> List);
     private sealed record Read(string Hash, string Mat, double T, double W, double H, IReadOnlyList<Piece> Parts);
     private sealed record JobSheet(string Path, string JobKey, int No, string Mat, double T, double W, double H, int Times, IReadOnlyList<Piece> Parts, string? Gid);
@@ -79,7 +81,7 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
     }
 
     private static bool Same(IReadOnlyList<Prog> a, IReadOnlyList<Prog> b) =>
-        a.Count == b.Count && a.Zip(b).All(x => x.First.File == x.Second.File && x.First.Hash == x.Second.Hash && x.First.At == x.Second.At && x.First.Times == x.Second.Times && x.First.Nest == x.Second.Nest && x.First.Gid == x.Second.Gid && x.First.Parts.SequenceEqual(x.Second.Parts));
+        a.Count == b.Count && a.Zip(b).All(x => x.First.File == x.Second.File && x.First.Hash == x.Second.Hash && x.First.At == x.Second.At && x.First.Times == x.Second.Times && x.First.Nest == x.Second.Nest && x.First.Gid == x.Second.Gid && (x.First.Turns ?? []).SequenceEqual(x.Second.Turns ?? []) && x.First.Parts.SequenceEqual(x.Second.Parts));
 
     // ---- a folder ------------------------------------------------------------------------------------------------
     public static HashSet<string> Extensions(string ext) => ext.Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => "." + x.TrimStart('.', '*')).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -91,14 +93,24 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
         var files = new DirectoryInfo(m.Dir).EnumerateFiles("*", Flat).Where(f => ext.Contains(f.Extension) && !f.Name.StartsWith('.') && f.Length > 0).OrderByDescending(f => f.LastWriteTimeUtc).Take(Most).ToList();
         var jobs = JobFiles(m.JobDir.Length > 0 ? m.JobDir : m.Dir);
         var list = new List<Prog>(files.Count);
+        // 19_1_R90 is no sheet of its own while 19_1 is there: it is the same sheet, turned
+        var byName = new Dictionary<string, FileInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in files) byName.TryAdd(f.Name, f);
+        var turned = new Dictionary<string, List<(FileInfo F, int Deg)>>(StringComparer.OrdinalIgnoreCase);
         foreach (var f in files)
+            if (Turn.Of(Path.GetFileNameWithoutExtension(f.Name)) is { Deg: > 0 } t && byName.TryGetValue(t.Stem + f.Extension, out var of))
+                if (turned.TryGetValue(of.Name, out var l)) l.Add((f, t.Deg)); else turned[of.Name] = [(f, t.Deg)];
+        var second = turned.Values.SelectMany(l => l).Select(x => x.F.Name).ToHashSet();
+        foreach (var f in files.Where(f => !second.Contains(f.Name)))
         {
             Read r;
             try { r = ReadOnce(f); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }   // still being written, or held open: at the next round
-            var (job, no) = NameOf(Path.GetFileNameWithoutExtension(f.Name));
+            var (stem, deg) = Turn.Of(Path.GetFileNameWithoutExtension(f.Name));   // turned, and the program it was made from is gone: its layout is not the one GNEZDO knows
+            var (job, no) = NameOf(stem);
             var n = jobs.GetValueOrDefault(Key(job) + "|" + no);
-            list.Add(new Prog(f.Name, job, no, f.LastWriteTimeUtc, f.Length, r.Hash, r.Mat.Length > 0 ? r.Mat : n?.Mat ?? "", r.T > 0 ? r.T : n?.T ?? 0, r.W > 0 ? r.W : n?.W ?? 0, r.H > 0 ? r.H : n?.H ?? 0, n?.Times ?? 1, n is not null, n is { Parts.Count: > 0 } ? n.Parts : r.Parts, n?.Gid));
+            list.Add(new Prog(f.Name, job, no, f.LastWriteTimeUtc, f.Length, r.Hash, r.Mat.Length > 0 ? r.Mat : n?.Mat ?? "", r.T > 0 ? r.T : n?.T ?? 0, r.W > 0 ? r.W : n?.W ?? 0, r.H > 0 ? r.H : n?.H ?? 0, n?.Times ?? 1, n is not null && deg == 0, n is { Parts.Count: > 0 } ? n.Parts : r.Parts, n?.Gid,
+                turned.GetValueOrDefault(f.Name)?.Select(x => new Turned(x.Deg, x.F.Name, x.F.LastWriteTimeUtc, IsTurned(f, x.F, x.Deg))).OrderBy(x => x.Deg).ToList()));
         }
         return new Folder(null, list.OrderBy(p => p.File, StringComparer.OrdinalIgnoreCase).ToList());
     }
@@ -110,6 +122,16 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
         (WithLine().Match(stem) is { Success: true } a ? a : WithP().Match(stem)) is { Success: true } m ? (m.Groups["j"].Value, int.Parse(m.Groups["n"].Value, CultureInfo.InvariantCulture)) : (stem, 1);
     /// <summary>Some controls allow only letters and digits in a name, so jobs are compared by those.</summary>
     private static string Key(string job) => string.Concat(job.Where(char.IsLetterOrDigit)).ToUpperInvariant();
+
+    private readonly ConcurrentDictionary<string, bool> _turned = [];
+    private bool IsTurned(FileInfo program, FileInfo turned, int deg)
+    {
+        var k = $"{program.FullName}|{program.Length}|{program.LastWriteTimeUtc.Ticks}|{turned.Name}|{turned.Length}|{turned.LastWriteTimeUtc.Ticks}";
+        if (_turned.TryGetValue(k, out var had)) return had;
+        if (_turned.Count > 5000) _turned.Clear();
+        try { return _turned[k] = program.Length <= Biggest && turned.Length <= Biggest && Turn.Is(Encoding.Latin1.GetString(File.ReadAllBytes(turned.FullName)), Encoding.Latin1.GetString(File.ReadAllBytes(program.FullName)), deg); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }   // still being written: asked again
+    }
 
     // ---- a program -----------------------------------------------------------------------------------------------
     private Read ReadOnce(FileInfo f)
@@ -217,10 +239,19 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
         };
     }
 
-    /// <summary>A program's text and, when known, its layout. Only a file that is in the machine's list can be opened.</summary>
-    public async Task<object> Open(Machines.Machine m, string? file, CancellationToken ct)
+    /// <summary>A program as it lies in the folder, each byte a character, so that it can be written again unchanged.</summary>
+    public async Task<string> Raw(Machines.Machine m, Prog p, CancellationToken ct)
+    {
+        if (p.Size > Biggest) throw new Refused("programBig");
+        try { return Encoding.Latin1.GetString(await File.ReadAllBytesAsync(Path.Combine(m.Dir, p.File), ct)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new Refused("programGone", null, 404); }
+    }
+
+    /// <summary>A program's text and, when known, its layout. Only a file that is in the machine's list can be opened. deg: not 0: the program turned, when there is one.</summary>
+    public async Task<object> Open(Machines.Machine m, string? file, int deg, CancellationToken ct)
     {
         var p = Find(m.Id, file ?? "") ?? throw new Refused("programGone", null, 404);
+        if (deg != 0) return p.Turns?.FirstOrDefault(t => t.Deg == deg) is { } t ? new { text = Text(Encoding.Latin1.GetBytes(await Raw(m, p with { File = t.File }, ct))), nest = (object?)null } : throw new Refused("programGone", null, 404);
         if (p.Size > Biggest) throw new Refused("programBig");
         try
         {

@@ -1,5 +1,6 @@
 #!/bin/bash
-# A folder on another server (Windows or a NAS): connects it to this server, for reading only, so that DETEL can read it.
+# A folder on another server (Windows or a NAS): connects it to this server, so that DETEL can read it. For reading only, unless
+# you allow for the folder of a laser that DETEL saves programs turned by 90 degrees there.
 #
 #   sudo bash folder.sh risbe      the folder with the orders and their drawings -> /mnt/narocila. KOS and SOVA use the same
 #                                  one: when it is connected already, DETEL uses that.
@@ -7,9 +8,9 @@
 #                                  also for the folder with GNEZDO's job files.
 #
 # Asks for the path, a user and a password; safe to run again, e.g. after a password change.
-# Needs a user of that server who may READ the folder; best one of its own, not an administrator.
+# Needs a user of that server who may READ the folder (for turned programs also change it); best one of its own, not an administrator.
 #
-# For scripts: DETEL_SHARE='\\server\share\folder' DETEL_SMB_USER=... DETEL_SMB_PASSWORD=...
+# For scripts: DETEL_SHARE='\\server\share\folder' DETEL_SMB_USER=... DETEL_SMB_PASSWORD=...   DETEL_WRITE=1: may save turned programs
 set -euo pipefail
 
 NAME=${1:-}
@@ -70,9 +71,10 @@ use_it() {
 }
 
 if [ -z "${DETEL_SHARE:-}" ] && awk -v m=$MP '$1 !~ /^#/ && $2 == m {f=1} END {exit !f}' /etc/fstab && filled env; then
-  echo "Mapa $MP je že povezana:  $(awk -v m=$MP '$1 !~ /^#/ && $2 == m {print $1; exit}' /etc/fstab | sed 's/\\040/ /g')"
+  HAS="samo za branje"; if awk -v m=$MP '$1 !~ /^#/ && $2 == m {print $4}' /etc/fstab | grep -qE '(^|,)rw(,|$)'; then HAS="tudi za shranjevanje zavrtenih programov"; fi
+  echo "Mapa $MP je že povezana ($HAS):  $(awk -v m=$MP '$1 !~ /^#/ && $2 == m {print $1; exit}' /etc/fstab | sed 's/\\040/ /g')"
   if look $MP; then
-    read -rp "Uporabim to? Enter = da, n = povežem drugo: " A
+    read -rp "Uporabim to? Enter = da, n = povežem znova ali drugače: " A
     if [ "${A,,}" != n ]; then use_it; exit 0; fi
   fi
 fi
@@ -99,6 +101,12 @@ if ! getent ahostsv4 "$HOST" >/dev/null; then
   if ! getent ahostsv4 "${IP:-?}" >/dev/null; then echo "Tudi »${IP:-}« ne najdem. Nič ni spremenjeno."; exit 1; fi
   SHARE=$IP/${SHARE#*/}
 fi
+WRITE=${DETEL_WRITE:-}
+if [ -z "$WRITE" ] && [ -z "${DETEL_SHARE:-}" ] && [ "$NAME" != risbe ]; then
+  echo "Za laser lahko DETEL program zavrti za 90° in ga shrani v to mapo kot novo datoteko. Izvirnega ne spremeni."
+  read -rp "Ali sme shranjevati v to mapo? d = da, Enter = ne, samo za branje: " A; if [[ "${A,,}" == d* ]]; then WRITE=1; fi
+fi
+if [ "$WRITE" != 1 ] || [ "$NAME" = risbe ]; then WRITE=""; fi
 [ -n "$WUSER" ] || read -rp "Uporabnik, ki sme brati to mapo (tudi DOMENA\\uporabnik): " WUSER
 if [ -z "$WPW" ]; then read -rsp "Njegovo geslo (se ne izpiše): " WPW; echo; fi
 WDOM=""; if [[ "$WUSER" == *\\* ]]; then WDOM=${WUSER%%\\*}; WUSER=${WUSER#*\\}; fi
@@ -106,7 +114,8 @@ WDOM=""; if [[ "$WUSER" == *\\* ]]; then WDOM=${WUSER%%\\*}; WUSER=${WUSER#*\\};
 
 step "3/4 Preizkus"
 # everybody on this server may read it (KOS too), nobody can write: the connection itself is read-only
-OPTS="ro,uid=detel,gid=detel,file_mode=0444,dir_mode=0555,iocharset=utf8,soft,echo_interval=10,nosuid,nodev,noexec"
+MODE="ro,uid=detel,gid=detel,file_mode=0444,dir_mode=0555"; [ -z "$WRITE" ] || MODE="rw,uid=detel,gid=detel,file_mode=0644,dir_mode=0755"   # then only DETEL can
+OPTS="$MODE,iocharset=utf8,soft,echo_interval=10,nosuid,nodev,noexec"
 # newer kernels remember what is in a folder and may not see a new program for a long time: for a machine the server is asked each time
 [ "$NAME" = risbe ] || OPTS="$OPTS,nohandlecache,actimeo=1"
 VER=""
@@ -125,8 +134,16 @@ if [ -z "$VER" ]; then
   esac
   echo "Nič ni spremenjeno."; exit 1
 fi
-echo "povezano (SMB $VER), samo za branje"
+echo "povezano (SMB $VER)$([ -n "$WRITE" ] || echo ", samo za branje")"
 if ! look "$T/m"; then echo "Povezava dela, a to ni prava mapa ali pa jo $WUSER ne sme brati. Nič ni spremenjeno."; exit 1; fi
+if [ -n "$WRITE" ]; then
+  P=$T/m/.detel-preizkus-$$
+  if ! runuser -u detel -- timeout 40 sh -c 'echo x > "$1" && mv "$1" "$1.2" && rm "$1.2"' sh "$P" 2>"$T/err"; then
+    rm -f "$P" "$P.2" 2>/dev/null || true
+    echo "Povezava dela, a $WUSER v tej mapi ne sme spreminjati. Na strežniku mu to dovoli ali izberi samo branje. Nič ni spremenjeno."; exit 1
+  fi
+  echo "DETEL sme shranjevati zavrtene programe"
+fi
 umount "$T/m"
 
 step "4/4 Stalna povezava"

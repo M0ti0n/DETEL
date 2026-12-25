@@ -220,11 +220,11 @@ function Machines() {
 }
 
 function MachineForm({ m, done }: { m?: MachineSet; done: () => void }) {
-  const { t, ask, say, fail, open, close } = useDetel(), [v, setV] = useState({ name: m?.name ?? "", kind: m?.kind ?? ("laser" as Kind), dir: m?.dir ?? "", jobDir: m?.jobDir ?? "", ext: m?.ext ?? "nc cnc ncp", days: String(m?.days ?? 60), auto: m?.auto ?? true }), [busy, setBusy] = useState(false);
+  const { t, ask, say, fail, open, close } = useDetel(), [v, setV] = useState({ name: m?.name ?? "", kind: m?.kind ?? ("laser" as Kind), dir: m?.dir ?? "", jobDir: m?.jobDir ?? "", ext: m?.ext ?? "nc cnc ncp", days: String(m?.days ?? 60), auto: m?.auto ?? true, tableW: String(m?.tableW ?? 3000), tableH: String(m?.tableH ?? 1500) }), [busy, setBusy] = useState(false);
   const put = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p })), cuts = v.kind !== "bend";
   const save = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true);
-    try { const r = await api<Found>(m ? "PUT" : "POST", `/machines${m ? `/${m.id}` : ""}`, { ...v, days: Math.max(1, Math.round(+v.days) || 60) }); say(cuts && v.dir ? t("machineFound", { n: r.programs, j: r.jobs }) : t("saved")); done(); } catch (x) { fail(x); setBusy(false); }
+    try { const r = await api<Found>(m ? "PUT" : "POST", `/machines${m ? `/${m.id}` : ""}`, { ...v, days: Math.max(1, Math.round(+v.days) || 60), tableW: Math.max(0, Math.round(+v.tableW) || 0), tableH: Math.max(0, Math.round(+v.tableH) || 0) }); say(cuts && v.dir ? t("machineFound", { n: r.programs, j: r.jobs }) : t("saved")); done(); } catch (x) { fail(x); setBusy(false); }
   };
   const dir = (k: "dir" | "jobDir", hint: Key) => <label className="w">{t(k === "dir" ? "dir" : "jobDir")}<span className="f"><input aria-label={t(k === "dir" ? "dir" : "jobDir")} value={v[k]} placeholder="/mnt/detel/laser" onChange={(e) => put({ [k]: e.target.value })} /><button type="button" className="btn" onClick={() => open(<Folders at={v[k]} take={(p) => { put({ [k]: p }); close(); }} />)}><Icon n="folder" />{t("browse")}</button></span><small>{t(hint)}</small></label>;
   return (
@@ -233,6 +233,7 @@ function MachineForm({ m, done }: { m?: MachineSet; done: () => void }) {
       <label>{t("kind")}<select value={v.kind} onChange={(e) => put({ kind: e.target.value as Kind })}>{KINDS.map((k) => <option key={k} value={k}>{t(`k.${k}`)}</option>)}</select></label>
       {cuts ? <>{dir("dir", "dirHint")}{dir("jobDir", "jobDirHint")}
         <label>{t("ext")}<input value={v.ext} onChange={(e) => put({ ext: e.target.value })} /><small>{t("extHint")}</small></label><label>{t("days")}<input type="number" min={1} max={3650} value={v.days} onChange={(e) => put({ days: e.target.value })} /><small>{t("daysHint")}</small></label>
+        {v.kind === "laser" && <><label>{t("tableW")}<input type="number" min={0} max={100000} value={v.tableW} onChange={(e) => put({ tableW: e.target.value })} /></label><label>{t("tableH")}<input type="number" min={0} max={100000} value={v.tableH} onChange={(e) => put({ tableH: e.target.value })} /></label><p className="w sm">{t("tableHint")}</p></>}
         <label className="w ckb"><input type="checkbox" checked={v.auto} onChange={(e) => put({ auto: e.target.checked })} /><span>{t("auto")}<small>{t("autoHint")}</small></span></label></> : <p className="w sm">{t("bendHint")}</p>}
       <div className="w two"><button className="btn main" disabled={busy}>{t("save")}</button><button type="button" className="btn" onClick={done}>{t("cancel")}</button>{m && <button type="button" className="btn bad" onClick={() => ask(t("removeMachineQ", { n: m.name }), t("removeMachineT"), [{ t: t("remove"), icon: "x", run: () => { api("DELETE", `/machines/${m.id}`).then(done).catch(fail); } }])}>{t("remove")}</button>}</div>
     </form>

@@ -86,6 +86,7 @@ public static class Program
         app.MapAuth();
         Machines.MapMachines(app);
         Work.MapWork(app);
+        Turn.MapTurn(app);
         Kos.MapKos(app);
         Bend.MapBend(app);
         Gnezdo.MapGnezdo(app);

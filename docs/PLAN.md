@@ -7,7 +7,7 @@
 - **The list** is text only: jobs with their sheets (21_1, 21_2), or drawing numbers. It folds away. Search by job, by part, by order.
 - **What a sheet looks like comes from the NC program.** GNEZDO's job file (Settings → Machines → Folders → *Also write a job file*) adds part names,
   orders, repeats and the layout. Without it a plasma program has no part names.
-- **Confirmations are kept in DETEL's own database.** Nothing is written to KOS or the machines' folders. GNEZDO is told which sheets are being cut and
+- **Confirmations are kept in DETEL's own database.** Nothing of them is written to KOS or the machines' folders. GNEZDO is told which sheets are being cut and
   which are cut, by the program's name and the job's id from the job file. The operator never waits for GNEZDO.
 - **Start and end of cutting are two things.** A sheet can take hours. From the start it must not be changed in GNEZDO; its parts are there only at the end, so
   only then does it count as cut (press brake, SOVA later). A sheet that was begun stays locked while it is on hold.
@@ -17,6 +17,9 @@
   thickness from several orders are bent together so that the tool stays. Which positions are bent at all nobody writes down in KOS, so all plates are
   listed until somebody marks a position as never bent; that counts for the drawing in every order.
 - The thickness is that of the cut sheet; before cutting, that of the plate in KOS.
+- **A laser program can be turned by 90°, 180° or 270°** (the owner's decision). Only the placements of the parts change (`G980`), the remnant cut is left out, and
+  it is refused when the result does not fit the turned sheet or the table. It is a new file beside the original (`19_1_R90.CNC`). DETEL shows it as the same
+  sheet, so confirming it marks the original in GNEZDO, which does not know the turned file. Operators and admins may do it, viewers not. Not once the cut has begun.
 - **Unusable parts** are seen by SOVA and by an AI agent that makes reports. Both only read, with a key.
 - When the program does not say the order and several orders have the drawing, the order of an unusable part is not guessed.
 - **Another program under the same name starts again as waiting.** The program's content decides, not its date.

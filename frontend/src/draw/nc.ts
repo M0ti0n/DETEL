@@ -1,6 +1,7 @@
 // The NC program, read as the machine reads it, by the same rules as GNEZDO's NC view: a laser program places part subprograms
 // (G980, beam on with M98 P803x, off with G65 P8041), a plasma program is one incremental path (M07 on, M09 off).
 // Each time the beam goes on is one cut, in the order they are cut. IF and GOTO are not followed.
+import { faces, inside, type Face } from "./faces";
 export type P2 = [number, number];
 export type CutKind = "cut" | "mark" | "rest";
 interface Place { no: number; name: string; rest: boolean }
@@ -12,8 +13,6 @@ export interface Nc { lines: string[]; cuts: Cut[]; parts: NcPart[]; w: number; 
 const rad = Math.PI / 180, far = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const areaOf = (q: P2[]) => Math.abs(q.reduce((s, p, i) => { const r = q[(i + 1) % q.length]; return s + p[0] * r[1] - r[0] * p[1]; }, 0) / 2);
 export const lengthOf = (q: P2[]) => q.reduce((s, p, i) => (i ? s + far(p, q[i - 1]) : 0), 0);
-const boxOf = (q: P2[]): [number, number, number, number] => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (const [x, y] of q) { if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; } return [a, b, c, d]; };
-const inside = (p: P2, q: P2[]) => { let r = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > p[1]) !== (q[j][1] > p[1]) && p[0] < ((q[j][0] - q[i][0]) * (p[1] - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) r = !r; return r; };
 
 type Word = [string, number];
 function words(line: string): Word[] {
@@ -106,30 +105,21 @@ export function readNc(text: string, size?: { w: number; h: number }): Nc {
   return { lines: L, cuts, parts: partsOf(cuts), w: W, h: H, known };
 }
 
-/** Closed cuts are outlines and holes: where a path meets itself, without its lead-in and lead-out. */
+/** The parts: areas closed in by cuts (faces.ts), each with its holes, its name and the cut that finishes it. */
 function partsOf(cuts: Cut[]): NcPart[] {
-  interface Loop { c: Cut; i: number; q: P2[]; a: number; box: [number, number, number, number]; deep: number; part: NcPart }
-  const loops: Loop[] = [], parts: NcPart[] = [];
-  cuts.forEach((c, i) => {
-    if (c.place?.rest) c.kind = "rest";
-    if (c.kind !== "cut") return;
-    const p = c.pts, n = p.length;
-    let best: [number, number] | null = null, gap = 1e9, near: [number, number] | null = null;
-    for (let a = 0; a < Math.min(n - 3, 40); a++) for (let b = n - 1; b > Math.max(a + 2, n - 60); b--) { const d = far(p[a], p[b]); if (d < 0.06 && (!best || b - a > best[1] - best[0])) best = [a, b]; if (d < gap) { gap = d; near = [a, b]; } }
-    const b = boxOf(p);
-    if (!best && gap < Math.min(15, Math.max(b[2] - b[0], b[3] - b[1]) / 10)) best = near;
-    if (!best) return;
-    const q = p.slice(best[0], best[1]);
-    if (q.length > 2 && areaOf(q) > 1) loops.push({ c, i, q, a: areaOf(q), box: boxOf(q), deep: 0, part: null! });
-  });
-  loops.sort((a, b) => b.a - a.a);
-  loops.forEach((l, k) => {
-    let up: Loop | null = null;
-    for (let i = k - 1; i >= 0 && !up; i--) { const m = loops[i]; if (l.box[0] >= m.box[0] - 0.01 && l.box[1] >= m.box[1] - 0.01 && l.box[2] <= m.box[2] + 0.01 && l.box[3] <= m.box[3] + 0.01 && inside(l.q[0], m.q)) up = m; }
-    l.deep = up ? up.deep + 1 : 0;
-    if (up && l.deep % 2) { l.part = up.part; l.part.holes.push(l.q); l.c.what = "hole"; }
-    else { l.part = { out: l.q, holes: [], box: l.box, name: l.c.place?.name || "", last: 0 }; parts.push(l.part); l.c.what = "outline"; }
-    l.c.part = l.part; l.part.last = Math.max(l.part.last, l.i);
-  });
-  return parts;
+  for (const c of cuts) if (c.place?.rest) c.kind = "rest";
+  const F = faces(cuts.flatMap((c, tag) => (c.kind === "cut" ? [{ pts: c.pts, tag, place: c.place }] : []))), solid = F.filter((f) => f.depth % 2), parts = new Map<Face, NcPart>();
+  // a program that cuts the borders of several parts is a common cut: its name is no part's name
+  const of = new Map<Place, Set<Face>>(), note = (f: Face, tags: number[]) => { for (const i of tags) { const p = cuts[i].place; if (p) { const l = of.get(p); if (l) l.add(f); else of.set(p, new Set([f])); } } };
+  for (const f of solid) { parts.set(f, { out: f.out, holes: [], box: f.box, name: "", last: Math.max(...f.tags) }); note(f, f.tags); }
+  for (const f of F) {
+    // the smallest part around a hole
+    const up = f.depth % 2 ? f : solid.filter((q) => q.depth === f.depth - 1 && f.at[0] >= q.box[0] && f.at[0] <= q.box[2] && f.at[1] >= q.box[1] && f.at[1] <= q.box[3] && inside(f.at[0], f.at[1], q.out)).sort((a, b) => a.area - b.area)[0];
+    if (!up) continue;
+    const part = parts.get(up)!;
+    if (up !== f) { part.holes.push(f.out); part.last = Math.max(part.last, ...f.tags); note(up, f.tags); }
+    for (const i of f.tags) if (!cuts[i].part || up !== f) { cuts[i].part = part; cuts[i].what = up === f ? "outline" : "hole"; }
+  }
+  for (const [p, l] of of) if (l.size === 1) for (const f of l) parts.get(f)!.name ||= p.name;
+  return [...parts.values()];
 }

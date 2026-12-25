@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type Piece, type Program, type Sheet } from "./api";
+import { api, type Piece, type Program, type Sheet, type Turned } from "./api";
 import { errorText, useDetel, type Choice } from "./ctx";
 import { device, setDevice } from "./device";
 import { tableOf, type Placed, type Table } from "./draw/nest";
@@ -9,6 +9,7 @@ import { clockOf, colorOf, count, keyOf, label, matText, num, partName, pcs, que
 import { Report } from "./Report";
 import { ScrapDialog } from "./Scrap";
 import { Stage, useColor, type At } from "./Stage";
+import { TurnDialog } from "./Turn";
 import type { Ui } from "./main";
 
 export type Src = "nest" | "nc" | "rep";
@@ -16,15 +17,15 @@ const HOLDS = ["noPlate", "badPlate", "fault", "more"] as const;
 
 // ---- the program of a sheet: read once, kept for the last few ----
 const cache = new Map<string, Table>();
-function useTable(s: Sheet | undefined): { table: Table | null; bad: string } {
-  const [r, setR] = useState<{ k: string; table: Table | null; bad: string }>({ k: "", table: null, bad: "" }), k = s ? `${keyOf(s)}|${s.at}|${s.nest}` : "";
+function useTable(s: Sheet | undefined, turned: Turned | undefined): { table: Table | null; bad: string } {
+  const [r, setR] = useState<{ k: string; table: Table | null; bad: string }>({ k: "", table: null, bad: "" }), k = s ? `${keyOf(s)}|${turned ? `${turned.deg}|${turned.at}` : `${s.at}|${s.nest}`}` : "";
   useEffect(() => {
     if (!s) return;
     const had = cache.get(k);
     if (had) { setR({ k, table: had, bad: "" }); return; }
     let off = false;
     setR({ k, table: null, bad: "" });
-    api<Program>("GET", `/program?machine=${s.m}&file=${encodeURIComponent(s.file)}`).then((p) => {
+    api<Program>("GET", `/program?machine=${s.m}&file=${encodeURIComponent(s.file)}${turned ? `&deg=${turned.deg}` : ""}`).then((p) => {
       if (off) return;
       const table = tableOf(p);
       cache.set(k, table); if (cache.size > 12) cache.delete(cache.keys().next().value!);
@@ -45,9 +46,11 @@ const byDrawing = (l: Piece[]) => { const m = new Map<string, Piece[]>(); for (c
 
 /** A cutting machine: the chosen sheet, as its program cuts it. */
 export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui: Ui; set: (u: Partial<Ui>) => void; next: () => void; menu: React.ReactNode; see: (no: string) => void }) {
-  const d = useDetel(), { t, act, ask, open, can, ix } = d, col = useColor(), { table, bad } = useTable(s);
-  const [steps, setSteps] = useState<Record<string, number>>({}), [code, setCode] = useState(false), [play, setPlay] = useState(false), [lock, setLock] = useState(false), src = ui.src;
-  const k = s ? keyOf(s) : "", n = table?.nc.cuts.length ?? 0, step = Math.min(steps[k] ?? s?.step ?? 0, table ? n : Infinity), may = can && !(device.lock && device.home && s && device.home !== s.m);
+  const d = useDetel(), { t, act, ask, open, can, ix } = d, col = useColor(), src = ui.src, k = s ? keyOf(s) : "";
+  // the program as it is, or turned
+  const [degs, setDegs] = useState<Record<string, number>>({}), turned = src === "nc" && !s?.gone ? s?.turns.find((x) => x.deg === degs[k]) : undefined, { table, bad } = useTable(s, turned);
+  const [steps, setSteps] = useState<Record<string, number>>({}), [code, setCode] = useState(false), [play, setPlay] = useState(false), [lock, setLock] = useState(false);
+  const n = table?.nc.cuts.length ?? 0, step = Math.min(steps[k] ?? s?.step ?? 0, table ? n : Infinity), may = can && !(device.lock && device.home && s && device.home !== s.m);
   const move = useCallback((f: (x: number) => number) => setSteps((x) => ({ ...x, [k]: Math.max(0, Math.min(n, f(x[k] ?? s?.step ?? 0))) })), [k, n, s?.step]);
   const [, tick] = useState(0), [names, setNames] = useState(device.names);
   useEffect(() => { if (s?.state !== "run") return; const h = setInterval(() => tick((x) => x + 1), 20000); return () => clearInterval(h); }, [s?.state, k]);
@@ -123,7 +126,7 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
       g.strokeStyle = on ? "#f2b705" : "#10202699"; g.lineWidth = u * (on ? 4 : 1); g.stroke(p.path);
       words(g, v, p, "#fff");
     }
-    // parts that share a cut, or hang on micro joints, are not outlines of their own: then at least the cuts are shown
+    // no part found, as in a program with nothing but open cuts: then at least the cuts are shown
     if (!T.placed.length) for (const c of T.nc.cuts) { line(g, c); g.strokeStyle = col("ink"); g.lineWidth = u * 1.4; g.stroke(); }
   }
   /** as the program cuts it: every cut with its leads, in order; green is cut, orange is next */
@@ -163,7 +166,7 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
           : <>{s.state === "run" ? <button className="btn go" disabled={lock} onClick={() => void cut()}><Icon n="ok" />{t("isCut")}</button> : <button className="btn go start" disabled={lock} onClick={() => void start()}><Icon n="play" />{t(s.runS > 0 || s.step !== null ? "goOn" : "begin")}</button>}<button className="btn sq" aria-label={t("more")} onClick={more}><Icon n="more" /></button></>)}
       </header>
       {src === "rep" && table ? <section id="stage"><Report s={s} T={table} see={see} /></section>
-        : <Stage id={k + (src === "nc" ? "n" : "")} w={table ? (src === "nc" ? table.nc.w : table.w) : 0} h={table ? (src === "nc" ? table.nc.h : table.h) : 0} paint={paint} tap={tap}>
+        : <Stage id={k + (src === "nc" ? `n${turned?.deg ?? ""}` : "")} w={table ? (src === "nc" ? table.nc.w : table.w) : 0} h={table ? (src === "nc" ? table.nc.h : table.h) : 0} paint={paint} tap={tap}>
           {bad && <p className="empty over">{bad}</p>}{!table && !bad && <p className="empty over">{t("readingProgram")}</p>}
           {src === "nc" && code && nc && <Code lines={nc.lines} at={c ? c.line : nc.lines.length - 1} />}
         </Stage>}
@@ -171,6 +174,9 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
         <div className="seg" role="group" aria-label={t("show")}>{(["nest", "nc", "rep"] as const).map((x) => <button key={x} aria-pressed={src === x} onClick={() => set({ src: x })}>{t(`src.${x}`)}</button>)}</div>
         {src !== "rep" && table && table.placed.some((x) => x.name) && <button className="btn" aria-pressed={names} onClick={() => { setDevice({ names: !names }); setNames(!names); }}><Icon n="tag" />{t("names")}</button>}
         {src === "nc" && nc && <button className="btn" aria-pressed={code} onClick={() => setCode(!code)}><Icon n="code" />{t("code")}</button>}
+        {src === "nc" && !s.gone && s.turns.length > 0 && <div className="seg" role="group" aria-label={t("turnWhich")}>{[0, ...s.turns.map((x) => x.deg)].map((x) => <button key={x} aria-pressed={(turned?.deg ?? 0) === x} onClick={() => { setPlay(false); setDegs((o) => ({ ...o, [k]: x })); }}>{x ? `${x}°` : t("turnNone")}</button>)}</div>}
+        {src === "nc" && may && !s.gone && (s.state === "wait" || s.state === "hold") && table && d.s.machines.find((m) => m.id === s.m)?.kind === "laser" && <button className="btn" onClick={() => open(<TurnDialog s={s} rest={table.nc.cuts.some((x) => x.kind === "rest")} done={(x) => setDegs((o) => ({ ...o, [k]: x }))} />)}><Icon n="rot" />{t("turn")}</button>}
+        {turned && <span className={`pill ${turned.ok ? "cut" : "run"}`}>{t(turned.ok ? "turnLoad" : "turnOld", { f: turned.file })}</span>}
         {src === "rep" && table && <button className="btn" onClick={() => window.print()}><Icon n="print" />{t("print")}</button>}
         {src === "nc" && table && table.same !== null && <span className={`pill ${table.same ? "cut" : "run"}`}>{table.same ? t("sameAsNest") : t("checkNest", { a: table.found, b: table.placed.length })}</span>}
       </div>

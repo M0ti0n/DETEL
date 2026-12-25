@@ -4,7 +4,7 @@ using Npgsql;
 namespace Detel.Api;
 
 /// <summary>What operators do: put a sheet on the machine, on hold, confirm it as cut, report an unusable part, change the order of the
-/// jobs, confirm plates as bent. Every act is one event in the history and can be undone. Nothing is ever written to the machines' folders or to
+/// jobs, confirm plates as bent. Every act is one event in the history and can be undone. Nothing of it is written to the machines' folders or to
 /// KOS; GNEZDO is only told which sheets are cut (Gnezdo.cs).</summary>
 public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnezdo gnezdo)
 {
@@ -227,6 +227,8 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
             {
                 here.Add(p.File);
                 var r = of.GetValueOrDefault((m.Id, p.File));
+                // 19_1 is cut or begun and was taken away, 19_1_R90 was left behind: that is no new sheet
+                if (r is null && Turn.Of(Path.GetFileNameWithoutExtension(p.File)) is { Deg: > 0 } u && of.GetValueOrDefault((m.Id, u.Stem + Path.GetExtension(p.File))) is { } was && (was.State == "cut" || Begun(was.State, was.Done, was.RunS, was.Step))) continue;
                 if (r is not null && r.Hash != p.Hash && !Begun(r.State, r.Done, r.RunS, r.Step)) r = null;
                 if (r is not null || p.At >= old) sheets.Add(new(m.Id, p, r, false));
             }
@@ -245,7 +247,7 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
             machines = machines.Select(m => new { m.Id, m.Name, m.Kind, error = m.Kind == "bend" ? null : programs.Of(m.Id).Error }),
             sheets = (await Floor(c, machines, 90)).Select(s => new
             {
-                s.M, s.P.File, s.P.Job, s.P.No, s.P.At, s.P.Mat, s.P.T, s.P.W, s.P.H, s.P.Times, s.P.Nest, s.P.Parts,
+                s.M, s.P.File, s.P.Job, s.P.No, s.P.At, s.P.Mat, s.P.T, s.P.W, s.P.H, s.P.Times, s.P.Nest, s.P.Parts, turns = s.P.Turns ?? [],
                 state = s.State, done = s.Done, s.R?.Step, s.R?.Steps, s.R?.Why, by = s.R?.By, when = s.R?.At, s.Gone, s.R?.RunAt, runS = s.R?.RunS ?? 0, s.R?.Needs,
             }),
             queue = await c.Rows("SELECT machine_id, job, sort FROM job_order ORDER BY machine_id, sort", r => new { m = r.GetInt64(0), job = r.GetString(1), sort = r.GetInt32(2) }),

@@ -39,6 +39,9 @@ public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live li
                    ELSE s.stands <> t.state END
         """;
 
+    /// <summary>A turned program that is alone in the folder is a sheet by itself; GNEZDO knows it by the name it gave it.</summary>
+    private static string Known(string file) => Turn.Of(Path.GetFileNameWithoutExtension(file)) is { Deg: > 0 } t ? t.Stem + Path.GetExtension(file) : file;
+
     private async Task Tell(CancellationToken ct)
     {
         await using var c = await ds.OpenConnectionAsync(ct);
@@ -56,7 +59,7 @@ public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live li
                 if (x.ToldHash != now.Hash || x.Told == "waiting") { await Keep(x.M, x.File, x.Hash, "cut", x.Gid, null, null); continue; }
                 state = "waiting";
             }
-            var (code, message, seconds) = await Send(url, key, HttpMethod.Put, "/api/v1/sheets/state", new { file = x.File, job = x.Gid, state, by = x.By }, ct);
+            var (code, message, seconds) = await Send(url, key, HttpMethod.Put, "/api/v1/sheets/state", new { file = Known(x.File), job = x.Gid, state, by = x.By }, ct);
             var problem = code switch
             {
                 HttpStatusCode.OK => null,

@@ -1,9 +1,9 @@
 """Answers like GNEZDO's API for other apps, as far as DETEL uses it: which sheets are cut. For tests where the real GNEZDO is not at hand.
 python3 fake_gnezdo.py PORT   (keys: gzcut_test may mark sheets as cut, gz_test only reads)
-It knows the programs of the jobs 21 and 0148 (sample.py). GET /test: what it was told; POST /test {"away": true}: it stops answering properly; {"seconds": 3600}: how long a sheet takes; {"broken": "21_1.CNC"}: it fails at this one only."""
+It knows the programs of the jobs 21 and 0148 (sample.py), and 40_1.CNC. GET /test: what it was told; POST /test {"away": true}: it stops answering properly; {"seconds": 3600}: how long a sheet takes; {"broken": "21_1.CNC"}: it fails at this one only."""
 import json, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-KNOWN = {"21_1.CNC", "21_2.CNC", "0148P1.NCP"}; CUT, CUTTING, CALLS, SET = {}, {}, [], {"away": False, "seconds": None, "broken": None}
+KNOWN = {"21_1.CNC", "21_2.CNC", "0148P1.NCP", "40_1.CNC"}; CUT, CUTTING, CALLS, SET = {}, {}, [], {"away": False, "seconds": None, "broken": None}
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def log_message(self, *a): pass

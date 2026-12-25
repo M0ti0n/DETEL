@@ -25,11 +25,11 @@ Na koncu se izpiše naslov, na primer `http://192.168.1.10:8097`.
 
 ## 3. Mape strojev
 
-DETEL bere programe NC iz mape, v katero jih zapisuje GNEZDO. V njej ne spreminja ničesar.
+DETEL bere programe NC iz mape, v katero jih zapisuje GNEZDO. Obstoječih programov nikoli ne spremeni.
 
 **Mapa je na istem strežniku:** v DETLU odpri *Stroji in mape*, pri stroju *Uredi* in jo izberi. Uporabnik `detel` jo mora smeti brati; map pod `/home` ne vidi.
 
-**Mapa je na drugem strežniku** (Windows ali NAS): najprej jo poveži s skripto. Tam naj bo uporabnik, ki jo sme samo brati.
+**Mapa je na drugem strežniku** (Windows ali NAS): najprej jo poveži s skripto. Tam naj bo uporabnik, ki jo sme brati (za vrtenje programov tudi spreminjati).
 
 ```
 wget -O detel-mapa.sh "https://raw.githubusercontent.com/M0ti0n/DETEL/main/INSTALLATION%20GUIDE/folder.sh"
@@ -45,6 +45,14 @@ sudo bash detel-mapa.sh plazma
 
 Vpraša za pot (na primer `\\streznik\nc\laser`), uporabnika in geslo, povezavo preizkusi in izpiše **DELUJE** z mapo, ki jo vpišeš pri stroju, na primer
 `/mnt/detel/laser`. Če kaj ne gre, pove razlog in ne spremeni ničesar.
+
+**Vrtenje programov na laserju** (neobvezno): DETEL lahko program zavrti za 90° in ga shrani kot novo datoteko zraven izvirnega. Za to mora smeti pisati v mapo
+laserja. Na drugem strežniku: skripta to vpraša; če je mapa že povezana samo za branje, jo zaženi znova, izberi *n* in dovoli shranjevanje. Na istem strežniku
+(zamenjaj pot):
+
+```
+sudo setfacl -m u:detel:rwx /srv/nc/laser
+```
 
 **Naloge iz GNEZDA:** v GNEZDU pri vsakem stroju vklopi *Also write a job file* (*Settings → Machines → Folders*). Mapa z nalogami je lahko ista kot za programe;
 če je druga, jo poveži enako in jo pri stroju vpiši v drugo polje.

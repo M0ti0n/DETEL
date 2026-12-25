@@ -179,6 +179,26 @@ assert tool("get_order", order="N26-0668")[1]["totals"]["bent"] == 1 and tool("g
 for x in S()["scrap"]: do("scrap.delete", id=x["id"])
 call("DELETE", f"/settings/keys/{l[0]['id']}"); key("/api/v1", kk, want=401); ok("other apps and AI agents read the unusable parts, sheets and bending with a key; nothing without one, nothing can be changed")
 
+# ---- a program turned by 90 degrees: the only file DETEL ever writes there
+D = Path(DATA, "laser"); D.chmod(0o777); src = (D / "22_1.CNC").read_bytes(); (D / "40_1.CNC").write_bytes(src); X40 = lambda: next((x for x in S()["sheets"] if x["m"] == L and x["file"] == "40_1.CNC"), None); until(X40, "40_1 is listed"); turn = lambda want=200, who=None, **d: call("POST", "/turn", {"machine": L, "file": "40_1.CNC", "deg": 90, "replace": False, **d}, want, who)
+for d, code in (({"deg": 45}, "badRequest"), ({"file": "21_1.CNC"}, "turnNoFit"), ({"file": "../laser/40_1.CNC"}, "programGone"), ({"machine": P, "file": "0148P1.NCP"}, "turnLaser")): assert turn(404 if code == "programGone" else 400, **d)["code"] == code, d
+assert turn(403, view)["code"] == "viewOnly" and not list(D.glob("*_R*"))
+t = call("GET", f"/turn?machine={L}&file=40_1.CNC&deg=90")["text"]; assert not list(D.glob("*_R*")); assert turn(who=op) == {"file": "40_1_R90.CNC"} and turn(who=op) == {"file": "40_1_R90.CNC"}; r = (D / "40_1_R90.CNC").read_bytes(); assert r.decode() == t
+want = src.replace(b"#708=2000", b"#708=1000").replace(b"#709=1000", b"#709=1500")
+for a_, b_ in ((b"X10 Y540 R0", b"X455 Y196 R90"), (b"X470 Y540 R0", b"X455 Y656 R90"), (b"X10 Y200 R0", b"X795 Y196 R90")): assert a_ in want; want = want.replace(a_, b_)
+assert r == want, r.decode()[:900]; assert (D / "40_1.CNC").read_bytes() == src and not list(D.glob(".detel*"))
+x = X40(); assert [(q_["deg"], q_["file"], q_["ok"]) for q_ in x["turns"]] == [(90, "40_1_R90.CNC", True)], x; assert not any(q_["file"] == "40_1_R90.CNC" for q_ in S()["sheets"]); assert call("GET", f"/program?machine={L}&file=40_1.CNC&deg=90")["text"] == t; call("GET", f"/program?machine={L}&file=40_1.CNC&deg=180", want=404)
+call("PUT", f"/machines/{L}", {"tableH": 1100}); assert turn(400)["code"] == "turnNoFit"; call("PUT", f"/machines/{L}", {"tableH": 1500}); assert next(m for m in call("GET", "/machines") if m["id"] == L)["tableH"] == 1500
+(D / "40_1.CNC").write_bytes(src.replace(b"X10 Y200", b"X20 Y200")); until(lambda: X40()["turns"][0]["ok"] is False, "the turned one is known to be old"); assert turn(400)["code"] == "turnThere"; turn(replace=True); assert X40()["turns"][0]["ok"] and b"X795 Y206 R90" in (D / "40_1_R90.CNC").read_bytes()
+ok("a laser program is turned and saved beside the original; what does not fit, a plasma, a viewer: refused; an old turned one is noticed")
+told = lambda: json.loads(urllib.request.urlopen(GZ + "/test").read()); g_ = call("GET", "/settings/gnezdo")["url"]
+for a_ in ("sheet.run", "sheet.cut"):
+    o_ = next((x for x in S()["sheets"] if x["m"] == L and x["state"] == "run"), None); do(a_, machine=L, file="40_1.CNC", **({"done": 0} if a_ == "sheet.cut" else {"other": "cut"} if o_ else {}))
+    if a_ == "sheet.run": assert turn(400, replace=True)["code"] == "turnBegun"
+if g_: until(lambda: "40_1.CNC" in told()["cut"], "GNEZDO is told about the original")
+(D / "40_1.CNC").unlink(); until(lambda: X40()["gone"], "the original is taken away"); assert not any(q_["file"].startswith("40_1_R") for q_ in S()["sheets"]); (D / "40_1_R90.CNC").unlink()
+ok("cutting the turned program marks the original; what is left behind of it is no new sheet")
+
 # ---- more machines, a backup, signing out
 r = call("POST", "/machines", {"name": "Vodni rez", "kind": "cnc", "dir": DATA + "/plazma", "days": 30}); assert r["programs"] == 2; M = call("GET", "/machines"); assert M[-1]["name"] == "Vodni rez" and M[-1]["ext"] == "nc cnc ncp" and M[-1]["days"] == 30
 call("PUT", "/machines/order", {"ids": [K, L, P, M[-1]["id"]]}); assert [m["id"] for m in S()["machines"]][0] == K; call("DELETE", f"/machines/{M[-1]['id']}"); call("DELETE", f"/machines/{M[-1]['id']}", want=404); assert len(S()["machines"]) == 3; ok("machines are added, put in order and removed")
@@ -187,5 +207,5 @@ u = next(x for x in call("GET", "/users") if x["name"] == "Zaslon"); call("PUT",
 r = urllib.request.Request(B + "/api/do", method="POST", data=b"act=sheet.run", headers={"Content-Type": "application/x-www-form-urlencoded"})
 try: op.open(r); raise SystemExit("a form was taken")
 except urllib.error.HTTPError as e: assert e.code == 415
-now = {f: f.read_bytes() for f in Path(DATA).rglob("*") if f.is_file()}; assert {f: b for f, b in before.items()} == now, set(now) ^ set(before); ok("DETEL wrote nothing into the folders")
+now = {f: f.read_bytes() for f in Path(DATA).rglob("*") if f.is_file()}; assert {f: b for f, b in before.items()} == now, set(now) ^ set(before); ok("DETEL wrote nothing else into the folders")
 print(f"\n{n} steps passed")
