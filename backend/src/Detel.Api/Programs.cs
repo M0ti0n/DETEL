@@ -18,11 +18,11 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
 {
     /// <summary>A part on a sheet: its name, how many of it, and its order when a job file says.</summary>
     public sealed record Piece(string Name, int N, string? Order);
-    /// <summary>One program, that is one sheet. Times: how many sheets are cut with it. Nest: a job file knows the layout.</summary>
-    public sealed record Prog(string File, string Job, int No, DateTime At, long Size, string Hash, string Mat, double T, double W, double H, int Times, bool Nest, IReadOnlyList<Piece> Parts);
+    /// <summary>One program, that is one sheet. Times: how many sheets are cut with it. Nest: a job file knows the layout. Gid: the job's id in GNEZDO.</summary>
+    public sealed record Prog(string File, string Job, int No, DateTime At, long Size, string Hash, string Mat, double T, double W, double H, int Times, bool Nest, IReadOnlyList<Piece> Parts, string? Gid = null);
     public sealed record Folder(string? Error, IReadOnlyList<Prog> List);
     private sealed record Read(string Hash, string Mat, double T, double W, double H, IReadOnlyList<Piece> Parts);
-    private sealed record JobSheet(string Path, string JobKey, int No, string Mat, double T, double W, double H, int Times, IReadOnlyList<Piece> Parts);
+    private sealed record JobSheet(string Path, string JobKey, int No, string Mat, double T, double W, double H, int Times, IReadOnlyList<Piece> Parts, string? Gid);
 
     private const int Most = 3000;
     private const long Biggest = 32 * 1024 * 1024, BiggestJob = 256 * 1024 * 1024;
@@ -78,7 +78,7 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
     }
 
     private static bool Same(IReadOnlyList<Prog> a, IReadOnlyList<Prog> b) =>
-        a.Count == b.Count && a.Zip(b).All(x => x.First.File == x.Second.File && x.First.Hash == x.Second.Hash && x.First.At == x.Second.At && x.First.Times == x.Second.Times && x.First.Nest == x.Second.Nest && x.First.Parts.SequenceEqual(x.Second.Parts));
+        a.Count == b.Count && a.Zip(b).All(x => x.First.File == x.Second.File && x.First.Hash == x.Second.Hash && x.First.At == x.Second.At && x.First.Times == x.Second.Times && x.First.Nest == x.Second.Nest && x.First.Gid == x.Second.Gid && x.First.Parts.SequenceEqual(x.Second.Parts));
 
     // ---- a folder ------------------------------------------------------------------------------------------------
     public static HashSet<string> Extensions(string ext) => ext.Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => "." + x.TrimStart('.', '*')).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -97,7 +97,7 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }   // still being written, or held open: at the next round
             var (job, no) = NameOf(Path.GetFileNameWithoutExtension(f.Name));
             var n = jobs.GetValueOrDefault(Key(job) + "|" + no);
-            list.Add(new Prog(f.Name, job, no, f.LastWriteTimeUtc, f.Length, r.Hash, r.Mat.Length > 0 ? r.Mat : n?.Mat ?? "", r.T > 0 ? r.T : n?.T ?? 0, r.W > 0 ? r.W : n?.W ?? 0, r.H > 0 ? r.H : n?.H ?? 0, n?.Times ?? 1, n is not null, n is { Parts.Count: > 0 } ? n.Parts : r.Parts));
+            list.Add(new Prog(f.Name, job, no, f.LastWriteTimeUtc, f.Length, r.Hash, r.Mat.Length > 0 ? r.Mat : n?.Mat ?? "", r.T > 0 ? r.T : n?.T ?? 0, r.W > 0 ? r.W : n?.W ?? 0, r.H > 0 ? r.H : n?.H ?? 0, n?.Times ?? 1, n is not null, n is { Parts.Count: > 0 } ? n.Parts : r.Parts, n?.Gid));
         }
         return new Folder(null, list.OrderBy(p => p.File, StringComparer.OrdinalIgnoreCase).ToList());
     }
@@ -195,8 +195,9 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
         foreach (var p in L(Get(root, "parts")).Select(x => Get(x, "part")))
             parts[S(Get(p, "id"))] = (Texts.Plain(S(Get(p, "name"))), S(Get(p, "project")) is { Length: > 0 } o ? o : null);
         var job = Key(S(Get(root, "name")));
+        var gid = S(Get(root, "id")) is { Length: > 0 and <= 20 } g ? g : null;
         return Nested(root).Select((s, i) => new JobSheet(path, job, i + 1, S(Get(s, "material")), D(Get(s, "thicknessMm")), D(Get(s, "lengthMm")), D(Get(s, "widthMm")), Math.Clamp((int)D(Get(s, "cutNumber")), 1, 10_000),
-            L(Get(s, "parts")).Select(p => S(Get(p, "partId"))).Where(parts.ContainsKey).GroupBy(id => parts[id]).Select(g => new Piece(g.Key.Name, g.Count(), g.Key.Order)).ToList())).ToList();
+            L(Get(s, "parts")).Select(p => S(Get(p, "partId"))).Where(parts.ContainsKey).GroupBy(id => parts[id]).Select(g => new Piece(g.Key.Name, g.Count(), g.Key.Order)).ToList(), gid)).ToList();
     }
 
     /// <summary>The layout of one sheet as GNEZDO made it: the outlines of its parts and where each stands. Null when no job file knows it.</summary>

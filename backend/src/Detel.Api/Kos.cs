@@ -77,8 +77,8 @@ public sealed class Kos(IHttpClientFactory http, NpgsqlDataSource ds, Live live,
     private static List<JsonElement> Lines(JsonElement e, string n) => List(e, n).ToList() is var l && l.Find(x => x.ValueKind != JsonValueKind.Object) is { ValueKind: not JsonValueKind.Undefined } bad ? throw new Refused("kosAnswer", new { text = Short(bad.GetRawText()) }) : l;
 
     // ---- reading an order ----------------------------------------------------------------------------------------
-    /// <summary>Sheet: something on it is cut from a plate, so it can come to the laser, the plasma and the press brake.</summary>
-    private sealed class Drawing { public required string No { get; init; } public required string Name { get; set; } public required string Parent { get; init; } public decimal Qty { get; set; } public bool Sheet { get; set; } internal long? KosId; }
+    /// <summary>Plates: what on it is cut from a plate (for one piece of the drawing), so it can come to the laser, the plasma and the press brake. Sheet: there is any.</summary>
+    private sealed class Drawing { public required string No { get; init; } public required string Name { get; set; } public required string Parent { get; init; } public decimal Qty { get; set; } public bool Sheet { get; set; } public List<Bend.KosPlate> Plates { get; set; } = []; internal long? KosId; }
     private sealed record Sklop(string Name, List<Drawing> Drawings);
 
     /// <summary>The sklopi of an order with their drawings, in the order KOS has them; below a drawing those of its sub-assemblies.</summary>
@@ -114,7 +114,9 @@ public sealed class Kos(IHttpClientFactory http, NpgsqlDataSource ds, Live live,
             if (!boms.TryGetValue(id.Value, out var b)) boms[id.Value] = b = await Call(k, "get_artikel", new { id = id.Value }, ct);
             if (d.Name.Length == 0) d.Name = S(b, "name");
             var lines = Lines(b, "lines");
-            d.Sheet = lines.Any(l => S(l, "type") == "material" && S(l, "kind") == "B");   // KOS counts plates by their area
+            d.Plates = lines.Where(l => S(l, "type") == "material" && S(l, "kind") == "B")   // KOS counts plates by their area
+                .Select(l => new Bend.KosPlate(S(l, "pos"), S(l, "name"), Bend.Thickness(S(l, "name")), S(l, "mat"), D(l, "qty", d.No) ?? 1, (double)(D(l, "length_mm", d.No) ?? 0), (double)(D(l, "width_mm", d.No) ?? 0))).ToList();
+            d.Sheet = d.Plates.Count > 0;
             foreach (var l in lines.Where(l => S(l, "type") == "sub-assembly"))
                 await Add(to, L(l, "artikel_id"), First(S(l, "drawing_no"), S(l, "artikel_no"), S(l, "name")), S(l, "name"), Times(qty, D(l, "qty", d.No) ?? 1, d.No), d.No, [.. path, id.Value]);
         }

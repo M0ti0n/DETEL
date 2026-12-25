@@ -114,3 +114,10 @@ dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .b
 /* only the report goes on paper */
 @media print{:root{color-scheme:light!important}html,body,#root,#app,#view,#stage,#rep{display:block!important;position:static!important;height:auto!important;overflow:visible!important;padding:0!important;background:#fff!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body:has(#rep) :is(#top,#rail,#list,#head,#src,#strip,#foot,#toast,#veil,#tools){display:none!important}.rp{zoom:.92!important;width:auto;box-shadow:none;padding:0}@page{size:A4;margin:10mm}}
 @media screen{#view:has(#code)>#src{max-width:calc(100% - min(330px,60%) - 20px)}}
+/* the press brake over all orders */
+.job.tg{align-items:center}.job.tg span{flex:1}.job.tg .btn{min-height:40px;padding:2px 12px}
+.br{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px;margin-bottom:6px}.br .dr{margin:0}.br .dr:only-child{grid-column:1/-1}
+.ck{display:grid;place-items:center;width:52px;border:1.5px solid var(--line);border-radius:11px}.ck i{display:grid;place-items:center;width:30px;height:30px;border:2px solid var(--ink2);border-radius:7px}.ck i svg{width:24px;height:24px;stroke-width:3}.br.on .ck{border-color:var(--ok)}.br.on .ck i{background:var(--ok);border-color:var(--ok);color:var(--plate)}
+.bar{position:sticky;bottom:-12px;display:flex;gap:8px;margin:10px -12px -12px;padding:10px 12px;background:var(--plate);border-top:1px solid var(--line)}.bar .btn:first-child{flex:1}
+.bp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.bp b{font:600 20px var(--cond)}.bp small{display:block;font-size:14px;color:var(--ink2)}.bp .stp{margin:0;gap:8px}dialog .bp .stp .btn{width:60px;min-height:54px}.bp output{font-size:30px;min-width:78px}.bp output small{display:inline;font-size:18px}.bp .btn.s{grid-column:1/-1;justify-self:start;width:auto;margin:0;min-height:44px;font-size:15px}.bp em{font-style:normal;color:var(--ink2)}
+#newkey{flex:1;min-width:0;font-family:monospace;font-size:15px}

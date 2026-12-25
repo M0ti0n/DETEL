@@ -4,8 +4,9 @@ using Npgsql;
 namespace Detel.Api;
 
 /// <summary>What operators do: put a sheet on the machine, on hold, confirm it as cut, report an unusable part, change the order of the
-/// jobs. Every act is one event in the history and can be undone. Nothing is ever written to the machines' folders, to GNEZDO or to KOS.</summary>
-public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live)
+/// jobs, confirm plates as bent. Every act is one event in the history and can be undone. Nothing is ever written to the machines' folders or to
+/// KOS; GNEZDO is only told which sheets are cut (Gnezdo.cs).</summary>
+public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnezdo gnezdo)
 {
     public readonly record struct Who(int Id, string Name);
 
@@ -56,12 +57,17 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live)
         {
             machine = Num(p, "machine", 1, long.MaxValue);
             var m = await Machines.One(c, machine);
-            if (m.Kind == "bend") throw new Refused("badRequest");
-            args = act == "job.order" ? await Order(c, machine, p) : await OnSheet(c, who, m, act, p);
+            if (m.Kind == "bend" != act.StartsWith("bend.", StringComparison.Ordinal)) throw new Refused("badRequest");
+            args = act switch
+            {
+                "job.order" => await Order(c, machine, p),
+                "bend.set" or "bend.flat" => await Bend.Act(c, who, act, p, await Bend.Plates(c, await Floor(c))),
+                _ => await OnSheet(c, who, m, act, p),
+            };
         }
         await c.Exec("UPDATE event SET args = $2, machine_id = $3 WHERE id = $1", ev, Json.Of(args), machine);
         await tx.CommitAsync();
-        live.Bump();
+        live.Bump(); gnezdo.Kick();
         return ev;
     }
 
@@ -118,7 +124,9 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live)
             case "scrap.add":
                 string name = Str(p, "part", 300), reason = Str(p, "why", 80);
                 var k = (int)Num(p, "n", 1, 10_000);
+                var before = await Bend.Plates(c, await Floor(c));
                 await c.Exec("INSERT INTO scrap (machine_id, file, name, n, why, user_name) VALUES ($1, $2, $3, $4, $5, $6)", m.Id, Str(p, "file", 300), name, k, reason, who.Name);
+                await Bend.Lost(c, who, before, await Bend.Plates(c, await Floor(c)), k);
                 return new { sheet = s.Label, part = name, n = k, why = reason };
             default: throw new Refused("badRequest");
         }
@@ -136,24 +144,23 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live)
         catch (PostgresException x) when (x.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation) { throw new Refused("undoLater"); }
         await c.Exec("INSERT INTO event (user_id, user_name, act, machine_id, args, undoable) VALUES ($1, $2, 'undo', $3, $4, false)", who.Id, who.Name, e.M, new Json($"{{\"act\":{JsonSerializer.Serialize(e.Act)},\"args\":{e.Args}}}"));
         await tx.CommitAsync();
-        live.Bump();
+        live.Bump(); gnezdo.Kick();
     }
 
     // ---- what everybody sees -------------------------------------------------------------------------------------
-    private sealed record Row(long Machine, string File, string Hash, string State, int Done, int? Step, int? Steps, string? Why, string Info, string By, DateTime At);
+    public sealed record Row(long Machine, string File, string Hash, string State, int Done, int? Step, int? Steps, string? Why, string Info, string By, DateTime At);
 
-    private async Task<object> State(NpgsqlConnection c)
+    /// <summary>A sheet of a cutting machine with what was done with it. Gone: cut, and the program was taken out of the folder since.</summary>
+    public sealed record OnFloor(long M, Programs.Prog P, Row? R, bool Gone) { public int Done => R?.Done ?? 0; public string State => R?.State ?? "wait"; }
+
+    /// <summary>The sheets of all machines: those in the folders, and those that are cut and no longer there.</summary>
+    public async Task<List<OnFloor>> Floor(NpgsqlConnection c, List<Machines.Machine>? all = null)
     {
-        var machines = await Machines.All(c);
+        var machines = all ?? await Machines.All(c);
         var rows = await c.Rows("SELECT machine_id, file, hash, state, done, step, steps, why, info::text, user_name, at FROM sheet WHERE state <> 'cut' OR at > now() - interval '90 days' ORDER BY at DESC LIMIT 5000",
             r => new Row(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4), r.IsDBNull(5) ? null : r.GetInt32(5), r.IsDBNull(6) ? null : r.GetInt32(6), r.Str(7), r.GetString(8), r.GetString(9), r.GetDateTime(10)));
         var of = rows.ToDictionary(r => (r.Machine, r.File));
-        var sheets = new List<object>();
-        object View(long m, Programs.Prog p, Row? r, bool gone) => new
-        {
-            m, p.File, p.Job, p.No, p.At, p.Mat, p.T, p.W, p.H, p.Times, p.Nest, p.Parts,
-            state = r?.State ?? "wait", done = r?.Done ?? 0, r?.Step, r?.Steps, r?.Why, by = r?.By, when = r?.At, gone,
-        };
+        var sheets = new List<OnFloor>();
         foreach (var m in machines.Where(m => m.Kind != "bend"))
         {
             var old = DateTime.UtcNow.AddDays(-m.Days);
@@ -163,16 +170,26 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live)
                 here.Add(p.File);
                 var r = of.GetValueOrDefault((m.Id, p.File));
                 if (r?.Hash != p.Hash) r = null;
-                if (r is not null || p.At >= old) sheets.Add(View(m.Id, p, r, false));
+                if (r is not null || p.At >= old) sheets.Add(new(m.Id, p, r, false));
             }
             // cut, and the program was taken out of the folder since
             foreach (var r in rows.Where(r => r.Machine == m.Id && r.State == "cut" && !here.Contains(r.File)))
-                if (JsonSerializer.Deserialize<Programs.Prog>(r.Info, JsonSerializerOptions.Web) is { } p) sheets.Add(View(m.Id, p, r, true));
+                if (JsonSerializer.Deserialize<Programs.Prog>(r.Info, JsonSerializerOptions.Web) is { } p) sheets.Add(new(m.Id, p, r, true));
         }
+        return sheets;
+    }
+
+    private async Task<object> State(NpgsqlConnection c)
+    {
+        var machines = await Machines.All(c);
         return new
         {
             machines = machines.Select(m => new { m.Id, m.Name, m.Kind, error = m.Kind == "bend" ? null : programs.Of(m.Id).Error }),
-            sheets,
+            sheets = (await Floor(c, machines)).Select(s => new
+            {
+                s.M, s.P.File, s.P.Job, s.P.No, s.P.At, s.P.Mat, s.P.T, s.P.W, s.P.H, s.P.Times, s.P.Nest, s.P.Parts,
+                state = s.State, done = s.Done, s.R?.Step, s.R?.Steps, s.R?.Why, by = s.R?.By, when = s.R?.At, s.Gone,
+            }),
             queue = await c.Rows("SELECT machine_id, job, sort FROM job_order ORDER BY machine_id, sort", r => new { m = r.GetInt64(0), job = r.GetString(1), sort = r.GetInt32(2) }),
             scrap = await c.Rows("SELECT id, machine_id, file, name, n, why, user_name, at FROM scrap WHERE closed_at IS NULL ORDER BY at DESC LIMIT 1000", r => new { id = r.GetInt64(0), m = r.GetInt64(1), file = r.GetString(2), name = r.GetString(3), n = r.GetInt32(4), why = r.GetString(5), by = r.GetString(6), at = r.GetDateTime(7) }),
             orders = await c.One<string>("SELECT count(*) || '-' || coalesce(extract(epoch FROM max(read_at))::text, '') || '-' || coalesce(sum(place), 0) FROM ord"),

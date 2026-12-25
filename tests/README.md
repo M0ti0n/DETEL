@@ -7,10 +7,14 @@
 | `ui_test.py` | a day of work clicked through in Chrome: a tablet, a tablet held upright with fingers, a phone |
 | `folder_test.sh`, `https_test.sh`, `update_test.sh` | the scripts of the installation guide; **only on a throwaway server** |
 
-`api_test.py` and `ui_test.py` need a running DETEL with an **empty** database, the made-up KOS and an empty folder that DETEL can read:
+`api_test.py` and `ui_test.py` need a running DETEL with an **empty** database, the made-up KOS and GNEZDO, and an empty folder that DETEL can read:
 
 ```
 python3 tests/fake_kos.py 8099
+```
+
+```
+python3 tests/fake_gnezdo.py 8098
 ```
 
 ```

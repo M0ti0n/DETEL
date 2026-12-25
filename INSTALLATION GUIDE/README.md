@@ -62,12 +62,23 @@ sudo bash detel-mapa.sh risbe
 **DWG:** če na istem strežniku datoteke DWG že odpira GNEZDO, DETEL uporabi isti pretvornik in ni treba narediti ničesar. Sicer zaženi GNEZDOVO skripto
 [dwg-converter.sh](https://github.com/M0ti0n/GNEZDO/blob/main/INSTALLATION%20GUIDE/dwg-converter.sh).
 
-## 5. Povezava s KOS
+## 5. Povezave
+
+**KOS:** naročila, risbe in pločevine.
 
 1. V KOS odpri *Administracija → AI dostop (MCP)*, ga vklopi in naredi ključ z imenom DETEL.
-2. V DETLU odpri *Nastavitve → Povezava s KOS*, vpiši naslov KOS (na primer `http://192.168.1.11:8080`) in ključ ter klikni *Preveri in shrani*.
+2. V DETLU odpri *Nastavitve → Povezave*, vpiši naslov KOS (na primer `http://192.168.1.11:8080`) in ključ ter klikni *Preveri in shrani*.
 
 Naročila se preberejo v ozadju. Pri velikih strojih prvič traja nekaj minut.
+
+**GNEZDO** (neobvezno): tabla, potrjena v DETLU, je kot izrezana označena tudi v GNEZDU.
+
+1. V GNEZDU odpri *Settings → Administration → Status API keys*, vpiši ime DETEL, obkljukaj *May mark sheets as cut* in naredi ključ. Če te kljukice ni, GNEZDO
+   najprej posodobi.
+2. V DETLU pod *Nastavitve → Povezave → GNEZDO* vpiši naslov GNEZDA in ključ ter klikni *Preveri in shrani*.
+
+**SOVA in AI agent** (neobvezno): bereta slabe kose, table in krivljenje. V DETLU pod *Nastavitve → Povezave → Dostop za SOVO in AI* naredi vsakemu svoj ključ. SOVA
+rabi naslov DETLA, AI agent pa naslov DETLA z `/mcp` na koncu.
 
 ## 6. HTTPS in tablice (priporočeno)
 

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import type { Machine, Order } from "./api";
+import type { Machine, Order, Plate } from "./api";
+import { bentOf } from "./Bend";
 import { useDetel } from "./ctx";
 import { Icon, KIND_ICON } from "./icons";
 import { cutOnes, groups, label, norm, num, partName, pcs, pieces, queue, when, type Mode } from "./logic";
@@ -8,12 +9,14 @@ import type { Ui } from "./main";
 import { drawingOf, type OrderFiles } from "./Drawing";
 
 /** The left side: the search every machine has, and below it the sheets, or the drawings by order and sklop. Only text, no pictures. */
+const SORTS = ["order", "t", "mat"] as const;
 export function Search({ m, ui, set }: { m: Machine; ui: Ui; set: (u: Partial<Ui>) => void }) {
   const { t } = useDetel(), bend = m.kind === "bend", modes: Mode[] = bend ? ["all", "part", "order"] : ["job", "part", "order"];
   return (
     <>
-      <div className="srch"><Icon n="find" /><input type="search" enterKeyHint="search" autoComplete="off" aria-label={t("search")} placeholder={t(bend ? `ph.b.${ui.mode as "all"}` : `ph.${ui.mode as "job"}`)} value={ui.q} onChange={(e) => set({ q: e.target.value, pick: null, glow: null, see: null })} />{ui.q && <button aria-label={t("clearSearch")} onClick={() => set({ q: "", pick: null, glow: null })}><Icon n="x" /></button>}</div>
-      <div className="seg" role="group" aria-label={t("searchBy")}>{modes.map((k) => <button key={k} aria-pressed={ui.mode === k} onClick={() => set({ mode: k, pick: null, glow: null, see: null })}>{t(bend && k === "part" ? "by.drawing" : `by.${k}`)}</button>)}</div>
+      <div className="srch"><Icon n="find" /><input type="search" enterKeyHint="search" autoComplete="off" aria-label={t("search")} placeholder={t(bend && ui.sort !== "order" ? "ph.b.t" : bend ? `ph.b.${ui.mode as "all"}` : `ph.${ui.mode as "job"}`)} value={ui.q} onChange={(e) => set({ q: e.target.value, pick: null, glow: null, see: null })} />{ui.q && <button aria-label={t("clearSearch")} onClick={() => set({ q: "", pick: null, glow: null })}><Icon n="x" /></button>}</div>
+      {bend && <div className="seg" role="group" aria-label={t("sortBy")}>{SORTS.map((k) => <button key={k} aria-pressed={ui.sort === k} onClick={() => set({ sort: k, sel: [], key: "" })}>{t(`sort.${k}`)}</button>)}</div>}
+      {(!bend || ui.sort === "order") && <div className="seg" role="group" aria-label={t("searchBy")}>{modes.map((k) => <button key={k} aria-pressed={ui.mode === k} onClick={() => set({ mode: k, pick: null, glow: null, see: null })}>{t(bend && k === "part" ? "by.drawing" : `by.${k}`)}</button>)}</div>}
     </>
   );
 }
@@ -62,13 +65,13 @@ export function shownDrawings(o: Order[], ui: Ui): { order: Order; sklop: string
   }
   return res;
 }
-export function OrderList({ orders, ui, set, openDrawing, chooseOrder, files }: { orders: Order[]; ui: Ui; set: (u: Partial<Ui>) => void; openDrawing: (o: Order, no: string) => void; chooseOrder: (id: number) => void; files: OrderFiles | null }) {
+export function OrderList({ orders, ui, set, openDrawing, chooseOrder, files, plates }: { plates: Plate[] | null; orders: Order[]; ui: Ui; set: (u: Partial<Ui>) => void; openDrawing: (o: Order, no: string) => void; chooseOrder: (id: number) => void; files: OrderFiles | null }) {
   const { t, s } = useDetel(), q = norm(ui.q), o = orders.find((x) => x.id === ui.ord), G = useMemo(() => shownDrawings(orders, ui), [orders, ui.q, ui.mode, ui.ord, ui.plate]), [most, setMost] = useState(150);   // eslint-disable-line
   if (!s.kos) return <p className="empty">{t("kosNotYet")}</p>;
   if (!orders.length) return <p className="empty">{t("readingKos")}</p>;
   if (ui.mode === "order" && !q) return <><h2>{t("chooseOrder")}</h2>{orders.map((x) => <button key={x.id} className="dr" aria-current={x.id === ui.ord} onClick={() => chooseOrder(x.id)}><b>{x.number}</b><span>{x.name}</span></button>)}</>;
-  const row = (x: Order, d: { no: string; name: string; qty: number; parent: string }, sk: string) => { const p = pieces(s, d.no), is3 = x === o && !!files?.of3[d.no]?.length; return (
-    <button key={sk + d.no} className={`dr${d.parent ? " in" : ""}`} aria-current={ui.ord === x.id && ui.no === d.no} onClick={() => openDrawing(x, d.no)}><b>{d.no}</b><span>{d.name}{d.name && ", "}{pcs(d.qty)}{is3 && <i className="t3">3D</i>}</span>{p && <em className={`pill${p.got >= p.all ? " cut" : ""}`}>{p.got >= p.all ? t("st.cut") : `${num(p.got)} / ${num(p.all)}`}</em>}</button>); };
+  const row = (x: Order, d: { no: string; name: string; qty: number; parent: string }, sk: string) => { const p = pieces(s, d.no), b = bentOf(plates, x.id, d.no), is3 = x === o && !!files?.of3[d.no]?.length; return (
+    <button key={sk + d.no} className={`dr${d.parent ? " in" : ""}`} aria-current={ui.ord === x.id && ui.no === d.no} onClick={() => openDrawing(x, d.no)}><b>{d.no}</b><span>{d.name}{d.name && ", "}{pcs(d.qty)}{is3 && <i className="t3">3D</i>}</span>{b && b.bent > 0 ? <em className={`pill${b.bent >= b.all ? " cut" : ""}`}>{b.bent >= b.all ? t("st.bent") : t("bentSoFar", { a: b.bent, b: b.all })}</em> : p && <em className={`pill${p.got >= p.all ? " cut" : ""}`}>{p.got >= p.all ? t("st.cut") : `${num(p.got)} / ${num(p.all)}`}</em>}</button>); };
   let left = most;
   return (
     <>

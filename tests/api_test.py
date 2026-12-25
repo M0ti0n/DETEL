@@ -1,8 +1,8 @@
-"""The server, step by step. On an EMPTY database. DETEL_URL, KOS_URL (fake_kos.py, key kos_test), DATA: an empty folder DETEL can read, for the samples."""
+"""The server, step by step. On an EMPTY database. DETEL_URL, KOS_URL (fake_kos.py, key kos_test), GNEZDO_URL (fake_gnezdo.py), DATA: an empty folder DETEL can read, for the samples."""
 import json, os, threading, time, http.cookiejar, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 import sample
-B = os.environ.get("DETEL_URL", "http://127.0.0.1:8097"); KOS = os.environ.get("KOS_URL", "http://127.0.0.1:8099"); DATA = os.environ.get("DATA", "/tmp/detel-test"); n = 0
+B = os.environ.get("DETEL_URL", "http://127.0.0.1:8097"); KOS = os.environ.get("KOS_URL", "http://127.0.0.1:8099"); GZ = os.environ.get("GNEZDO_URL", "http://127.0.0.1:8098"); DATA = os.environ.get("DATA", "/tmp/detel-test"); n = 0
 def ok(s): global n; n += 1; print("ok ", s)
 new = lambda: urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 def call(m, p, d=None, want=200, who=None):
@@ -97,6 +97,56 @@ r = call("GET", f"/orders/{o['id']}/sheets?name={q('1606-10-01 Plosca.dxf')}", w
 for bad in ("../../../../etc/passwd", "/etc/passwd", "zapiski.txt", ""): assert call("GET", f"/orders/{o['id']}/file?name={q(bad)}", want=404)["code"] == "fileGone"
 m = {"file": "1606-10-01.pdf", "page": 0, "marks": [{"t": "aid", "a": {"x": 1, "y": 1}, "b": {"x": 2, "y": 2}}]}; call("POST", f"/orders/{o['id']}/marks", m, 403, view); call("POST", f"/orders/{o['id']}/marks", m, who=op); k = call("GET", f"/orders/{o['id']}/marks?name=1606-10-01.pdf", who=view); assert k[0]["by"] == "Operater 1"; call("DELETE", f"/marks/{k[0]['id']}", want=403, who=view); call("DELETE", f"/marks/{k[0]['id']}", who=op)
 ok("drawings and 3D models are found by number, the scale of each view is read, marks are kept")
+
+# ---- the press brake: by thickness and material over all orders
+X = lambda: {x["key"].split("/", 1)[1]: x for x in call("GET", "/bend", who=view)}; bend = lambda want=200, act="bend.set", **d: do(act, want, machine=K, **d); V = X(); r = V["16061001/1"]
+do("sheet.cut", done=0, **A) if get("21_1.CNC")["done"] == 0 else None; V = X(); r = V["16061001/1"]
+assert (r["order"], r["sklop"], r["pos"], r["t"], r["mat"], r["all"], r["cut"], r["bent"], r["ready"], r["l"], r["w"]) == ("N26-0668", "Hopper body", "1", 5, "S235", 2, 2, 0, 2, 850, 400) and "21_1" in r["sheets"], r
+assert (V["16061004/1"]["all"], V["16061004/1"]["cut"], V["16061004/1"]["t"]) == (2, 0, 15) and (V["16061002/2"]["all"], V["16061002/2"]["t"]) == (8, 3) and "16061001/3" not in V, V.keys()
+k1, k2 = r["key"], V["16061001/2"]["key"]; assert (V["16061001/2"]["cut"], V["16061001/2"]["all"], V["16061001/2"]["ready"], V["16061001/2"]["t"]) == (5, 4, 4, 5)   # KOS says 8 mm, but it was cut from 5
+for d, code in (([], "badRequest"), ([{"key": "ni/tega/1", "seen": 0, "n": 1}], "notFound"), ([{"key": k1, "seen": 0, "n": 3}], "badRequest"), ([{"key": k1, "seen": 0, "n": 0}], "badRequest"), ([{"key": k1, "seen": 0, "n": 1}] * 2, "badRequest"), ([{"key": k1, "seen": 1, "n": 2}], "isBent")): assert call("POST", "/do", {"act": "bend.set", "machine": K, "items": d}, 404 if code == "notFound" else 400, op)["code"] == code, d
+assert do("bend.set", 400, machine=L, items=[{"key": k1, "seen": 0, "n": 1}])["code"] == "badRequest"; assert do("bend.set", 403, view, machine=K, items=[])["code"] == "viewOnly"
+e = bend(items=[{"key": k1, "seen": 0, "n": 2}, {"key": k2, "seen": 0, "n": 1}])["id"]; V = X(); assert (V["16061001/1"]["bent"], V["16061001/1"]["ready"], V["16061001/1"]["by"]) == (2, 0, "Operater 1") and V["16061001/2"]["ready"] == 3
+assert bend(400, items=[{"key": k1, "seen": 0, "n": 2}])["code"] == "isBent"; h = call("GET", "/history")[0]; assert h["args"] == {"part": "1606-10-01 P1", "more": 1, "n": 3, "back": False}, h
+call("POST", "/undo", {"event": e}, who=op); assert X()["16061001/1"]["bent"] == 0 and X()["16061001/2"]["bent"] == 0
+bend(items=[{"key": k1, "seen": 0, "n": 1}]); bend(items=[{"key": k1, "seen": 1, "n": 2}]); bend(items=[{"key": k1, "seen": 2, "n": 1}]); assert X()["16061001/1"]["bent"] == 1; bend(items=[{"key": k1, "seen": 1, "n": 2}])
+f2 = [x for x in call("GET", "/bend") if x["no"] == "1605-10-01"]; assert len(f2) == 2 and {x["order"] for x in f2} == {"N26-0661", "N26-0668"}, f2
+e = bend(act="bend.flat", flat=True, items=[{"key": f2[0]["key"]}])["id"]; assert all(x["flat"] and x["ready"] == 0 for x in X().values() if x["no"] == "1605-10-01"); call("POST", "/undo", {"event": e}, who=op); assert not any(x["flat"] for x in X().values())
+# a bent part that came out unusable: the new one is bent again
+e = do("scrap.add", part="1606-10-01_P1_2kos", n=1, why="Napačno upognjeno", **A)["id"]; v = X()["16061001/1"]; assert (v["cut"], v["bent"], v["ready"]) == (1, 1, 0), v; do("scrap.close", id=S()["scrap"][0]["id"]); v = X()["16061001/1"]; assert (v["cut"], v["bent"], v["ready"]) == (2, 1, 1), v
+ok("plates over all orders with thickness and material; several bent at once, never counted twice, taken back; never bent; a bad one is bent again")
+
+# ---- GNEZDO is told what is cut
+gz = lambda d=None: json.loads(urllib.request.urlopen(urllib.request.Request(GZ + "/test", data=None if d is None else json.dumps(d).encode())).read()); gs = lambda url=GZ, key="gzcut_test", want=200: call("PUT", "/settings/gnezdo", {"url": url, "key": key}, want)
+assert gs(key="x", want=400)["code"] == "gnezdoKey" and gs(key="gz_test", want=400)["code"] == "gnezdoReads" and gs(url="http://127.0.0.1:9", want=400)["code"] == "gnezdoAway" and gs(url=KOS, want=400)["code"] == "gnezdoNot"
+for w in (op, view): assert call("GET", "/settings/gnezdo", want=403, who=w)["code"] == "adminOnly"
+gs(); until(lambda: gz()["cut"] == {"21_1.CNC": "Operater 1", "21_2.CNC": "Operater 1"}, "what was cut before is told"); assert all(x["job"] == "5" for x in gz()["calls"])
+e = do("sheet.uncut", **A)["id"]; until(lambda: "21_1.CNC" not in gz()["cut"], "taken back"); call("POST", "/undo", {"event": e}, who=op); until(lambda: "21_1.CNC" in gz()["cut"], "cut after all")
+gz({"away": True}); e = do("sheet.cut", machine=P, file="0148P1.NCP", done=0)["id"]; until(lambda: call("GET", "/settings/gnezdo")["problem"] == "gnezdoOther", "GNEZDO is away"); g = call("GET", "/settings/gnezdo"); assert g["waiting"] == 1 and g["sent"] == 2 and "key" not in g, g
+gz({"away": False}); do("sheet.cut", machine=P, file="0149P1.NCP", done=0); until(lambda: "0148P1.NCP" in gz()["cut"], "told when it is back"); g = until(lambda: (lambda g: g if g["unknown"] else None)(call("GET", "/settings/gnezdo")), "a program GNEZDO does not know"); assert g["unknown"][0]["file"] == "0149P1.NCP" and g["waiting"] == 0 and g["problem"] is None, g
+call("POST", "/undo", {"event": e}, who=op); until(lambda: "0148P1.NCP" not in gz()["cut"], "an undone first act is told too"); do("sheet.uncut", machine=P, file="0149P1.NCP"); until(lambda: call("GET", "/settings/gnezdo")["waiting"] == 0, "all is told"); m_ = len(gz()["calls"]); call("PUT", "/settings/gnezdo", {"url": ""}); do("sheet.uncut", **A); do("sheet.cut", done=0, **A); time.sleep(1); assert len(gz()["calls"]) == m_, gz()["calls"][m_:]
+ok("GNEZDO is told which sheets are cut, taken back and undone; it waits when GNEZDO is away; a key that only reads is refused")
+
+# ---- other apps and AI agents read, with a key
+def key(path, k, d=None, want=200, head="Authorization", **h):
+    r = urllib.request.Request(B + path, data=None if d is None else json.dumps(d).encode(), headers={"Content-Type": "application/json", head: ("Bearer " if head == "Authorization" else "") + k, **h})
+    try: x = urllib.request.urlopen(r, timeout=60); code, body = x.status, x.read()
+    except urllib.error.HTTPError as e: code, body = e.code, e.read()
+    assert code == want, (path, code, body[:300]); return json.loads(body) if body[:1] == b"{" else body
+for w in (op, view): call("GET", "/settings/keys", want=403, who=w); call("POST", "/settings/keys", {"name": "x"}, 403, w)
+call("POST", "/settings/keys", {"name": " "}, 400); kk = call("POST", "/settings/keys", {"name": "SOVA"})["key"]; l = call("GET", "/settings/keys"); assert len(l) == 1 and l[0]["name"] == "SOVA" and l[0]["prefix"] == kk[:11] and kk not in json.dumps(l)
+key("/api/v1", "detel_x", want=401); key("/mcp", "detel_x", {}, 401); call("GET", "/v1/bad-parts", want=401); assert key("/api/v1", kk, head="X-Api-Key")["readOnly"]; call("GET", "/state", want=401, who=new())
+do("scrap.add", part="1606-10-02_P1_2kos", n=1, why="Zvito od toplote", **A); do("scrap.add", part="1605-10-01_P1_12kos", n=2, why="Slab rob", machine=L, file="22_1.CNC"); r = key("/api/v1/bad-parts", kk)["parts"]; assert [x["status"] for x in r] == ["open", "open", "recut", "recut"][:len(r)] and len(r) >= 3, r
+x = r[1]; assert (x["order"], x["sklop"], x["drawing"], x["drawing_name"], x["position"], x["pieces"], x["reason"], x["machine"], x["job"], x["sheet"], x["material"], x["thickness_mm"], x["reported_by"]) == ("N26-0668", "Hopper body", "1606-10-02", "SLOPED WALL", "P1", 1, "Zvito od toplote", "Laser", "21", "21_1", "S235", 5, "Operater 1"), x
+assert all(x["status"] == "open" for x in key("/api/v1/bad-parts?days=0", kk)["parts"]); o_ = key("/api/v1/orders/N26-668", kk); assert o_["order"] == "N26-0668" and o_["totals"]["bent"] == 1 and any(p["drawing"] == "1606-10-01" and p["bent"] == 1 for p in o_["plates"]) and len(o_["bad_parts"]) >= 2, o_["totals"]; key("/api/v1/orders/N99-1", kk, want=404)
+rpc = lambda m, p=None, k=kk: key("/mcp", k, {"jsonrpc": "2.0", "id": 1, "method": m, "params": p or {}})["result"]; tool = lambda t, **a: (lambda r: (r["isError"], json.loads(r["content"][0]["text"]) if not r["isError"] else r["content"][0]["text"]))(rpc("tools/call", {"name": t, "arguments": a}))
+i = rpc("initialize", {"protocolVersion": "2025-06-18"}); assert i["serverInfo"]["name"] == "detel" and i["protocolVersion"] == "2025-06-18" and i["instructions"]; T = rpc("tools/list")["tools"]; assert [t["name"] for t in T] == ["list_bad_parts", "list_sheets", "list_bending", "get_order", "get_history"] and all(t["annotations"]["readOnlyHint"] for t in T)
+_, r = tool("list_bad_parts"); assert (r["reports"], r["pieces"]) == (2, 3) and r["by_reason"][0] == {"name": "Slab rob", "reports": 1, "pieces": 2} and r["parts"][1]["drawing"] == "1606-10-02", r; assert r["parts"][0]["one_of_orders"] == ["N26-0668", "N26-0661"] and "order" not in r["parts"][0]; assert tool("list_bad_parts", order="N26-0661")[1]["reports"] == 1 and tool("list_bad_parts", machine="plazma")[1]["reports"] == 0
+assert tool("list_bad_parts", machine="žaga")[0] and tool("nope")[0] and tool("get_order", order="N99-1")[0] and tool("list_sheets", state="x")[0]
+assert {x["sheet"] for x in tool("list_sheets", state="cut")[1]["sheets"]} == {"21_1", "21_2"}; _, r = tool("list_bending", thickness_mm=5, material="S235JR"); assert r["found"] >= 1 and all(p["ready_to_bend"] > 0 and p["thickness_mm"] == 5 for p in r["plates"]) and r["by_thickness"][0]["material"] == "S235", r
+assert tool("get_order", order="N26-0668")[1]["totals"]["bent"] == 1 and tool("get_history", limit=3)[1]["history"][0]["act"] == "scrap.add"; key("/mcp", kk, {"jsonrpc": "2.0", "id": 1, "method": "ping"}, 403, Origin="http://drugje.si"); key("/mcp", kk, {"jsonrpc": "2.0", "method": "notifications/initialized"}, 202)
+for x in S()["scrap"]: do("scrap.delete", id=x["id"])
+call("DELETE", f"/settings/keys/{l[0]['id']}"); key("/api/v1", kk, want=401); ok("other apps and AI agents read the unusable parts, sheets and bending with a key; nothing without one, nothing can be changed")
 
 # ---- more machines, a backup, signing out
 r = call("POST", "/machines", {"name": "Vodni rez", "kind": "cnc", "dir": DATA + "/plazma", "days": 30}); assert r["programs"] == 2; M = call("GET", "/machines"); assert M[-1]["name"] == "Vodni rez" and M[-1]["ext"] == "nc cnc ncp" and M[-1]["days"] == 30

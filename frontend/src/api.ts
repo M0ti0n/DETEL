@@ -10,6 +10,11 @@ export interface Sheet {
   state: SheetState; done: number; step: number | null; steps: number | null; why: string | null; by: string | null; when: string | null; gone: boolean;
 }
 export interface Scrap { id: number; m: number; file: string; name: string; n: number; why: string; by: string; at: string }
+/** One plate of a drawing in one order: pieces needed, good ones cut, bent; ready: cut and still to be bent; flat: never bent. */
+export interface Plate {
+  key: string; order: string; ord: number | null; no: string; name: string; sklop: string; pos: string; position: string; t: number; mat: string; l: number; w: number;
+  all: number; cut: number; bent: number; ready: number; flat: boolean; by: string | null; at: string | null; sheets: string[];
+}
 export interface State { machines: Machine[]; sheets: Sheet[]; queue: { m: number; job: string; sort: number }[]; scrap: Scrap[]; orders: string; kos: boolean; drawings: boolean }
 export interface Drawing { no: string; name: string; qty: number; parent: string; sheet: boolean }
 /** sklopi null: not read from KOS yet */

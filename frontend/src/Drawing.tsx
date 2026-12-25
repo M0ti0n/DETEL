@@ -22,15 +22,15 @@ export function useFiles(ord: number | undefined): { files: OrderFiles | null; b
   return r.ord === ord ? r : { files: null, bad: "" };
 }
 
-/** A drawing with its measuring tools, or its 3D model. list: the drawings the arrows and a swipe go through. */
-export function DrawingView({ order, no, list, go, flat, setFlat, menu, back, busy, files, bad, scrap }: { order: Order; no: string; list: string[]; go: (no: string) => void; flat: boolean; setFlat: (v: boolean) => void; menu: ReactNode; back?: () => void; busy: boolean; files: OrderFiles | null; bad: string; scrap?: () => void }) {
+/** A drawing with its measuring tools, or its 3D model. list: the drawings the arrows and a swipe go through; nav: another way through them; sub: what the line below the title says. */
+export function DrawingView({ order, no, list, go, flat, setFlat, menu, back, busy, files, bad, scrap, nav, sub, extra }: { nav?: { i: number; n: number; go: (k: 1 | -1) => void }; sub?: string; extra?: ReactNode; order: Order; no: string; list: string[]; go: (no: string) => void; flat: boolean; setFlat: (v: boolean) => void; menu: ReactNode; back?: () => void; busy: boolean; files: OrderFiles | null; bad: string; scrap?: () => void }) {
   const { t, s, can } = useDetel(), [name, setName] = useState(""), [own, setOwn] = useState<File | null>(null), pick = useRef<HTMLInputElement>(null);
-  const hit = (order.sklopi ?? []).flatMap((k) => k.drawings.filter((d) => d.no === no).map((d) => ({ d, sk: k.name })))[0], i = list.indexOf(no), p = pieces(s, no);
+  const hit = (order.sklopi ?? []).flatMap((k) => k.drawings.filter((d) => d.no === no).map((d) => ({ d, sk: k.name })))[0], i = nav ? nav.i : list.indexOf(no), many = nav ? nav.n : list.length, p = pieces(s, no);
   const names = files?.of[no] ?? [], models = files ? files.of3[no] ?? [] : [], loose = files?.files.filter((f) => f.kind === "step" && files.other.includes(f.name)).map((f) => f.name) ?? [];
   // models that belong to no drawing (often the whole assembly) can be opened from every drawing of the order
   const all3 = [...models, ...loose], file = names.includes(name) ? name : names[0];
   useEffect(() => { setOwn(null); }, [no, order.id]);
-  const step = (k: 1 | -1) => { const n = list[i + k]; if (n) go(n); };
+  const step = (k: 1 | -1) => { if (nav) { nav.go(k); return; } const n = list[i + k]; if (n) go(n); };
   const swap = (
     <><button onClick={() => { setOwn(null); setFlat(!flat); }}><Icon n={flat ? "cube" : "draw"} />{t(flat ? "3d" : "drawing")}</button><hr /></>
   );
@@ -40,10 +40,11 @@ export function DrawingView({ order, no, list, go, flat, setFlat, menu, back, bu
       <header id="head">{menu}
         {back && <button className="btn" data-a="back" aria-label={t("backToSheet")} onClick={back}><Icon n="back" /><span>{t("backToSheet")}</span></button>}
         <button className="btn sq" aria-label={t("prevDrawing")} disabled={i <= 0} onClick={() => step(-1)}><Icon n="back" /></button>
-        <div className="t"><h2>{no} {hit?.d.name}</h2><p className="sm">{[order.number, hit?.sk, hit && pcs(hit.d.qty), p && (p.got >= p.all ? t("allCutS") : t("cutSoFar", { a: p.got, b: p.all }))].filter(Boolean).join(" · ")}</p></div>
-        {list.length > 1 && <span className="sm">{i + 1} / {list.length}</span>}
-        <button className="btn sq" aria-label={t("nextDrawing")} disabled={i < 0 || i >= list.length - 1} onClick={() => step(1)}><Icon n="go" /></button>
+        <div className="t"><h2>{no} {hit?.d.name}</h2><p className="sm">{sub ?? [order.number, hit?.sk, hit && pcs(hit.d.qty), p && (p.got >= p.all ? t("allCutS") : t("cutSoFar", { a: p.got, b: p.all }))].filter(Boolean).join(" · ")}</p></div>
+        {many > 1 && i >= 0 && <span className="sm">{i + 1} / {many}</span>}
+        <button className="btn sq" aria-label={t("nextDrawing")} disabled={nav ? i >= many - 1 : i < 0 || i >= many - 1} onClick={() => step(1)}><Icon n="go" /></button>
         {can && scrap && <button className="btn rep" onClick={scrap}><Icon n="warn" />{t("badPart")}</button>}
+        {extra}
       </header>
       {picker}
       {!flat && (own || all3.length > 0) ? <View3d key={order.id + no} ord={order.id} files={all3} own={own} close={() => setOwn(null)} hasDrawing={(x) => drawingOf(order, x) !== undefined} openDrawing={(x) => { setFlat(true); go(drawingOf(order, x)!); }}>{swap}</View3d>

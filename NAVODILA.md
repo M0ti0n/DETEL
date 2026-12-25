@@ -3,7 +3,7 @@
 DETEL je za ljudi ob strojih. Operater laserja ali plazme vidi, kaj čaka na razrez, in potrdi, kaj je izrezano. Operater krivilnega stroja
 odpira risbe in 3D modele ter jih meri. Dela na tablici s prsti ali pisalom, pa tudi na računalniku.
 
-DETEL **samo bere**: v mape strojev, v GNEZDO, v KOS in v mapo z risbami ničesar ne zapiše.
+DETEL v mape strojev, v KOS in v mapo z risbami **ničesar ne zapiše**. GNEZDU sporoči samo, katere table so izrezane.
 
 Namestitev je v [INSTALLATION GUIDE](INSTALLATION%20GUIDE/README.md).
 
@@ -40,6 +40,7 @@ rezu in mikro spojih obrisov kosov ni mogoče ločiti, zato je tam opozorilo pri
 
 * **Izrezano:** tabla je narejena in odpre se naslednja. Če se ista tabla reže večkrat, šteje: 1 od 3, 2 od 3 …
 * Če si se zmotil, takoj pritisni **Razveljavi** v vrstici spodaj. Pozneje: odpri tablo pod *Izrezano* in izberi **Ni izrezano**.
+* Če je DETEL povezan z GNEZDOM, je potrjena tabla tudi tam označena kot izrezana. Če GNEZDO takrat ne odgovarja, DETEL to pošlje pozneje.
 * **Slab kos:** izberi kos, število in razlog. Prijava čaka pod *Slabi*, dokler je nekdo ne zapre z **Ponovno izrezano**.
 * **⋯** ima še: daj na stroj, nalogo reži prej ali kasneje, odloži tablo (na primer *Ni pločevine*).
 
@@ -54,7 +55,22 @@ druge. **Koda** pokaže program z označeno vrstico. Podatek pred nadaljevanjem 
 2. Dotakni se risbe. Na naslednjo greš s puščico ali s potegom levo oziroma desno.
 3. **Samo risbe s pločevino** skrije tiste, ki po kosovnici nimajo pločevine.
 
-Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih od tistih, ki so v programih.
+Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih od tistih, ki so v programih. Ko se začne krivljenje, piše, koliko je upognjenih.
+
+### Potrjevanje krivljenja
+
+**Ob risbi:** pritisni **Upognjeno** desno zgoraj. Za vsako pozicijo je predlagano število izrezanih kosov; popravi ga, če jih je manj, in potrdi.
+
+**Po debelini, iz vseh naročil skupaj:**
+
+1. Nad seznamom izberi **Debelina** (ali **Material**). **Za krivljenje** kaže vse, kar je izrezano in še ni upognjeno.
+2. Odkljukaj pozicije ali pritisni **Izberi vse** pri debelini. Dotik vrstice odpre risbo, puščici ob naslovu gresta po tem seznamu.
+3. Pritisni **Upognjeno** pod seznamom.
+
+* Če si se zmotil, takoj pritisni **Razveljavi**. Pozneje: pod *Upognjeno* izberi pozicijo in pritisni **Ni upognjeno**.
+* **Brez krivljenja** (pod **⋯** ali ob risbi): ravna pozicija, ki se nikoli ne krivi. Ne pokaže se več med tistimi za krivljenje, tudi v drugih naročilih ne.
+* **Vse** kaže tudi, kar še ni izrezano. Kar ni potrjeno pri laserju ali plazmi, je samo tam.
+* **Slab kos** prijaviš tudi tukaj. Kos gre v ponovni razrez, novi pa spet čaka na krivljenje.
 
 ### Merjenje
 
@@ -92,13 +108,17 @@ Meni odpre gumb **DETEL** levo zgoraj.
 * **Stroji in mape:** dodaj ali uredi stroje in vsakemu izberi mapo s programi NC. Spodaj je mapa z naročili in risbami.
 * **Naloge iz GNEZDA:** v GNEZDU pri stroju vklopi zapis datoteke naloge (*Settings → Machines → Folders → Also write a job file*) in nalogo znova shrani. Iz nje DETEL
   izve naročila, ponovitve in razpored. Za plazmo je to edini vir imen delov.
-* **Povezava s KOS:** naslov in ključ, ki ga narediš v KOS.
+* **Povezave:**
+  * **KOS:** naslov in ključ, ki ga narediš v KOS.
+  * **GNEZDO:** naslov in ključ. V GNEZDU ga narediš pod *Settings → Administration → Status API keys*, s kljukico *May mark sheets as cut*.
+  * **Dostop za SOVO in AI:** ključ, s katerim SOVA ali AI agent bere slabe kose, table in krivljenje. Pokaže se samo enkrat. Spremeniti z njim ni mogoče ničesar.
+    AI agentu lahko naročiš na primer: »Naredi poročilo o slabih kosih zadnjega tedna.«
 * **Administracija:** uporabniki in varnostna kopija.
 
 | Pravice | |
 |---|---|
 | **Samo ogled** | vidi vse, spremeni nič |
-| **Operater** | potrjuje razrez, prijavlja slabe kose, shranjuje mere |
+| **Operater** | potrjuje razrez in krivljenje, prijavlja slabe kose, shranjuje mere |
 | **Skrbnik** | vse, tudi stroji, mape in uporabniki |
 
 ## Če kaj ne dela
@@ -108,5 +128,7 @@ Meni odpre gumb **DETEL** levo zgoraj.
 | Programa ni v seznamu | Preveri mapo in končnice pri stroju. Program, starejši od nastavljenega števila dni, se ne pokaže. Meni DETEL → *Preveri mape strojev zdaj* |
 | »Mape stroja trenutno ni mogoče brati« | Strežnik s programi ne odgovarja. Seznam je zadnji znani; ko se vrne, se osveži sam |
 | Potrjena tabla spet čaka | V mapo je prišel drug program z istim imenom |
+| Ni pozicij *Za krivljenje* | Table morajo biti potrjene kot izrezane. Vse ostalo je pod *Vse* |
+| Tabla v GNEZDU ni označena | Nastavitve → Povezave → GNEZDO: tam piše, kaj čaka in katerih programov GNEZDO ne pozna |
 | Risbe ni | V mapi `RISBE` naročila mora biti datoteka, ki se začne s številko risbe |
 | Ni povezave s strežnikom | DETEL poskuša sam. Kar je potrjeno, je shranjeno |

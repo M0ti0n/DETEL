@@ -2,7 +2,14 @@
 
 ## Next build
 
-Nothing yet.
+- **Press brake: confirming what is bent.** Beside a drawing for each of its positions, with the number of pieces; or over all orders by thickness or by
+  material, many at once, so that parts of the same thickness are bent without changing the tool. *Za krivljenje* shows what is cut and not bent yet
+- A position that is never bent is marked once (*Brez krivljenja*) and leaves the list, in other orders too
+- A part that came out unusable can be reported at the press brake too; when it was already bent, the new one waits to be bent again
+- **A sheet confirmed as cut is marked as cut in GNEZDO too** (Povezave), also when it is taken back or undone. When GNEZDO does not answer, DETEL
+  sends it later and the operator does not wait. Needs a GNEZDO whose keys can have *May mark sheets as cut*
+- **SOVA and AI agents can read** unusable parts, sheets and bending, with a key an admin makes (Povezave): `GET /api/v1/bad-parts`,
+  `GET /api/v1/orders/{number}`, and an MCP connector at `/mcp`. Nothing can be changed with a key
 
 ## DETEL 0.1.0 · 2026-12-25
 

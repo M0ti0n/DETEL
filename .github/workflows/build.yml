@@ -47,7 +47,7 @@ jobs:
         run: |
           pip install --quiet --break-system-packages ezdxf==1.4.5 playwright
           sudo install -d -o $USER /srv/detel-test /srv/detel-test/a /srv/detel-test/b
-          python3 tests/fake_kos.py 8099 & sleep 1
+          python3 tests/fake_kos.py 8099 & python3 tests/fake_gnezdo.py 8098 & sleep 1
           DATA=/srv/detel-test/a python3 tests/api_test.py
       - name: Backup, update, and everything still there
         run: |
@@ -58,8 +58,9 @@ jobs:
       - name: Click through the web app
         run: |
           sudo systemctl stop detel && sudo -u postgres dropdb detel && sudo -u postgres createdb -O detel -E UTF8 -T template0 detel && sudo systemctl start detel
-          pkill -f fake_kos.py || true; sleep 1
+          pkill -f fake_kos.py || true; pkill -f fake_gnezdo.py || true; sleep 1
           python3 tests/fake_kos.py 8099 &
+          python3 tests/fake_gnezdo.py 8098 &
           for i in $(seq 30); do curl -fs localhost:8097/api/health && break; sleep 1; done
           DATA=/srv/detel-test/b CHROME=$(which google-chrome) python3 tests/ui_test.py
       - name: HTTPS

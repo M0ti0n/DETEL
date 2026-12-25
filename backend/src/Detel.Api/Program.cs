@@ -28,10 +28,14 @@ public static class Program
         b.Services.AddHostedService(s => s.GetRequiredService<Programs>());
         b.Services.AddSingleton<Kos>();
         b.Services.AddHostedService(s => s.GetRequiredService<Kos>());
+        b.Services.AddSingleton<Gnezdo>();
+        b.Services.AddHostedService(s => s.GetRequiredService<Gnezdo>());
+        b.Services.AddSingleton<Share>();
         // KOS answers as HTTP/1.0 and hangs up after every answer without saying so: a reused connection fails about one call
         // in five, so each call gets a connection of its own. It is on the company network: never through a proxy.
         b.Services.AddHttpClient("kos", h => h.Timeout = TimeSpan.FromSeconds(30))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.Zero, UseProxy = false, AllowAutoRedirect = false });
+        b.Services.AddHttpClient("gnezdo", h => h.Timeout = TimeSpan.FromSeconds(20)).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false });
         b.Services.AddResponseCompression(o => { o.EnableForHttps = true; o.MimeTypes = ["application/json", "text/html", "text/css", "text/javascript", "image/svg+xml", "model/step", "text/plain"]; });
         b.WebHost.ConfigureKestrel(k => { k.AddServerHeader = false; k.Limits.MaxRequestBodySize = 1024 * 1024; });
         b.AddDetelAuth(b.Configuration["Detel:DataDir"] is { Length: > 0 } d ? d : Path.Combine(AppContext.BaseDirectory, "data"));
@@ -70,7 +74,7 @@ public static class Program
             OnPrepareResponse = f => f.Context.Response.Headers.CacheControl = f.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
         });
         app.UseAuthentication();
-        app.Use((x, next) => x.Request.Path.StartsWithSegments("/api") && x.User.Identity?.IsAuthenticated != true
+        app.Use((x, next) => x.Request.Path.StartsWithSegments("/api") && !x.Request.Path.StartsWithSegments("/api/v1") && x.User.Identity?.IsAuthenticated != true
             && x.Request.Path != "/api/health" && x.Request.Path != "/api/auth/state" && x.Request.Path != "/api/auth/signin"
             ? throw new Refused("signInFirst", null, 401) : next(x));
 
@@ -83,6 +87,9 @@ public static class Program
         Machines.MapMachines(app);
         Work.MapWork(app);
         Kos.MapKos(app);
+        Bend.MapBend(app);
+        Gnezdo.MapGnezdo(app);
+        Share.MapShare(app);
         Drawings.MapDrawings(app);
         Admin.MapAdmin(app);
         // a call with something other than JSON ends here too: a form of another site, for example

@@ -1,14 +1,15 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { api, ApiError, type Order, type State, type User } from "./api";
+import { api, ApiError, type Order, type Plate, type State, type User } from "./api";
 import { C, errorText, useDetel, type Choice, type Ctx } from "./ctx";
+import { BendButton, BendList, plateOf, shownPlates, usePlates, type BendTab } from "./Bend";
 import { Cut, type Src } from "./Cut";
 import { device, keep, read, setDevice } from "./device";
 import { drawingOf, DrawingView, useFiles } from "./Drawing";
 import { t } from "./i18n";
 import { Bird, Icon, KIND_ICON } from "./icons";
 import { OrderList, Search, SheetList, shownDrawings, useSheets } from "./List";
-import { Index, partName, queue, type Mode } from "./logic";
+import { Index, num, partName, pcs, queue, type Mode } from "./logic";
 import { ScrapDialog } from "./Scrap";
 import { Settings, type SetTab } from "./Settings";
 import { unsaved } from "./Viewer";
@@ -24,8 +25,10 @@ export interface Ui {
   pick: string | null; glow: string | null; see: string | null;
   /** press brake: the order, the drawing, only those with plates, which sklopi are open; flat: the drawing, not the 3D model */
   ord: number | null; no: string; plate: boolean; open: Record<string, boolean>; flat: boolean;
+  /** press brake over all orders: by order, by thickness or by material; which of them, one group only, the ticked plates, the opened plate */
+  sort: "order" | "t" | "mat"; bt: BendTab; only: string; sel: string[]; key: string;
 }
-const START: Ui = { q: "", mode: "job", tab: "wait", file: "", src: "nest", pick: null, glow: null, see: null, ord: null, no: "", plate: false, open: {}, flat: true };
+const START: Ui = { q: "", mode: "job", tab: "wait", file: "", src: "nest", pick: null, glow: null, see: null, ord: null, no: "", plate: false, open: {}, flat: true, sort: "order", bt: "ready", only: "", sel: [], key: "" };
 
 function Root() {
   const [auth, setAuth] = useState<AuthState | null>(null), [lost, setLost] = useState(false);
@@ -128,6 +131,16 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
 
   const list = useMemo(() => (bend ? shownDrawings(orders, ui).flatMap((g) => g.list.map((d) => ({ o: g.order, no: d.no }))) : []), [bend, orders, ui.q, ui.mode, ui.ord, ui.plate]);   // eslint-disable-line
   const mine = order ? list.filter((x) => x.o.id === order.id).map((x) => x.no) : [], no = bend && order ? (ui.no && drawingOf(order, ui.no)) || mine[0] : undefined;
+  // over all orders, by thickness or material: the arrows go through the plates as they are listed
+  const plates = usePlates(bend), over = bend && ui.sort !== "order", pl = useMemo(() => (over && plates ? shownPlates(plates, ui).flatMap((g) => g.list).filter((x) => x.ord !== null) : []), [over, plates, ui.q, ui.sort, ui.bt, ui.only]);   // eslint-disable-line
+  const plate = over ? plates?.find((x) => x.key === ui.key) : undefined, pi = plate ? pl.findIndex((x) => x.key === plate.key) : -1, last = useRef(0);
+  if (pi >= 0) last.current = pi;   // a plate that was just confirmed leaves the list: the next one took its place
+  const openPlate = (x: Plate | undefined) => { if (x) { set({ ord: x.ord, no: x.no, key: x.key }); setDrawer(false); } };
+  const badBent = () => {
+    if (!order || !no) return;
+    const hit = s.sheets.filter((x) => x.done > 0).sort((a, b) => (a.when! < b.when! ? 1 : -1)).flatMap((x) => x.parts.filter((q) => { const k = ix.find(q.name, q.order); return k?.order === order && k.d.no === no; }).map((q) => ({ x, no: partName(q.name).no })))[0];
+    if (hit) open(<ScrapDialog s={hit.x} no={hit.no} bend />); else ask(t("badPart"), t("badNotCut"), [{ t: t("ok"), run: () => {} }]);
+  };
   const openDrawing = (o: Order, n: string) => { set({ ord: o.id, no: n }); setDrawer(false); };
   const next = () => { if (!sheet || ui.q) return; const l = queue(s, m.id).flatMap((j) => j.sheets), i = l.findIndex((x) => x.file === sheet.file), n = l[i + 1] ?? l[i - 1]; if (n) set({ file: n.file, pick: null, glow: null }); };
 
@@ -145,11 +158,14 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
       {setTab ? <Settings version={version} tab={setTab} setTab={setSetTab} reload={reloadUser} back={() => setSetTab(null)} /> : !m ? <main id="view"><section id="stage"><div id="no3"><h2>{t("noMachines")}</h2>{admin && <button className="btn main" onClick={() => setSetTab("machines")}>{t("machines")}</button>}</div></section></main> : (
         <>
           <aside id="list" aria-label={t("list")}><Search m={m} ui={ui} set={set} />
-            {bend ? <OrderList orders={orders} ui={{ ...ui, ord: order?.id ?? null, no: no ?? "" }} set={set} openDrawing={openDrawing} files={files.files} chooseOrder={(id) => set({ ord: id, no: "", mode: ui.mode === "order" ? "all" : ui.mode })} />
+            {over ? <BendList m={m} plates={plates} ui={ui} set={set} openPlate={openPlate} /> : bend ? <OrderList plates={plates} orders={orders} ui={{ ...ui, ord: order?.id ?? null, no: no ?? "" }} set={set} openDrawing={openDrawing} files={files.files} chooseOrder={(id) => set({ ord: id, no: "", mode: ui.mode === "order" ? "all" : ui.mode })} />
               : <SheetList m={m} ui={{ ...ui, file: sheet?.file ?? "" }} set={set} goTo={goTo} choose={(file, u) => { set({ file, ...u }); setDrawer(false); }} />}</aside>
           <div id="veil" onClick={() => setDrawer(false)} />
           <main id="view" className={bend || seen ? "dw" : undefined}>
-            {bend ? (order && no ? <DrawingView order={order} no={no} list={mine.includes(no) ? mine : [no, ...mine]} go={(n) => set({ no: n })} flat={ui.flat} setFlat={(flat) => set({ flat })} menu={menu} busy={busy} files={files.files} bad={files.bad} />
+            {bend ? (order && no ? <DrawingView order={order} no={no} list={mine.includes(no) ? mine : [no, ...mine]} go={(n) => set({ no: n })} flat={ui.flat} setFlat={(flat) => set({ flat })} menu={menu} busy={busy} files={files.files} bad={files.bad} scrap={badBent}
+                nav={over ? { i: pi, n: pl.length, go: (k) => openPlate(pl[pi >= 0 ? pi + k : k > 0 ? Math.min(last.current, pl.length - 1) : last.current - 1]) } : undefined}
+                sub={plate ? [plate.position, plate.t > 0 && `${num(plate.t)} mm`, plate.mat, pcs(plate.all), plate.order].filter(Boolean).join(" · ") : undefined}
+                extra={<BendButton m={m} list={plateOf(plates, order.id, no)} no={no} order={order.number} />} />
               : <><header id="head">{menu}<div className="t"><h2>{m.name}</h2></div></header><section id="stage"><div id="no3"><h2>{t(!s.kos ? "kosNotYet" : "chooseDrawing")}</h2>{!s.kos && admin && <button className="btn main" onClick={() => setSetTab("links")}>{t("links")}</button>}{order?.sklopi === null && <p>{t("readingOrder")}</p>}</div></section></>)
               : seen && sheet ? <DrawingView order={seen.order} no={seen.d.no} list={nos.map((n) => ix.find(n, seen.order.number)?.d.no ?? n)} go={(n) => { const p = sheet.parts.find((x) => ix.find(x.name, x.order)?.d.no === n); if (p) set({ see: partName(p.name).no, pick: partName(p.name).no }); }} flat={ui.flat} setFlat={(flat) => set({ flat })} menu={menu} back={() => set({ see: null })} busy={busy} files={files.files} bad={files.bad} scrap={scrap} />
                 : <Cut s={sheet} ui={ui} set={set} next={next} menu={menu} see={(n) => set({ see: n, pick: n, flat: true })} />}

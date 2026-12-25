@@ -7,7 +7,14 @@
 - **The list** is text only: jobs with their sheets (21_1, 21_2), or drawing numbers. It folds away. Search by job, by part, by order.
 - **What a sheet looks like comes from the NC program.** GNEZDO's job file (Settings → Machines → Folders → *Also write a job file*) adds part names,
   orders, repeats and the layout. Without it a plasma program has no part names.
-- **Confirmations stay in DETEL's own database.** Nothing is written to GNEZDO, KOS or the machines' folders.
+- **Confirmations are kept in DETEL's own database.** Nothing is written to KOS or the machines' folders. GNEZDO is told which sheets are cut, by the
+  program's name and the job's id from the job file. A sheet cut several times is told when all of them are cut. The operator never waits for GNEZDO.
+- **The press brake confirms what is bent**, by pieces of each position. It can do so by thickness or material over all orders, because parts of one
+  thickness from several orders are bent together so that the tool stays. Which positions are bent at all nobody writes down in KOS, so all plates are
+  listed until somebody marks a position as never bent; that counts for the drawing in every order.
+- The thickness is that of the cut sheet; before cutting, that of the plate in KOS.
+- **Unusable parts** are seen by SOVA and by an AI agent that makes reports. Both only read, with a key.
+- When the program does not say the order and several orders have the drawing, the order of an unusable part is not guessed.
 - **Another program under the same name starts again as waiting.** The program's content decides, not its date.
 - A cut sheet stays in the list for 90 days, also when its program is taken out of the folder.
 - **Press brake:** the same order as KOS: order, sklop, drawing; below a drawing those of its sub-assemblies.
@@ -18,8 +25,6 @@
 
 ## Open questions
 
-- Should DETEL tell GNEZDO that a sheet is cut? GNEZDO's API for other apps only reads today.
-- Should SOVA read from DETEL what is cut and what has to be cut again?
-- Should the press brake operator confirm a drawing as bent?
-- Who gets the reports of unusable parts, and how do those parts get back into nesting?
+- Should SOVA also take from DETEL what is cut and what is bent, and move the drawings by it?
+- How do unusable parts get back into nesting: does a person put them into a job, or does an AI agent prepare the job in GNEZDO?
 - What happens with a program after its sheet is cut: does it stay in the folder?

@@ -16,7 +16,7 @@ export function Settings({ version, tab: want, setTab, reload, back }: { version
   return (
     <section id="set" aria-label={t("settings")}>
       <nav aria-label={t("settings")}>{tabs.map(([k, sub]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{t(k)}<small>{t(sub, { v: version })}</small></button>)}<button data-close="" onClick={back}><b>{t("backToWork")}</b></button></nav>
-      <main>{tab === "administration" ? <><Users reload={reload} /><Backups /></> : tab === "machines" ? <><Machines /><section className="cardx"><DrawingsSet /></section></> : <section className="cardx">{tab === "personal" ? <Personal reload={reload} /> : tab === "thisDevice" ? <Device /> : tab === "links" ? <KosSet /> : tab === "history" ? <History />
+      <main>{tab === "administration" ? <><Users reload={reload} /><Backups /></> : tab === "machines" ? <><Machines /><section className="cardx"><DrawingsSet /></section></> : tab === "links" ? <><section className="cardx"><KosSet /></section><section className="cardx"><GnezdoSet /></section><section className="cardx"><Keys /></section></> : <section className="cardx">{tab === "personal" ? <Personal reload={reload} /> : tab === "thisDevice" ? <Device /> : tab === "history" ? <History />
         : <><Bird size={72} /><h2>DETEL</h2><p>{t("version", { v: version })}</p><p>{t("aboutT")}</p></>}</section>}</main>
     </section>
   );
@@ -125,7 +125,7 @@ function KosSet() {
   if (!ready) return null;   // what is typed must not be replaced by what is still being read
   return (
     <form className="frm" onSubmit={(e) => { e.preventDefault(); void save(url, key, "kosOk"); }}>
-      <h2>{t("links")}</h2>
+      <h2>KOS</h2>
       <p>{t("kosHint")}</p>
       <label>{t("kosAddress")}<input value={url} required placeholder="http://streznik:8080" onChange={(e) => setUrl(e.target.value)} /></label>
       <label>{t("kosKeyL")}<input type="password" autoComplete="off" value={key} placeholder={has ? "••••••••" : "kos_…"} onChange={(e) => setKey(e.target.value)} /></label>
@@ -133,6 +133,50 @@ function KosSet() {
       {url && info && (info.problem ? <p className="bad">{t(isKey(`e.${info.problem}`) ? `e.${info.problem}` as Key : "e.other", { url, status: info.problem })}</p> : <p className="sm">{t("kosRead", { a: info.read, b: info.orders })}</p>)}
       <div className="row"><button className="btn main" disabled={busy}>{t("checkSave")}</button>{has && <button type="button" className="btn bad" onClick={() => void save("", "", "kosDisconnected")}>{t("kosDisconnect")}</button>}</div>
     </form>
+  );
+}
+/** GNEZDO is told which sheets are cut. */
+function GnezdoSet() {
+  const { t, s, say, fail } = useDetel(), [url, setUrl] = useState(""), [key, setKey] = useState(""), [busy, setBusy] = useState(false);
+  const [r, setR] = useState<{ url: string; hasKey: boolean; problem: string | null; sent: number; waiting: number; unknown: { file: string; problem: string }[] } | null>(null);
+  const load = (first?: boolean) => api<NonNullable<typeof r>>("GET", "/settings/gnezdo").then((x) => { setR(x); if (first) { setUrl(x.url); setKey(""); } }).catch(fail);
+  useEffect(() => { void load(true); }, []);
+  useEffect(() => { void load(); const h = setInterval(() => void load(), 5000); return () => clearInterval(h); }, [s]);
+  const save = async (u: string, k: string, msg: Key) => { setBusy(true); try { await api("PUT", "/settings/gnezdo", { url: u, key: k }); await load(true); say(t(msg)); } catch (e) { fail(e); } setBusy(false); };
+  if (!r) return null;
+  return (
+    <form className="frm" onSubmit={(e) => { e.preventDefault(); void save(url, key, "gnezdoOk"); }}>
+      <h2>GNEZDO</h2>
+      <p>{t("gnezdoHint")}</p>
+      <label>{t("gnezdoAddress")}<input value={url} required placeholder="http://streznik:8090" onChange={(e) => setUrl(e.target.value)} /></label>
+      <label>{t("gnezdoKeyL")}<input type="password" autoComplete="off" value={key} placeholder={r.hasKey ? "••••••••" : "gzcut_…"} onChange={(e) => setKey(e.target.value)} /></label>
+      {r.hasKey && <p className="sm">{t("kosKeySaved")}</p>}
+      {r.url && (r.problem ? <p className="bad">{t(isKey(`e.${r.problem}`) ? `e.${r.problem}` as Key : "e.other", { url: r.url, status: r.problem })} {r.waiting > 0 && t("gnezdoWaits", { n: r.waiting })}</p> : <p className="sm">{t("gnezdoSent", { n: r.sent })} {r.waiting > 0 && t("gnezdoWaits", { n: r.waiting })}</p>)}
+      {r.unknown.length > 0 && <p className="sm">{t("gnezdoUnknown", { l: r.unknown.map((x) => x.file).join(", ") })}</p>}
+      <div className="row"><button className="btn main" disabled={busy}>{t("checkSave")}</button>{r.hasKey && <button type="button" className="btn bad" onClick={() => void save("", "", "gnezdoDisconnected")}>{t("kosDisconnect")}</button>}</div>
+    </form>
+  );
+}
+interface ApiKey { id: number; name: string; prefix: string; createdAt: string; createdBy: string; lastUsedAt: string | null }
+/** Keys with which SOVA and AI agents read: unusable parts, sheets, bending. */
+function Keys() {
+  const { t, ask, say, fail } = useDetel(), [l, setL] = useState<ApiKey[] | null>(null), [name, setName] = useState(""), [made, setMade] = useState<{ name: string; key: string } | null>(null);
+  const load = () => api<ApiKey[]>("GET", "/settings/keys").then(setL).catch(fail);
+  useEffect(() => { void load(); }, []);
+  const add = async (e: FormEvent) => { e.preventDefault(); try { const r = await api<{ key: string }>("POST", "/settings/keys", { name }); setMade({ name: name.trim(), key: r.key }); setName(""); await load(); } catch (x) { fail(x); } };
+  // without https a browser has no clipboard for a page: the key is selected instead, to be copied by hand
+  const copy = () => { const i = document.getElementById("newkey") as HTMLInputElement; i.select(); if (navigator.clipboard) navigator.clipboard.writeText(i.value).then(() => say(t("copied"))).catch(() => say(t("copyByHand"))); else say(t(document.execCommand("copy") ? "copied" : "copyByHand")); };
+  if (!l) return null;
+  return (
+    <>
+      <h2>{t("keys")}</h2><p>{t("keysHint")}</p>
+      {made && <div className="mc one"><b>{t("keyFor", { n: made.name })}</b><p className="sm">{t("keyOnce")}</p><span className="f"><input id="newkey" readOnly value={made.key} aria-label={t("keyFor", { n: made.name })} onFocus={(e) => e.target.select()} /><button className="btn" onClick={copy}>{t("copy")}</button></span></div>}
+      {l.length > 0 && <div className="tbl"><table><thead><tr><th>{t("name")}</th><th>{t("kosKeyL")}</th><th>{t("made")}</th><th>{t("lastUsed")}</th><th /></tr></thead>
+        <tbody>{l.map((k) => <tr key={k.id}><td><b>{k.name}</b></td><td>{k.prefix}…</td><td>{when(k.createdAt)}, {k.createdBy}</td><td>{k.lastUsedAt ? when(k.lastUsedAt) : t("never")}</td>
+          <td><button className="btn s bad" aria-label={t("removeX", { n: k.name })} onClick={() => ask(t("removeKeyQ", { n: k.name }), t("removeKeyT"), [{ t: t("remove"), icon: "x", run: () => { api("DELETE", `/settings/keys/${k.id}`).then(load).catch(fail); } }])}>{t("remove")}</button></td></tr>)}</tbody></table></div>}
+      <form className="addu" onSubmit={(e) => void add(e)}><b>{t("newKey")}</b><input required maxLength={60} value={name} placeholder={t("keyName")} aria-label={t("keyName")} onChange={(e) => setName(e.target.value)} /><button className="btn main">{t("makeKey")}</button></form>
+      <p className="sm">{t("keysSova", { u: location.origin })}</p><p className="sm">{t("keysAi", { u: `${location.origin}/mcp` })}</p>
+    </>
   );
 }
 

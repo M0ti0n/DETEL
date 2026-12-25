@@ -13,7 +13,7 @@ def artikel(i):
     d = NO[i - 1]; name, lines = DRAWINGS[d]
     def row(l):
         if l[1] == "sub": return {"pos": l[0], "type": "sub-assembly", "qty": float(l[3]), "drawing_no": l[2], "name": DRAWINGS[l[2]][0], "artikel_id": NO.index(l[2]) + 1}
-        r = {"pos": l[0], "type": "material", "qty": float(l[3]), "name": l[2], "kind": l[1], "length_mm": l[4], "width_mm": l[5]}
+        r = {"pos": l[0], "type": "material", "qty": float(l[3]), "name": l[2], "mat": "S235JR", "kind": l[1], "length_mm": l[4], "width_mm": l[5]}
         return {k: v for k, v in r.items() if v is not None}
     return {"id": i, "drawing_no": d, "name": name, "lines": [row(l) for l in lines], "url": f"http://kos/#/artikel/{i}"}
 class H(BaseHTTPRequestHandler):

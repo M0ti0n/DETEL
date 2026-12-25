@@ -1,10 +1,13 @@
 # DETEL: rules for working on this repository
 
 - Read `docs/PLAN.md` first. When a decision is made, move it out of "Open questions" and write it down there.
-- DETEL only reads from the machines' folders, GNEZDO, KOS and the orders folder. Never add anything that writes to them.
+- DETEL only reads from the machines' folders, KOS and the orders folder. Never add anything that writes to them. GNEZDO is told one thing: which
+  sheets are cut (`Gnezdo.cs`), with a key made for that. Other apps and AI agents only read from DETEL (`Share.cs`).
 - Keep the look of the family: Barlow fonts, the left rail, the settings and the icon style. DETEL's top bar is wine red (`#7a1c40`).
 - It is used standing, with gloves, on a tablet: big targets, few words, nothing that needs hover, right click, double click or a key.
   A sheet must never be confirmed twice by one press.
+
+- How far a plate is (cut, bent) is counted in one place, `Bend.cs`. The rules for part names are there and in `frontend/src/logic.ts`: change both.
 
 ## Commits and builds
 
