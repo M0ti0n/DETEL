@@ -15,6 +15,7 @@
 - **Finding a position on a drawing:** the magnifier lists the positions that have a balloon or a title of their own (*Poz. 2*), shows where one is and the part its
   line points to, and finds any other text. A plate opened from the list by thickness is shown at once
 - **One view alone:** *En pogled*, or a double tap on a view (each view of an Inventor drawing is a block). The rest is dimmed; the arrows go to the next one
+- The tools beside a drawing and a 3D model are on the right (on a phone below, as before)
 - **Measuring in 3D is calculated as in GNEZDO's 3D Extractor:** corners too, between the axes of two holes, a hole or a corner straight to an edge or a face, the wall
   between holes, and how far apart they are along X, Y and Z
 - **SOVA and AI agents can read** unusable parts, sheets and bending, with a key an admin makes (Povezave): `GET /api/v1/bad-parts`,

@@ -132,7 +132,7 @@ const sl = {
   no3d: "Za to risbo ni 3D modela",
   no3dHint: "Ko je v mapi RISBE datoteka STEP s številko risbe, se pokaže tukaj.",
   openStep: "Odpri datoteko STEP",
-  still2d: "Risba je še vedno na voljo levo zgoraj.",
+  still2d: "Risba je še vedno na voljo desno zgoraj.",
   cannotRead: "Risb ni mogoče prebrati",
   noDrawing: "Risbe ni v mapi",
   reading3d: "Berem 3D model …",

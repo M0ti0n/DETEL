@@ -128,3 +128,6 @@ dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .b
 .over .veil{fill:#e3eae9;fill-opacity:.86;stroke:none}.over .hit circle{fill:#f2b70522;stroke:#f2b705;stroke-width:3}.over .hit.on circle{stroke:#e8590c;stroke-width:4;fill:#e8590c1a}.over .hit line{stroke:#e8590c;stroke-width:2.5;stroke-dasharray:7 5}.over .hit.on .pt{fill:#e8590c;stroke:#fff;stroke-width:2}
 #foot .big{font:600 21px var(--cond)}#foot p small{display:block;font-size:14px;color:var(--ink2)}
 .btn.go.start{background:light-dark(#8a5a00,#a56d05)}.ckb{display:flex!important;gap:12px;align-items:flex-start}.ckb input{width:26px;height:26px;flex:none}.ckb small{display:block}
+/* a drawing and its 3D model: the tools on the right, by the hand that uses them */
+@media(min-width:621px){#view.dw{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"head head" "stage tools" "strip strip" "foot foot"}#view.dw #tools{border-inline-end:0;border-inline-start:1px solid var(--line)}}
+@media(min-width:761px){.view{grid-template-columns:minmax(0,1fr) 92px}.view nav{grid-column:2;grid-row:2;border-inline-end:0;border-inline-start:1px solid var(--line)}.view .sheet{grid-column:1;grid-row:2}.fnd{left:12px;right:104px}}
