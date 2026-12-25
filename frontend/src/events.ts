@@ -7,6 +7,7 @@ export function eventText(t: T, act: string, a: Record<string, unknown>): string
     return act === "bend.flat" ? t(a.flat ? "ev.bend.flat" : "ev.bend.notFlat", { part }) : t(a.back ? "ev.bend.back" : "ev.bend.set", { part, n: a.n });
   }
   if (act === "sheet.run" && a.cut) return t("ev.sheet.runAfter", a);
+  if (act === "sheet.uncut" && a.on) return t("ev.sheet.uncutOn", a);
   if (act === "sheet.cut" && a.auto) return t("ev.sheet.auto", a);
   const k = act === "sheet.part" && a.step === 0 ? "ev.sheet.partClear" : act === "sheet.cut" && Number(a.of) > 1 ? "ev.sheet.cutOf" : `ev.${act}`;
   return isKey(k) ? t(k, a) : act;

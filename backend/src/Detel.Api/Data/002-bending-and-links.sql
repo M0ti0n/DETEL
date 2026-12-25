@@ -40,6 +40,8 @@ CREATE TABLE told (
 -- seconds it was cut before it was stopped. auto: a sheet counts as cut by itself when its time is over.
 ALTER TABLE sheet ADD COLUMN run_at timestamptz, ADD COLUMN run_s int NOT NULL DEFAULT 0;
 ALTER TABLE machine ADD COLUMN auto boolean NOT NULL DEFAULT true;
+-- the time was over, but the operator said the sheet is not cut yet: this one is not counted as cut by itself again (done: which of its times)
+CREATE TABLE late (sheet_id bigint NOT NULL, done int NOT NULL, PRIMARY KEY (sheet_id, done));
 
 -- keys other apps and AI agents read with; only the hash of a key is kept
 CREATE TABLE api_key (

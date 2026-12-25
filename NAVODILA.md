@@ -45,6 +45,7 @@ rezu in mikro spojih obrisov kosov ni mogoče ločiti, zato je tam opozorilo pri
 * Če se stroj ustavi, izberi **⋯ → Odloži tablo**. Ura takrat stoji. **Nadaljuj rez** jo spet požene.
 * **⋯ → Že izrezano:** za tablo, pri kateri začetka nisi pritisnil. **⋯ → Rez se ni začel:** začetek je bil pomota, tabla v GNEZDU ni več zaklenjena.
 * Če si se zmotil, takoj pritisni **Razveljavi** v vrstici spodaj. Pozneje: odpri tablo pod *Izrezano* in izberi **Ni izrezano**.
+* Če je DETEL tablo potrdil po izteku časa, stroj pa jo še reže, izberi **Ni izrezano**: rez teče naprej in tabla ostane zaklenjena. Potem jo potrdi sam, ko je res izrezana.
 * Če je DETEL povezan z GNEZDOM, se začetek in konec reza pokažeta tudi tam. Če GNEZDO takrat ne odgovarja, DETEL to pošlje pozneje.
 * **Slab kos:** izberi kos, število in razlog. Prijava čaka pod *Slabi*, dokler je nekdo ne zapre z **Ponovno izrezano**.
 * **⋯** ima še: nalogo reži prej ali kasneje, odloži tablo (na primer *Ni pločevine*).

@@ -127,7 +127,7 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
   const sheet = bend ? undefined : here && (ui.see || rows.includes(here)) ? here : rows[0];
   useEffect(() => { if (sheet && sheet.file !== ui.file) set({ file: sheet.file, pick: null, see: null }); }, [sheet?.file]);   // eslint-disable-line
   const seen = !bend && ui.see && sheet ? sheet.parts.filter((x) => partName(x.name).no === ui.see).map((x) => ix.find(x.name, x.order))[0] : undefined;
-  const files = useFiles(bend ? order?.id : seen?.order.id);
+  const files = useFiles(bend ? order?.id : seen?.order.id, bend ? order : seen?.order);
 
   const list = useMemo(() => (bend ? shownDrawings(orders, ui).flatMap((g) => g.list.map((d) => ({ o: g.order, no: d.no }))) : []), [bend, orders, ui.q, ui.mode, ui.ord, ui.plate]);   // eslint-disable-line
   const mine = order ? list.filter((x) => x.o.id === order.id).map((x) => x.no) : [], no = bend && order ? (ui.no && drawingOf(order, ui.no)) || mine[0] : undefined;

@@ -1,9 +1,9 @@
 """Answers like GNEZDO's API for other apps, as far as DETEL uses it: which sheets are cut. For tests where the real GNEZDO is not at hand.
 python3 fake_gnezdo.py PORT   (keys: gzcut_test may mark sheets as cut, gz_test only reads)
-It knows the programs of the jobs 21 and 0148 (sample.py). GET /test: what it was told; POST /test {"away": true}: it stops answering properly; {"seconds": 3600}: how long a sheet takes."""
+It knows the programs of the jobs 21 and 0148 (sample.py). GET /test: what it was told; POST /test {"away": true}: it stops answering properly; {"seconds": 3600}: how long a sheet takes; {"broken": "21_1.CNC"}: it fails at this one only."""
 import json, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-KNOWN = {"21_1.CNC", "21_2.CNC", "0148P1.NCP"}; CUT, CUTTING, CALLS, SET = {}, {}, [], {"away": False, "seconds": None}
+KNOWN = {"21_1.CNC", "21_2.CNC", "0148P1.NCP"}; CUT, CUTTING, CALLS, SET = {}, {}, [], {"away": False, "seconds": None, "broken": None}
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     def log_message(self, *a): pass
@@ -18,6 +18,7 @@ class H(BaseHTTPRequestHandler):
         if self.path != "/api/v1/sheets/state" or self.command != "PUT": return self.out(404, {})
         if key != "gzcut_test": return self.out(403, {"message": "only reads"})
         CALLS.append(d)
+        if d["file"] == SET["broken"]: return self.out(500, {})
         if d["file"] not in KNOWN: return self.out(404, {"message": f"GNEZDO sent no program {d['file']} to a machine."})
         for k, m in (("cut", CUT), ("cutting", CUTTING)):
             if d["state"] == k: m[d["file"]] = d["by"]

@@ -11,7 +11,7 @@ export function ScrapDialog({ s, no, bend }: { s: Sheet; no: string; bend?: bool
   return (
     <>
       <h2>{t("badPart")}</h2><p>{no} {known?.d.name}, {label(s.file)}</p>
-      {l.length > 1 && <div className="why">{l.map((p) => <button key={p.name} className="btn" aria-pressed={p.name === part} onClick={() => setPart(p.name)}>{partName(p.name).pos || p.name}</button>)}</div>}
+      {new Set(l.map((p) => p.name)).size > 1 && <div className="why">{l.filter((p, i) => l.findIndex((x) => x.name === p.name) === i).map((p) => <button key={p.name} className="btn" aria-pressed={p.name === part} onClick={() => setPart(p.name)}>{partName(p.name).pos || p.name}</button>)}</div>}
       <div className="stp"><button className="btn" aria-label={t("less")} disabled={n < 2} onClick={() => setN(n - 1)}>−</button><output>{n}</output><button className="btn" aria-label={t("moreN")} disabled={n >= most} onClick={() => setN(n + 1)}>+</button></div>
       <div className="why">{WHY.filter((w) => bend || w !== "bend").map((w) => <button key={w} className="btn" aria-pressed={why === w} onClick={() => setWhy(w)}>{t(`why.${w}`)}</button>)}</div>
       <button className="btn main" disabled={!why} onClick={() => { close(); void act("scrap.add", { machine: s.m, file: s.file, part, n, why: t(`why.${why as "heat"}`) }, t("reported", { n: pcs(n), p: no })); }}>{t("reportBad")}</button>

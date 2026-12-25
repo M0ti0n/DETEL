@@ -71,7 +71,7 @@ export function pieces(s: State, no: string): { all: number; got: number } | nul
   const k = norm(no);
   let all = 0, got = 0, any = false;
   for (const x of s.sheets) for (const p of x.parts) if (norm(partName(p.name).no) === k) { any = true; all += p.n * x.times; got += p.n * x.done; }
-  for (const r of s.scrap) if (norm(partName(r.name).no) === k) got -= r.n;
+  for (const r of s.scrap) if (norm(partName(r.name).no) === k && s.sheets.some((x) => x.m === r.m && x.file === r.file && x.done > 0)) got -= r.n;
   return any ? { all, got: Math.max(0, got) } : null;
 }
 export type Mode = "all" | "job" | "part" | "order";

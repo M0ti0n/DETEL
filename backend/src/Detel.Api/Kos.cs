@@ -123,6 +123,8 @@ public sealed class Kos(IHttpClientFactory http, NpgsqlDataSource ds, Live live,
     }
 
     // ---- keeping them up to date ---------------------------------------------------------------------------------
+    /// <summary>The place of an order that was deleted in KOS.</summary>
+    public const int Gone = 2000;
     private const int Ahead = 80;   // so many of the newest orders are read in advance, so that a drawing can be found in them
     private readonly SemaphoreSlim _kick = new(0, 1), _one = new(1);
     public void Kick() { if (_kick.CurrentCount == 0) try { _kick.Release(); } catch (SemaphoreFullException) { } }
@@ -135,8 +137,9 @@ public sealed class Kos(IHttpClientFactory http, NpgsqlDataSource ds, Live live,
         {
             try { await Sync(stop); Problem = null; }
             catch (Refused r) { Problem = r.Code == "kosNotSet" ? null : r.Code; }
-            catch (NpgsqlException e) { log.LogWarning(e, "The orders could not be kept"); }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (NpgsqlException e) { log.LogWarning(e, "The orders could not be kept"); }
+            catch (Exception e) { log.LogWarning(e, "The orders of KOS could not be read"); Problem = "kosNotKos"; }
             try { await _kick.WaitAsync(TimeSpan.FromMinutes(3), stop); } catch (OperationCanceledException) { }
         }
     }
@@ -144,8 +147,8 @@ public sealed class Kos(IHttpClientFactory http, NpgsqlDataSource ds, Live live,
     private async Task Sync(CancellationToken ct)
     {
         var r = await Call(await Connection(), "list_orders", new { limit = 200 }, ct);
-        var found = List(r, "orders").Where(o => L(o, "id") is not null).ToList();
-        List<(long Id, bool Read)> todo;
+        var found = List(r, "orders").Where(o => o.ValueKind == JsonValueKind.Object && L(o, "id") is not null).ToList();
+        List<long> todo;
         await using (var c = await ds.OpenConnectionAsync(ct))
         {
             await using var tx = await c.BeginTransactionAsync(ct);
@@ -160,12 +163,15 @@ public sealed class Kos(IHttpClientFactory http, NpgsqlDataSource ds, Live live,
                     """, L(o, "id")!.Value, S(o, "number"), S(o, "name"), S(o, "customer"), S(o, "url"), S(o, "updated"), i + 1);
             }
             var ids = found.Select(o => L(o, "id")!.Value).ToArray();
-            changed += await c.Exec("UPDATE ord SET place = 1000 WHERE place < 1000 AND NOT kos_id = ANY($1)", ids);   // older than those in the list, or gone
+            // not in the list: older than those in it, or, when KOS listed all it has, deleted there. A deleted one is kept, with what was drawn on its drawings, and not shown.
+            changed += await c.Exec("UPDATE ord SET place = $2 WHERE place < $2 AND NOT kos_id = ANY($1)", ids, found.Count > 0 && L(r, "found") == found.Count ? Gone : 1000);
             await tx.CommitAsync(ct);
             if (changed > 0) live.Bump();
-            todo = await c.Rows("SELECT id, true FROM ord WHERE place <= $1 AND (data IS NULL OR read_for IS DISTINCT FROM updated) ORDER BY place", x => (x.GetInt64(0), true), Ahead);
+            todo = await c.Rows("SELECT id FROM ord WHERE place <= $1 AND (data IS NULL OR read_for IS DISTINCT FROM updated) ORDER BY place", x => x.GetInt64(0), Ahead);
+            // a changed bill of materials does not change its orders: each order is read again a few times a day, a few at a time
+            todo.AddRange(await c.Rows("SELECT id FROM ord WHERE place <= $1 AND data IS NOT NULL AND read_for IS NOT DISTINCT FROM updated AND read_at < now() - interval '4 hours' ORDER BY read_at LIMIT 5", x => x.GetInt64(0), Ahead));
         }
-        foreach (var (id, _) in todo)
+        foreach (var id in todo)
             try { await Fresh(id, TimeSpan.Zero, ct); }
             catch (Refused e) when (e.Code is "kosNumber" or "kosEndless" or "kosAnswer" or "kosError") { log.LogWarning("Order {Id} cannot be read: {Code}", id, e.Code); }
     }
@@ -219,7 +225,7 @@ public sealed class Kos(IHttpClientFactory http, NpgsqlDataSource ds, Live live,
         app.MapGet("/api/orders", async (NpgsqlDataSource ds) =>
         {
             await using var c = await ds.OpenConnectionAsync();
-            return Results.Text(await c.One<string>("SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'number', number, 'name', name, 'customer', customer, 'url', url, 'sklopi', data) ORDER BY place, id DESC), '[]')::text FROM ord"), "application/json");
+            return Results.Text(await c.One<string>("SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'number', number, 'name', name, 'customer', customer, 'url', url, 'sklopi', data) ORDER BY place, id DESC), '[]')::text FROM ord WHERE place < $1", Gone), "application/json");
         });
         // an order somebody opened: read again when it is older than a few minutes
         app.MapPost("/api/orders/{id:long}/open", async (long id, bool? now, Kos k, CancellationToken ct) => { await k.Fresh(id, now == true ? TimeSpan.Zero : TimeSpan.FromMinutes(10), ct); return Results.NoContent(); });

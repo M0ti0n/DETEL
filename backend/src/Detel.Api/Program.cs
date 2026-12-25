@@ -101,7 +101,7 @@ public static class Program
             var work = app.Services.GetRequiredService<Work>();
             using var every = new PeriodicTimer(TimeSpan.FromSeconds(15));
             while (await every.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
-                try { await work.Ripe(); } catch (Exception e) when (e is NpgsqlException or InvalidOperationException) { log.LogWarning(e, "The sheets whose time is over could not be read"); }
+                try { await work.Ripe(); } catch (Exception e) { log.LogWarning(e, "The sheets whose time is over could not be read"); }
         });
         await app.RunAsync();
     }

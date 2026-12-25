@@ -44,7 +44,8 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
         while (!stop.IsCancellationRequested)
         {
             try { await Look(stop); }
-            catch (Exception e) when (e is NpgsqlException or IOException or UnauthorizedAccessException) { log.LogWarning(e, "The folders of the machines could not be read"); }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (Exception e) { log.LogWarning(e, "The folders of the machines could not be read"); }   // whatever it is: the next round comes, and DETEL goes on
             try { await _kick.WaitAsync(TimeSpan.FromSeconds(8), stop); } catch (OperationCanceledException) { }
         }
     }
@@ -62,7 +63,7 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
             {
                 Folder f;
                 try { f = m.Dir.Length == 0 ? new("noFolder", []) : await Task.Run(() => Scan(m), ct).WaitAsync(TimeSpan.FromSeconds(60), ct); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException)
+                catch (Exception e) when (e is not OperationCanceledException)
                 {
                     if (Of(m.Id).Error is null) log.LogWarning("The folder of {Machine} cannot be read: {Error}", m.Name, e.Message);
                     f = new("folderAway", Of(m.Id).List);   // a server that is away for a while: the list stays

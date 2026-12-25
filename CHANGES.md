@@ -12,13 +12,17 @@ Nothing yet.
 - A part that came out unusable can be reported at the press brake too; when it was already bent, the new one waits to be bent again
 - **Cutting has a start and an end.** *Začni rez* locks the sheet in GNEZDO at once, so that nobody changes it any more; its parts count as cut only when it is
   cut: when the operator presses *Izrezano*, when the next sheet is begun, or by itself when the time GNEZDO calculated is over (with a tenth added; each
-  machine can have this switched off). The clock stands while the sheet is on hold. The list shows how long it still takes
+  machine can have this switched off; *Ni izrezano* lets it go on when the machine still cuts). The clock stands while the sheet is on hold. The list shows how long it still takes
 - DETEL tells GNEZDO (Povezave) which sheets are being cut and which are cut, also when it is taken back or undone. When GNEZDO does not answer, DETEL
   sends it later and the operator does not wait. Needs a GNEZDO whose keys can have *May mark sheets as cut*
 - **Names on the sheet can be hidden** (*Imena*), in the layout and in the NC program, for each tablet
 - **Finding a position on a drawing:** the magnifier lists the positions that have a balloon or a title of their own (*Poz. 2*), shows where one is and the part its
   line points to, and finds any other text. A plate opened from the list by thickness is shown at once
 - **One view alone:** *En pogled*, or a double tap on a view (each view of an Inventor drawing is a block). The rest is dimmed; the arrows go to the next one
+- A sheet that is on the machine stays on the tablets when its program is taken out of the folder or changed; before, it disappeared and no other sheet
+  could be begun
+- A bill of materials changed in KOS arrives within a few hours, not only when the order is opened; an order deleted in KOS is no longer listed. The files of an
+  order that was still being read from KOS show without choosing it again
 - The tools beside a drawing and a 3D model are on the right (on a phone below, as before)
 - **Measuring in 3D is calculated as in GNEZDO's 3D Extractor:** corners too, between the axes of two holes, a hole or a corner straight to an edge or a face, the wall
   between holes, and how far apart they are along X, Y and Z

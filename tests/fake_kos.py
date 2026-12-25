@@ -3,7 +3,7 @@ python3 fake_kos.py PORT   (key: kos_test)"""
 import json, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from orders import DRAWINGS, ORDERS
-UPDATED = {}
+UPDATED = {}; GONE = set()
 NO = list(DRAWINGS); NR = list(ORDERS)
 def order(i):
     n = NR[i - 1]; name, cust, sk, lines = ORDERS[n]
@@ -24,12 +24,13 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/test-change":   # somebody edits the order in KOS
             ORDERS["N26-0668"][3].append(("1605-10-01", 1, 0)); UPDATED["N26-0668"] = "2026-12-02 09:00"
             out = {}
+        elif self.path == "/test-gone": GONE.clear(); GONE.update(m); out = {}   # orders deleted in KOS
         elif self.path != "/mcp": code, out = 404, {}
         elif self.headers.get("Authorization") != "Bearer kos_test": code, out = 401, {}
         else:
             t, a = m["params"]["name"], m["params"]["arguments"]
             r = order(a["id"]) if t == "get_order" else artikel(a["id"]) if t == "get_artikel" else \
-                {"found": len(NR), "orders": [{k: o[k] for k in ("id", "number", "name", "customer", "status", "updated", "url")} | {"lines": len(o["lines"])} for o in map(order, range(1, len(NR) + 1)) if a.get("query", "").lower() in (o["number"] + o["name"]).lower()]}
+                {"found": len(NR) - len(GONE), "orders": [{k: o[k] for k in ("id", "number", "name", "customer", "status", "updated", "url")} | {"lines": len(o["lines"])} for o in map(order, range(1, len(NR) + 1)) if o["number"] not in GONE and a.get("query", "").lower() in (o["number"] + o["name"]).lower()]}
             out = {"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": json.dumps(r)}], "isError": False}}
         b = json.dumps(out).encode()
         self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)

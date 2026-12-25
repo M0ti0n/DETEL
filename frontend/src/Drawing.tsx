@@ -1,24 +1,26 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Order } from "./api";
 import { errorText, useDetel } from "./ctx";
 import type { FileInfo } from "./draw/sheet";
 import { Icon } from "./icons";
-import { norm, pcs, pieces } from "./logic";
+import { drawingsOf, norm, pcs, pieces } from "./logic";
 import { View3d } from "./View3d";
 import { Viewer } from "./Viewer";
 
 export interface OrderFiles { folder: boolean; files: FileInfo[]; of: Record<string, string[]>; of3: Record<string, string[]>; missing: string[]; other: string[] }
 const kept = new Map<number, OrderFiles>();
 /** the files of an order: what is known at once, and what the folder says now */
-export function useFiles(ord: number | undefined): { files: OrderFiles | null; bad: string } {
+export function useFiles(ord: number | undefined, order?: Order): { files: OrderFiles | null; bad: string } {
   const [r, setR] = useState<{ ord?: number; files: OrderFiles | null; bad: string }>({ files: null, bad: "" });
+  // the order may be read from KOS, or changed there, while it is open: the server matches the files with its drawings
+  const nos = useMemo(() => (order ? drawingsOf(order).map((d) => d.no).join("|") : ""), [order]);
   useEffect(() => {
     if (!ord) return;
     let off = false;
     setR({ ord, files: kept.get(ord) ?? null, bad: "" });
     api<OrderFiles>("GET", `/orders/${ord}/files`).then((files) => { kept.set(ord, files); if (!off) setR({ ord, files, bad: "" }); }).catch((e: unknown) => { if (!off) setR({ ord, files: null, bad: errorText(e) }); });
     return () => { off = true; };
-  }, [ord]);
+  }, [ord, nos]);
   return r.ord === ord ? r : { files: null, bad: "" };
 }
 

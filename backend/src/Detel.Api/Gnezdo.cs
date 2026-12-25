@@ -9,7 +9,7 @@ namespace Detel.Api;
 /// The operator never waits for it. What was confirmed is compared with what GNEZDO was last told, so nothing is lost when GNEZDO is
 /// away for a while, and taking a sheet back or undoing it is told as well.
 /// </summary>
-public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live live, ILogger<Gnezdo> log) : BackgroundService
+public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live live, Programs programs, ILogger<Gnezdo> log) : BackgroundService
 {
     private readonly SemaphoreSlim _kick = new(0, 1);
     public void Kick() { if (_kick.CurrentCount == 0) try { _kick.Release(); } catch (SemaphoreFullException) { } }
@@ -22,14 +22,15 @@ public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live li
         {
             try { await Tell(stop); Problem = null; }
             catch (Refused r) { if (Problem != r.Code) log.LogWarning("GNEZDO cannot be told about cut sheets: {Code}", r.Code); Problem = r.Code; }
-            catch (NpgsqlException e) { log.LogWarning(e, "What to tell GNEZDO could not be read"); }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (Exception e) { log.LogWarning(e, "What to tell GNEZDO could not be read"); }   // whatever it is: tried again, and DETEL goes on
             try { await _kick.WaitAsync(TimeSpan.FromSeconds(30), stop); } catch (OperationCanceledException) { }
         }
     }
 
     /// <summary>What GNEZDO has to know of a sheet. Once begun it is no longer to be changed there, also while it is on hold.</summary>
-    private const string Stands = "CASE WHEN s.state = 'cut' THEN 'cut' WHEN s.state = 'run' OR s.done > 0 OR s.run_s > 0 OR s.step IS NOT NULL THEN 'cutting' ELSE 'waiting' END";
+    private const string Begun = "s.state = 'run' OR s.done > 0 OR s.run_s > 0 OR s.step IS NOT NULL";
+    private const string Stands = $"CASE WHEN s.state = 'cut' THEN 'cut' WHEN {Begun} THEN 'cutting' ELSE 'waiting' END";
     // a program written anew under the same name (another hash) starts again: nothing is taken back for the old one
     private const string Waiting = $"""
         FROM (SELECT s.*, {Stands} stands FROM sheet s WHERE at > now() - interval '90 days') s FULL JOIN told t ON t.machine_id = s.machine_id AND t.file = s.file
@@ -43,11 +44,19 @@ public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live li
         await using var c = await ds.OpenConnectionAsync(ct);
         if (await c.Setting("gnezdo.url") is not { } url) return;
         var key = await c.Setting("gnezdo.key") ?? "";
-        var todo = await c.Rows($"SELECT coalesce(s.machine_id, t.machine_id), coalesce(s.file, t.file), coalesce(s.hash, t.hash), coalesce(s.stands, 'waiting'), s.user_name, coalesce(s.info->>'gid', t.gid) {Waiting} ORDER BY s.at LIMIT 500",
-            r => (M: r.GetInt64(0), File: r.GetString(1), Hash: r.GetString(2), State: r.GetString(3), By: r.Str(4), Gid: r.Str(5)));
+        var todo = await c.Rows($"SELECT coalesce(s.machine_id, t.machine_id), coalesce(s.file, t.file), coalesce(s.hash, t.hash), coalesce(s.stands, 'waiting'), s.user_name, coalesce(s.info->>'gid', t.gid), t.hash, t.state {Waiting} ORDER BY s.at LIMIT 500",
+            r => (M: r.GetInt64(0), File: r.GetString(1), Hash: r.GetString(2), State: r.GetString(3), By: r.Str(4), Gid: r.Str(5), ToldHash: r.Str(6), Told: r.Str(7)));
+        var failed = 0;
         foreach (var x in todo)
         {
-            var (code, message, seconds) = await Send(url, key, HttpMethod.Put, "/api/v1/sheets/state", new { file = x.File, job = x.Gid, state = x.State, by = x.By }, ct);
+            // it was cut, and now another program has its name: GNEZDO knows only the new one, which nobody cut. Told only when the new one was begun and that was taken back.
+            var state = x.State;
+            if (state == "cut" && programs.Find(x.M, x.File) is { } now && now.Hash != x.Hash)
+            {
+                if (x.ToldHash != now.Hash || x.Told == "waiting") { await Keep(x.M, x.File, x.Hash, "cut", x.Gid, null, null); continue; }
+                state = "waiting";
+            }
+            var (code, message, seconds) = await Send(url, key, HttpMethod.Put, "/api/v1/sheets/state", new { file = x.File, job = x.Gid, state, by = x.By }, ct);
             var problem = code switch
             {
                 HttpStatusCode.OK => null,
@@ -55,14 +64,18 @@ public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live li
                 HttpStatusCode.Forbidden => throw new Refused("gnezdoReads"),
                 // GNEZDO never wrote this program, or does not know which of two is meant: said once, not asked again and again
                 HttpStatusCode.NotFound or HttpStatusCode.Conflict or HttpStatusCode.BadRequest when message is not null => message.Length > 300 ? message[..300] : message,
-                _ => throw new Refused("gnezdoOther"),
+                _ => "",
             };
-            await c.Exec("""
-                INSERT INTO told (machine_id, file, hash, state, gid, problem, seconds) SELECT $1, $2, $3, $4, $5, $6, $7::int WHERE EXISTS (SELECT 1 FROM machine WHERE id = $1)
-                ON CONFLICT (machine_id, file) DO UPDATE SET hash = $3, state = $4, gid = $5, problem = $6, seconds = $7::int, at = now()
-                """, x.M, x.File, x.Hash, x.State, x.Gid, problem, seconds is { } n ? n : DBNull.Value);
+            if (problem == "") { if (++failed >= 5) break; continue; }   // one that GNEZDO cannot answer now must not keep back the others
+            await Keep(x.M, x.File, x.Hash, x.State, x.Gid, problem, seconds);
             if (seconds is not null) live.Bump();   // now it is known how long it takes
         }
+        if (failed > 0) throw new Refused("gnezdoOther");
+
+        Task Keep(long m, string file, string hash, string state, string? gid, string? problem, int? seconds) => c.Exec("""
+                INSERT INTO told (machine_id, file, hash, state, gid, problem, seconds) SELECT $1, $2, $3, $4, $5, $6, $7::int WHERE EXISTS (SELECT 1 FROM machine WHERE id = $1)
+                ON CONFLICT (machine_id, file) DO UPDATE SET hash = $3, state = $4, gid = $5, problem = $6, seconds = $7::int, at = now()
+                """, m, file, hash, state, gid, problem, seconds is { } n ? n : DBNull.Value);
     }
 
     private async Task<(HttpStatusCode Code, string? Message, int? Seconds)> Send(string url, string key, HttpMethod method, string path, object? body, CancellationToken ct)

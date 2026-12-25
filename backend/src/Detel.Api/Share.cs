@@ -32,12 +32,14 @@ public sealed class Share(NpgsqlDataSource ds, Work work, ILogger<Share> log)
         {
             string file = r.GetString(3), part = r.GetString(4);
             var p = on.GetValueOrDefault((r.GetInt64(1), file))?.P ?? (r.Str(11) is { } i ? JsonSerializer.Deserialize<Programs.Prog>(i, JsonSerializerOptions.Web) : null);
-            var order = p?.Parts.FirstOrDefault(x => x.Name == part)?.Order;
+            // the same part of two orders on one sheet: whose came out bad is not known either
+            var whose = (p?.Parts ?? []).Where(x => x.Name == part).Select(x => x.Order).Distinct().ToList();
+            var order = whose.Count == 1 ? whose[0] : null;
             var k = ix.Find(part, order);
             var (no, pos) = Bend.PartName(part);
             // the program does not say the order and more than one has this drawing: not guessed
-            var many = order is null && ix.In(part) is { Count: > 1 } l ? l : null;
-            if (many is not null) k = (k!.Value.O, new Bend.KosSklop("", []), k.Value.D);
+            var many = whose.Count > 1 && whose.TrueForAll(x => x is not null) ? whose.ConvertAll(x => ix.Order(x)?.Number ?? x!) : order is null && ix.In(part) is { Count: > 1 } l ? l : null;
+            if (many is not null && k is { } f) k = (f.O, new Bend.KosSklop("", []), f.D);
             var stem = Path.GetFileNameWithoutExtension(file);
             return new Bad(r.GetInt64(0), r.IsDBNull(10) ? "open" : "recut", many is not null ? null : k?.O.Number ?? order, many, many is not null ? null : k?.O.Name ?? ix.Order(order)?.Name, k?.S.Name is { Length: > 0 } sk ? sk : null, k?.D.No ?? no, k?.D.Name, pos, r.GetInt32(5), r.GetString(6),
                 r.GetString(2), p?.Job ?? Programs.NameOf(stem).Job, stem, p?.Mat ?? "", p?.T is > 0 and var t ? t : null, r.GetString(7), r.GetDateTime(8), r.Str(9), r.IsDBNull(10) ? null : r.GetDateTime(10));

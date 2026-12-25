@@ -14,17 +14,23 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
     private static string Str(JsonElement p, string n, int max, string code = "badRequest") => p.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String && Texts.Plain(v).Trim() is { Length: > 0 } s ? s.Length <= max ? s : throw new Refused("tooLong", new { max }) : throw new Refused(code);
     private static long Num(JsonElement p, string n, long min, long max) => p.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var i) && i >= min && i <= max ? i : throw new Refused("badRequest");
 
-    /// <summary>The row of a sheet, made when somebody does something with it for the first time. Another program under the same name starts again.</summary>
+    /// <summary>Begun and not finished, or on hold: what an operator said of it still counts.</summary>
+    private static bool Begun(string state, int done, int runS, int? step) => state != "cut" && (state is "run" or "hold" || done > 0 || runS > 0 || step is not null);
+    /// <summary>How often the program is cut: what the folder says now, otherwise what was known when somebody last did something with it.</summary>
+    private int Times(long machine, string file, int kept) => programs.Find(machine, file)?.Times ?? kept;
+
+    /// <summary>The row of a sheet, made when somebody does something with it for the first time. Another program under the same name starts again,
+    /// unless its sheet lies half cut on the machine: then the program was only changed.</summary>
     private async Task<(long Id, string State, int Done, int? Step, Programs.Prog? Prog, string Label, int Times)> Sheet(NpgsqlConnection c, Who who, long machine, string file)
     {
         var p = programs.Find(machine, file);
-        var row = (await c.Rows("SELECT id, state, done, step, hash, info->>'job', (info->>'no')::int, (info->>'times')::int FROM sheet WHERE machine_id = $1 AND file = $2 FOR UPDATE",
-            r => (Id: r.GetInt64(0), State: r.GetString(1), Done: r.GetInt32(2), Step: r.IsDBNull(3) ? (int?)null : r.GetInt32(3), Hash: r.GetString(4), Job: r.GetString(5), No: r.GetInt32(6), Times: r.GetInt32(7)), machine, file)).FirstOrDefault();
+        var row = (await c.Rows("SELECT id, state, done, step, hash, run_s, (info->>'times')::int FROM sheet WHERE machine_id = $1 AND file = $2 FOR UPDATE",
+            r => (Id: r.GetInt64(0), State: r.GetString(1), Done: r.GetInt32(2), Step: r.IsDBNull(3) ? (int?)null : r.GetInt32(3), Hash: r.GetString(4), RunS: r.GetInt32(5), Times: r.GetInt32(6)), machine, file)).FirstOrDefault();
         var label = Path.GetFileNameWithoutExtension(file);
         if (p is null) return row.Id != 0 ? (row.Id, row.State, row.Done, row.Step, null, label, row.Times) : throw new Refused("programGone", null, 404);
-        if (row.Id != 0 && row.Hash == p.Hash)
+        if (row.Id != 0 && (row.Hash == p.Hash || Begun(row.State, row.Done, row.RunS, row.Step)))
         {
-            await c.Exec("UPDATE sheet SET info = $2 WHERE id = $1 AND info IS DISTINCT FROM $2", row.Id, Json.Of(p));
+            await c.Exec("UPDATE sheet SET info = $2, hash = $3 WHERE id = $1 AND (info IS DISTINCT FROM $2 OR hash <> $3)", row.Id, Json.Of(p), p.Hash);
             return (row.Id, row.State, row.Done, row.Step, p, label, p.Times);
         }
         if (row.Id != 0) await c.Exec("DELETE FROM sheet WHERE id = $1", row.Id);
@@ -93,9 +99,9 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
         await using var c = await ds.OpenConnectionAsync();
         var l = await c.Rows("""
             SELECT s.id, s.machine_id, s.file, s.done, (s.info->>'times')::int FROM sheet s JOIN machine m ON m.id = s.machine_id AND m.auto JOIN told t ON t.machine_id = s.machine_id AND t.file = s.file AND t.hash = s.hash
-            WHERE s.state = 'run' AND s.run_at IS NOT NULL AND t.seconds > 0 AND s.run_s + extract(epoch FROM now() - s.run_at) >= t.seconds * 1.1
+            WHERE s.state = 'run' AND s.run_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM late l WHERE l.sheet_id = s.id AND l.done = s.done) AND t.seconds > 0 AND s.run_s + extract(epoch FROM now() - s.run_at) >= t.seconds * 1.1
             """, r => (Id: r.GetInt64(0), M: r.GetInt64(1), File: r.GetString(2), Done: r.GetInt32(3), Times: r.GetInt32(4)));
-        foreach (var x in l)
+        foreach (var x in l.Select(x => x with { Times = Times(x.M, x.File, x.Times) }))
         {
             await using var tx = await c.BeginTransactionAsync();
             await c.Exec("SELECT pg_advisory_xact_lock(7302)");
@@ -107,6 +113,8 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
             live.Bump(); gnezdo.Kick();
         }
     }
+
+    private static Task Late(NpgsqlConnection c, long sheet, int done) => c.Exec("INSERT INTO late (sheet_id, done) VALUES ($1, $2) ON CONFLICT DO NOTHING", sheet, done);
 
     private async Task<object> OnSheet(NpgsqlConnection c, Who who, Machines.Machine m, string act, JsonElement p)
     {
@@ -125,7 +133,7 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
                 {
                     ended = Path.GetFileNameWithoutExtension(other.File);
                     var was = p.TryGetProperty("other", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
-                    if (was == "cut") await c.Exec("UPDATE sheet SET done = done + 1, state = CASE WHEN done + 1 >= $2 THEN 'cut' ELSE 'wait' END, step = NULL, steps = NULL, why = NULL, user_name = $3, at = now(), run_at = NULL, run_s = 0 WHERE id = $1", other.Id, other.Times, who.Name);
+                    if (was == "cut") await c.Exec("UPDATE sheet SET done = done + 1, state = CASE WHEN done + 1 >= $2 THEN 'cut' ELSE 'wait' END, step = NULL, steps = NULL, why = NULL, user_name = $3, at = now(), run_at = NULL, run_s = 0 WHERE id = $1", other.Id, Times(m.Id, other.File, other.Times), who.Name);
                     else if (was == "hold") await c.Exec($"UPDATE sheet SET state = 'hold', why = $2, user_name = $3, at = now(), {Paused} WHERE id = $1", other.Id, Str(p, "why", 80), who.Name);
                     else throw new Refused("otherRuns", new { sheet = ended });
                     ended = was == "cut" ? ended : null;
@@ -149,6 +157,17 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
                 return new { sheet = s.Label, n, of = s.Times };
             case "sheet.uncut":
                 if (s.Done == 0) throw new Refused("notFound", null, 404);
+                // counted as cut by its time, and the machine is still cutting it: it goes on as before, and no longer ends by itself
+                var began = await c.One<string>("""
+                    SELECT CASE WHEN e.act = 'sheet.cut' AND e.args->>'auto' = 'true' THEN x.before::text END FROM change x JOIN event e ON e.id = x.event_id
+                    WHERE x.tbl = 'sheet' AND x.row_id = $1 AND NOT e.undone AND x.after->>'done' = $2 ORDER BY x.id DESC LIMIT 1
+                    """, s.Id, s.Done.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (began is not null && s.State is "cut" or "wait" && !await c.One<bool>("SELECT EXISTS (SELECT 1 FROM sheet WHERE machine_id = $1 AND state = 'run')", m.Id))
+                {
+                    await c.Exec("UPDATE sheet s SET state = 'run', done = $2, step = b.step, steps = b.steps, user_name = $4, at = now(), run_at = b.run_at, run_s = b.run_s FROM jsonb_populate_record(NULL::sheet, $3) b WHERE s.id = $1", s.Id, s.Done - 1, new Json(began), who.Name);
+                    await Late(c, s.Id, s.Done - 1);
+                    return new { sheet = s.Label, on = true };
+                }
                 await Set("wait", s.Done - 1);
                 return new { sheet = s.Label };
             case "sheet.part":
@@ -177,6 +196,9 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
         if (e.Act is null) throw new Refused("nothingToUndo");
         try { if (!await c.One<bool>("SELECT undo_event($1)", ev)) throw new Refused("undoLater"); }
         catch (PostgresException x) when (x.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation) { throw new Refused("undoLater"); }
+        // it was counted as cut by its time: not again at the next look
+        if (e.Act == "sheet.cut" && e.Args.Contains("\"auto\": true", StringComparison.Ordinal))
+            foreach (var x in await c.Rows("SELECT row_id, (before->>'done')::int FROM change WHERE event_id = $1 AND tbl = 'sheet' AND before IS NOT NULL", r => (Id: r.GetInt64(0), Done: r.GetInt32(1)), ev)) await Late(c, x.Id, x.Done);
         await c.Exec("INSERT INTO event (user_id, user_name, act, machine_id, args, undoable) VALUES ($1, $2, 'undo', $3, $4, false)", who.Id, who.Name, e.M, new Json($"{{\"act\":{JsonSerializer.Serialize(e.Act)},\"args\":{e.Args}}}"));
         await tx.CommitAsync();
         live.Bump(); gnezdo.Kick();
@@ -185,15 +207,16 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
     // ---- what everybody sees -------------------------------------------------------------------------------------
     public sealed record Row(long Machine, string File, string Hash, string State, int Done, int? Step, int? Steps, string? Why, string Info, string By, DateTime At, DateTime? RunAt, int RunS, int? Needs);
 
-    /// <summary>A sheet of a cutting machine with what was done with it. Gone: cut, and the program was taken out of the folder since.</summary>
+    /// <summary>A sheet of a cutting machine with what was done with it. Gone: cut or begun, and the program was taken out of the folder since.</summary>
     public sealed record OnFloor(long M, Programs.Prog P, Row? R, bool Gone) { public int Done => R?.Done ?? 0; public string State => R?.State ?? "wait"; }
 
-    /// <summary>The sheets of all machines: those in the folders, and those that are cut and no longer there.</summary>
-    public async Task<List<OnFloor>> Floor(NpgsqlConnection c, List<Machines.Machine>? all = null)
+    /// <summary>The sheets of all machines: those in the folders, and those that are cut or begun and no longer there. Days: how long ago they were cut
+    /// at most; the counting of plates looks far back, or an older order would look as if nothing of it were cut.</summary>
+    public async Task<List<OnFloor>> Floor(NpgsqlConnection c, List<Machines.Machine>? all = null, int days = 1100)
     {
         var machines = all ?? await Machines.All(c);
-        var rows = await c.Rows("SELECT s.machine_id, s.file, s.hash, s.state, s.done, s.step, s.steps, s.why, s.info::text, s.user_name, s.at, s.run_at, s.run_s, t.seconds FROM sheet s LEFT JOIN told t ON t.machine_id = s.machine_id AND t.file = s.file AND t.hash = s.hash WHERE s.state <> 'cut' OR s.at > now() - interval '90 days' ORDER BY s.at DESC LIMIT 5000",
-            r => new Row(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4), r.IsDBNull(5) ? null : r.GetInt32(5), r.IsDBNull(6) ? null : r.GetInt32(6), r.Str(7), r.GetString(8), r.GetString(9), r.GetDateTime(10), r.IsDBNull(11) ? null : r.GetDateTime(11), r.GetInt32(12), r.IsDBNull(13) ? null : r.GetInt32(13)));
+        var rows = await c.Rows("SELECT s.machine_id, s.file, s.hash, s.state, s.done, s.step, s.steps, s.why, s.info::text, s.user_name, s.at, s.run_at, s.run_s, t.seconds FROM sheet s LEFT JOIN told t ON t.machine_id = s.machine_id AND t.file = s.file AND t.hash = s.hash WHERE s.state <> 'cut' OR s.at > now() - make_interval(days => $1) ORDER BY s.at DESC LIMIT 50000",
+            r => new Row(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt32(4), r.IsDBNull(5) ? null : r.GetInt32(5), r.IsDBNull(6) ? null : r.GetInt32(6), r.Str(7), r.GetString(8), r.GetString(9), r.GetDateTime(10), r.IsDBNull(11) ? null : r.GetDateTime(11), r.GetInt32(12), r.IsDBNull(13) ? null : r.GetInt32(13)), days);
         var of = rows.ToDictionary(r => (r.Machine, r.File));
         var sheets = new List<OnFloor>();
         foreach (var m in machines.Where(m => m.Kind != "bend"))
@@ -204,11 +227,11 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
             {
                 here.Add(p.File);
                 var r = of.GetValueOrDefault((m.Id, p.File));
-                if (r?.Hash != p.Hash) r = null;
+                if (r is not null && r.Hash != p.Hash && !Begun(r.State, r.Done, r.RunS, r.Step)) r = null;
                 if (r is not null || p.At >= old) sheets.Add(new(m.Id, p, r, false));
             }
-            // cut, and the program was taken out of the folder since
-            foreach (var r in rows.Where(r => r.Machine == m.Id && r.State == "cut" && !here.Contains(r.File)))
+            // cut or begun, and the program was taken out of the folder since: a sheet on the machine must not disappear from the tablets
+            foreach (var r in rows.Where(r => r.Machine == m.Id && (r.State == "cut" || Begun(r.State, r.Done, r.RunS, r.Step)) && !here.Contains(r.File)))
                 if (JsonSerializer.Deserialize<Programs.Prog>(r.Info, JsonSerializerOptions.Web) is { } p) sheets.Add(new(m.Id, p, r, true));
         }
         return sheets;
@@ -220,7 +243,7 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
         return new
         {
             machines = machines.Select(m => new { m.Id, m.Name, m.Kind, error = m.Kind == "bend" ? null : programs.Of(m.Id).Error }),
-            sheets = (await Floor(c, machines)).Select(s => new
+            sheets = (await Floor(c, machines, 90)).Select(s => new
             {
                 s.M, s.P.File, s.P.Job, s.P.No, s.P.At, s.P.Mat, s.P.T, s.P.W, s.P.H, s.P.Times, s.P.Nest, s.P.Parts,
                 state = s.State, done = s.Done, s.R?.Step, s.R?.Steps, s.R?.Why, by = s.R?.By, when = s.R?.At, s.Gone, s.R?.RunAt, runS = s.R?.RunS ?? 0, s.R?.Needs,

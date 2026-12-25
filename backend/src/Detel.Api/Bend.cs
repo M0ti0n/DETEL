@@ -72,8 +72,8 @@ public static partial class Bend
     public sealed record KosDrawing(string No, string Name, decimal Qty, string Parent, bool Sheet, List<KosPlate>? Plates);
     public sealed record KosSklop(string Name, List<KosDrawing> Drawings);
     public sealed record Ord(long Id, string Number, string Name, List<KosSklop> Sklopi) { public string Key { get; } = OrderKey(Number); }
-    public static Task<List<Ord>> Orders(NpgsqlConnection c) => c.Rows("SELECT id, number, name, data::text FROM ord WHERE data IS NOT NULL ORDER BY place, id DESC",
-        r => new Ord(r.GetInt64(0), r.GetString(1), r.GetString(2), JsonSerializer.Deserialize<List<KosSklop>>(r.GetString(3), JsonSerializerOptions.Web)!));
+    public static Task<List<Ord>> Orders(NpgsqlConnection c) => c.Rows("SELECT id, number, name, data::text FROM ord WHERE data IS NOT NULL AND place < $1 ORDER BY place, id DESC",
+        r => new Ord(r.GetInt64(0), r.GetString(1), r.GetString(2), JsonSerializer.Deserialize<List<KosSklop>>(r.GetString(3), JsonSerializerOptions.Web)!), Kos.Gone);
 
     /// <summary>Which drawing of which order a part belongs to: of its own order when that is known, otherwise of the newest order that has it.</summary>
     public sealed class Index
@@ -143,7 +143,7 @@ public static partial class Bend
             }
         }
         foreach (var r in await c.Rows("SELECT machine_id, file, name, n FROM scrap WHERE closed_at IS NULL", r => (M: r.GetInt64(0), File: r.GetString(1), Name: r.GetString(2), N: r.GetInt32(3))))
-            if (on.TryGetValue((r.M, r.File), out var s) && s.P.Parts.FirstOrDefault(p => p.Name == r.Name) is { } p) { var g = For(p.Name, p.Order); g.Cut = Math.Max(0, g.Cut - r.N); }
+            if (on.TryGetValue((r.M, r.File), out var s) && s.Done > 0 && s.P.Parts.FirstOrDefault(p => p.Name == r.Name) is { } p) { var g = For(p.Name, p.Order); g.Cut = Math.Max(0, g.Cut - r.N); }
 
         // ---- what the bills of materials need ----
         var res = new List<Plate>();
@@ -156,7 +156,7 @@ public static partial class Bend
         foreach (var o in orders) foreach (var s in o.Sklopi) foreach (var d in s.Drawings) foreach (var x in d.Plates ?? [])
         {
             string nk = Norm(d.No), pos = Pos(x.Pos), key = Key(o.Key, nk, pos);
-            var n = (int)Math.Min(1_000_000, Math.Ceiling(d.Qty * x.N));
+            var n = (int)Math.Min(1_000_000, Math.Ceiling(Math.Clamp(d.Qty, 0, 1_000_000) * Math.Clamp(x.N, 0, 1_000_000)));
             if (of.TryGetValue(key, out var had)) { had.All += n; continue; }   // the same drawing in two sklopi
             var cut = byDrawing.GetValueOrDefault(o.Key + "/" + nk) ?? [];
             // a plate cut in halves (P3A, P3B) is bent in halves
