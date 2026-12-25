@@ -2,7 +2,12 @@
 
 ## Next build
 
-Nothing yet.
+- **Inventor drawings with several views are shown right.** Inventor puts all views of a sheet in the same place of the model; each window now shows only its own view,
+  not all of them over each other. Also when something was drawn in the model with AutoCAD later. Such drawings open several times faster
+- *En pogled* goes through the views of an Inventor sheet only, not through its dimensions and texts too
+- The signs for a diameter (Ø), a square (□) and others from Inventor's symbol font are shown as signs, not as the letters n and o
+- **A view drawn with a break** (a piece of a long part left out) is recognized: DETEL says so when it is measured and writes the size as ≥, because it is too short
+- The sheets of a drawing are in the same order as in the CAD program
 
 ## DETEL 0.2.0 · 2026-12-25
 

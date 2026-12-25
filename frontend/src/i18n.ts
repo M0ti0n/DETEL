@@ -408,6 +408,7 @@ const sl = {
   "m.views": "Točki sta v različnih pogledih risbe.",
   "m.noScale": "Merilo tega pogleda ni znano. Izberi dve točki znane mere, nato vpiši pravo vrednost.",
   "m.unsure": "Merila risba ne potrjuje. Primerjaj z eno zapisano mero, preden meriš naprej.",
+  "m.broken": "Ta pogled je narisan s prelomom: del kosa je izpuščen. Mera čez prelom je prekratka, velja zapisana mera.",
   "m.distorted": "Ta pogled je po dolžini in širini v različnem merilu, zato ga ni mogoče meriti.",
   "m.nothing": "Tu ni ničesar za izbrati.",
   "e.drawingsNotSet": "Mapa z risbami še ni nastavljena.",

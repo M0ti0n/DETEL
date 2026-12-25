@@ -100,8 +100,12 @@ g = call("GET", "/settings/kos"); assert g["hasKey"] and "key" not in g and g["p
 assert call("GET", f"/orders/{o['id']}/files", want=400)["code"] == "drawingsNotSet"; assert call("PUT", "/settings/drawings", {"path": DATA + "/narocila"})["folders"] == 2; f = call("GET", f"/orders/{o['id']}/files", who=view)
 assert f["of"]["1606-10-01"] == ["1606-10-01 Plosca.dxf", "1606-10-01.pdf"] or f["of"]["1606-10-01"] == ["1606-10-01.pdf", "1606-10-01 Plosca.dxf"], f["of"]; assert f["of3"] == {"1606-10-01": ["1606-10-01.stp"]} and "Sestav zalogovnika.step" in f["other"], f
 r = call("GET", f"/orders/{o['id']}/sheets?name={q('1606-10-01 Plosca.dxf')}", who=view); assert [v[4] for v in r["sheets"][0]["views"]] == [.2, .5] and r["sheets"][0]["svg"]; assert call("GET", f"/orders/{o['id']}/file?name=1606-10-01.stp").startswith(b"ISO-10303-21")
+for name in ("Inventor.dxf", "Inventor AutoCAD.dxf"):
+    r = call("GET", f"/orders/{o['id']}/sheets?name={q(name)}")["sheets"][0]; assert sorted(e[3] for e in r["ents"] if e[0] == "c") == [2, 3, 8] and len([e for e in r["ents"] if e[0] == "l"]) == 15, r["ents"]   # each window shows only its own view
+    assert len(r["areas"]) == 3 and sorted((round(v[4], 3), *v[5:]) for v in r["views"]) == [(.1, 3), (.2,), (.4,)] and {"Ø", "□10 n"} <= {t[0] for t in r["texts"]}, (r["areas"], r["views"], r["texts"])   # 3: a piece is left out
 for bad in ("../../../../etc/passwd", "/etc/passwd", "zapiski.txt", ""): assert call("GET", f"/orders/{o['id']}/file?name={q(bad)}", want=404)["code"] == "fileGone"
 m = {"file": "1606-10-01.pdf", "page": 0, "marks": [{"t": "aid", "a": {"x": 1, "y": 1}, "b": {"x": 2, "y": 2}}]}; call("POST", f"/orders/{o['id']}/marks", m, 403, view); call("POST", f"/orders/{o['id']}/marks", m, who=op); k = call("GET", f"/orders/{o['id']}/marks?name=1606-10-01.pdf", who=view); assert k[0]["by"] == "Operater 1"; call("DELETE", f"/marks/{k[0]['id']}", want=403, who=view); call("DELETE", f"/marks/{k[0]['id']}", who=op)
+ok("an Inventor drawing: its views, that lie on top of each other in the file, are separate, also after AutoCAD; its symbols are symbols; a view with a piece left out is known")
 ok("drawings and 3D models are found by number, the scale of each view is read, marks are kept")
 
 # ---- the press brake: by thickness and material over all orders

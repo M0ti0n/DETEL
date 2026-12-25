@@ -100,6 +100,7 @@ Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih o
 * S prstom: pridrži, da se pokaže povečevalo, in spusti na pravi točki. Ko uporabiš pisalo, prsti samo še premikajo list.
 * **Vedno velja mera, zapisana na risbi.** Merilo prebere DETEL sam, za vsak pogled posebej. Če ga pogled nima, počaka na eno znano mero. Če napiše, da ga risba ne
   potrjuje, najprej primerjaj eno zapisano mero.
+* **Prelom:** če je dolg kos narisan s prelomom, DETEL to pove in pred mero napiše ≥. Kos je v resnici daljši, zato velja zapisana mera.
 * Mere ostanejo, ko greš na drugo risbo. **Shrani** jih pokaže vsem.
 
 ### 3D

@@ -1,6 +1,6 @@
 """Makes an orders folder with neutral sample drawings:  python3 sample_drawings.py <folder>
 A sheet with two views (1:5 and 1:2) and dimensions, an old drawing without sheets, a PDF with lines and a "scan"."""
-import sys, zlib
+import struct, sys, zlib
 from pathlib import Path
 import ezdxf
 
@@ -36,6 +36,38 @@ def assembly(path):
         d = ((to[0] - at[0]) ** 2 + (to[1] - at[1]) ** 2) ** .5; lay.add_line((at[0] + (to[0] - at[0]) * 5 / d, at[1] + (to[1] - at[1]) * 5 / d), to)
     lay.add_text("POZ. 4  (1:2.5)", height=5).set_placement((325, 205)); lay.add_text("2", height=3).set_placement((300, 42)); doc.saveas(path)
 
+def inventor(path, hidden=False):
+    """The sheet of an Inventor DWG as a converter writes it: all views lie in one place of the model, as proxies of Inventor's own block references, and
+    each belongs to the window made just before it. The diameter sign is a letter of Inventor's symbol font. The third view is drawn with a piece left out.
+    hidden: somebody drew in the model with AutoCAD, which moves the views into a block of its own."""
+    doc = ezdxf.new("R2010", setup=True); doc.units = 4; msp = doc.modelspace()
+    lay = doc.layout("Layout1"); lay.page_setup(size=(420, 297), margins=(0, 0, 0, 0), units="mm")
+    for v in list(lay.query("VIEWPORT")): lay.delete_entity(v)
+    home = doc.blocks.new_anonymous_block(type_char="U") if hidden else msp
+    if hidden: msp.add_line((0, 0), (500, 0))
+    for no, (w, h), at, k in ((1, (1000, 600), (120, 200), 5), (2, (300, 200), (330, 200), 2.5), (3, (800, 100), (120, 60), 10)):
+        b = doc.blocks.new(f"Sheet_VIEW{no}"); b.add_lwpolyline([(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)], close=True); b.add_circle((0, 0), 10 * no)
+        lay.add_viewport(center=at, size=(w / k + 6, h / k + 6), view_center_point=(-11000, -11000), view_height=h + 6 * k); home.add_blockref(b.name, (-11000, -11000))
+    for no, x0, x1, y, texts in ((1, 20, 220, 130, ["1000"]), (2, 270, 390, 150, ["300"]), (3, 80, 160, 45, ["n x 300 = ", "1200"])):
+        b = doc.blocks.new(f"Dim{no}"); b.add_line((x0, y), (x1, y))
+        for t, s in ((x0, 1), (x1, -1)): b.add_hatch().paths.add_polyline_path([(t, y), (t + 2.5 * s, y + .5), (t + 2.5 * s, y - .5)])
+        for n, t in enumerate(texts): b.add_mtext(t, dxfattribs={"char_height": 3.5, "insert": ((x0 + x1) / 2 + 20 * n, y + 5)})
+        lay.add_blockref(b.name, (0, 0))
+    lay.add_mtext("\\fAIGDT|b0|i0;\\W1.;n", dxfattribs={"char_height": 5, "insert": (300, 270)}); lay.add_mtext("{\\fAIGDT|b0|i0;o}10 {\\fArial|b0|i0;n}", dxfattribs={"char_height": 5, "insert": (340, 270)})
+    rec = {r.dxf.name: r.dxf.handle for r in doc.block_records}; doc.saveas(path)
+    s = Path(path).read_text(encoding="utf-8").split("\n"); out, i = [], 0
+    bits = lambda v: "00" + "".join(f"{x:08b}" for x in struct.pack("<d", v))
+    while i < len(s) - 1:
+        j, e = i + 2, {}
+        if s[i].strip() == "0" and s[i + 1].strip() == "INSERT":
+            while s[j].strip() != "0": e.setdefault(s[j].strip(), s[j + 1].strip()); j += 2
+        if e.get("330") in (home.block_record_handle if hidden else msp.layout_key, lay.layout_key):
+            t = bits(float(e["10"])) + bits(float(e["20"])) + "10" + "11" + "10"; t += "0" * (-len(t) % 8); data = bytes(int(t[n:n + 8], 2) for n in range(0, len(t), 8)).hex().upper()
+            for a, b in (("0", "ACAD_PROXY_ENTITY"), ("5", e["5"]), ("330", e["330"]), ("100", "AcDbEntity"), ("8", "0"), ("160", "8"), ("310", "0800000000000000"), ("100", "AcDbProxyEntity"), ("90", "498"), ("91", "500"), ("95", "109345"), ("70", "0"), ("93", str(len(t))), ("310", data), ("340", rec[e["2"]]), ("94", "0")): out += [a, b]
+            i = j
+        else: out += s[i:i + 2]; i += 2
+    Path(path).write_text("\n".join(out + s[i:]), encoding="utf-8")
+
 def old(path):
     doc = ezdxf.new("R2000", setup=True); msp = doc.modelspace(); plate(msp)
     for a, b, y in (((0, 0), (850, 0), -60), ((60, 60), (790, 60), -30)): msp.add_linear_dim(base=(0, y), p1=a, p2=b, dimstyle="EZDXF", override={"dimtxt": 20, "dimlfac": 1}).render()
@@ -51,7 +83,7 @@ def pdf(path, content, extra=b"", res=b""):
 
 def main(root):
     d = Path(root, "N26-0668 HOPPER", "RISBE"); d.mkdir(parents=True, exist_ok=True)
-    sheet(d / "1606-10-01 Plosca.dxf"); old(d / "1606-10-02.dxf"); assembly(d / "1606-10-03.dxf")
+    sheet(d / "1606-10-01 Plosca.dxf"); old(d / "1606-10-02.dxf"); assembly(d / "1606-10-03.dxf"); inventor(d / "Inventor.dxf"); inventor(d / "Inventor AutoCAD.dxf", True)
     pt = 72 / 25.4   # an A3 sheet at 1:5: a rectangle of 850 x 400 with a hole, as CAD programs write it
     pdf(d / "1606-10-01.pdf", b"q %f 0 0 %f 0 0 cm 0.3 w 60 100 170 80 re S 100 140 m 160 140 l S 200 140 m 200 145.523 195.523 150 190 150 c 184.477 150 180 145.523 180 140 c 180 134.477 184.477 130 190 130 c 195.523 130 200 134.477 200 140 c S Q" % (pt, pt))
     w, h = 1190, 842; px = bytearray(b"\xff" * (w * h))
