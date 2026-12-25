@@ -2,6 +2,10 @@
 
 ## Next build
 
+Nothing yet.
+
+## DETEL 0.3.0 · 2026-12-25
+
 - **Zavrti** for the laser: the program turned by 90°, 180° or 270°, to fit a part or a small nest to a remnant. It is shown first and then saved as a new file beside
   the original (`19_1_R90.CNC`); the original stays as it is. Confirm the sheet as always, GNEZDO is told too. DETEL needs to be allowed to write into that folder:
   run `folder.sh` again. **Cut one small turned part on scrap first**
