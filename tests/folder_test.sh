@@ -25,7 +25,7 @@ chown reader /srv/smb/prazna; chmod 755 /srv/smb/prazna /srv/smb/laser; cp /etc/
 export DETEL_WRITE=1; bad laser '\\127.0.0.1\NC programi\laser' "ne sme spreminjati"; [ -z "$(ls -A /srv/smb/laser | grep detel-preizkus)" ]
 DETEL_SHARE='\\127.0.0.1\NC programi\prazna' run laser2 > /tmp/out; grep -q "sme shranjevati" /tmp/out; runuser -u detel -- touch /mnt/detel/laser2/x_R90.CNC; [ -f /srv/smb/prazna/x_R90.CNC ]; if runuser -u nobody -- touch /mnt/detel/laser2/y 2>/dev/null; then exit 1; fi; unset DETEL_WRITE
 ok "only when it was allowed can DETEL save turned programs, and nobody else; a user of that server who may not is recognized"
-unset DETEL_SHARE; echo | run risbe > /tmp/out; grep -q "že povezana:  //127.0.0.1/narocila" /tmp/out; [ "$(grep -c /mnt/narocila /etc/fstab)" = 1 ]; ok "a connection that is there already is used"
+unset DETEL_SHARE; echo | run risbe > /tmp/out; grep -q "že povezana (samo za branje):  //127.0.0.1/narocila" /tmp/out; [ "$(grep -c /mnt/narocila /etc/fstab)" = 1 ]; ok "a connection that is there already is used"
 
 systemctl stop smbd; S=$SECONDS; for i in $(seq 90); do api GET /state > /tmp/state; grep -q folderAway /tmp/state && break; sleep 1; done; grep -q folderAway /tmp/state; echo "noticed after $((SECONDS - S)) s"; [ "$(sheets)" = 4 ]; curl -fs http://localhost:8097/api/health >/dev/null; ok "that server is off: DETEL says so, keeps the list and goes on"
 systemctl start smbd; for i in $(seq 60); do api GET /state > /tmp/state; grep -q folderAway /tmp/state || break; sleep 2; done; if grep -q folderAway /tmp/state; then exit 1; fi; ok "and when it is back, so are the programs"
