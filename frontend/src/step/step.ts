@@ -1,6 +1,8 @@
-// STEP (ISO 10303-21) reader for sheet-metal parts: the solid's faces as GNEZDO's unfolder needs them.
-// Only what bent sheet-metal parts are made of: flat faces (PLANE) and bends (CYLINDRICAL_SURFACE);
-// other surfaces (B-splines, cones, ...) are kept as "other" (side faces, reliefs: not unfolded).
+// STEP (ISO 10303-21) reader of GNEZDO's 3D Extractor (frontend/src/import/step/step.ts), for DETEL's 3D view. Different here (the same in SOVA):
+//  - every length unit, also feet, also in a file whose parts have different units (unitsOf);
+//  - names with letters such as č, š, ž (\X2\010D\X0\);
+//  - cones, balls, rings, B-spline, swept and turned surfaces with their shape (Geo), so that they can be drawn;
+//  - a face that cannot be read is left out, not the whole body.
 // Edges: LINE, CIRCLE, ELLIPSE, B-spline curves (sampled), SURFACE_CURVE / SEAM_CURVE (their 3D curve).
 
 import { atan2, cos, hypot, sin } from "./detMath";
@@ -16,13 +18,26 @@ export const unit3 = (a: V3): V3 => { const l = len3(a) || 1; return [a[0] / l, 
 
 // ------------------------------------------------------------------ the file
 
-type Val = string | number | null | Ref | Enum | Val[] | Typed;
+export type Val = string | number | null | Ref | Enum | Val[] | Typed;
 interface Ref { ref: number }
 interface Enum { enum: string }
 interface Typed { type: string; args: Val[] }
-interface Entity { type: string; args: Val[]; parts?: Typed[] }
+export interface Entity { type: string; args: Val[]; parts?: Typed[] }
 
-const isRef = (v: Val): v is Ref => !!v && typeof v === "object" && "ref" in v;
+export const isRef = (v: Val | undefined): v is Ref => !!v && typeof v === "object" && "ref" in v;
+
+/** STEP writes letters outside of ASCII as \X2\010D\X0\, \X4\0000010D\X0\, \X\E8 or \S\h. */
+const letters = (s: string) => whole(s
+  .replace(/\\X2\\((?:[0-9A-Fa-f]{4})+)\\X0\\/g, (_, h: string) => h.match(/.{4}/g)!.map((x) => String.fromCharCode(parseInt(x, 16))).join(""))
+  .replace(/\\X4\\((?:[0-9A-Fa-f]{8})+)\\X0\\/g, (_, h: string) => h.match(/.{8}/g)!.map((x) => String.fromCodePoint(Math.min(0x10ffff, parseInt(x, 16)))).join(""))
+  .replace(/\\X\\([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)))
+  .replace(/\\S\\(.)/g, (_, c: string) => String.fromCharCode(c.charCodeAt(0) + 128))
+  .replace(/\\\\/g, "\\"));
+/** Some programs write UTF-8 as if each byte were a letter (PloÅ¡Ä\x8Da): put together again. Other text is never valid as UTF-8. */
+const whole = (s: string) => {
+  if (!/[\x80-\xff]/.test(s) || /[^\x00-\xff]/.test(s)) return s;
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(s, (c) => c.charCodeAt(0))); } catch { return s; }
+};
 
 /** The DATA section's entities by number. */
 export function parseStep(text: string): Map<number, Entity> {
@@ -39,7 +54,7 @@ export function parseStep(text: string): Map<number, Entity> {
     if (c === "'") {
       let out = ""; i++;
       while (i < n) { if (s[i] === "'") { if (s[i + 1] === "'") { out += "'"; i += 2; continue; } i++; break; } out += s[i++]; }
-      return out;
+      return /[\\\x80-\uffff]/.test(out) ? letters(out) : out;
     }
     if (c === "#") { i++; const b = i; while (/[0-9]/.test(s[i])) i++; return { ref: Number(s.slice(b, i)) }; }
     if (c === "$" || c === "*") { i++; return null; }
@@ -90,7 +105,18 @@ export function parseStep(text: string): Map<number, Entity> {
 export type Surf =
   | { kind: "plane"; o: V3; n: V3; x: V3 }
   | { kind: "cyl"; a: V3; d: V3; x: V3; r: number }
-  | { kind: "other"; type: string };
+  | { kind: "other"; type: string; geo?: Geo };
+
+/** A curve as a function of its parameter. */
+export interface Curve { at: (t: number) => V3; t0: number; t1: number; /** where it has a corner */ kinks?: number[] }
+/** The shape of a surface that is neither flat nor a cylinder. */
+export type Geo =
+  | { g: "cone"; a: V3; d: V3; x: V3; r: number; /** radius for 1 mm along the axis */ k: number }
+  | { g: "ball"; a: V3; d: V3; x: V3; r: number }
+  | { g: "ring"; a: V3; d: V3; x: V3; R: number; r: number }
+  | { g: "spline"; at: (u: number, v: number) => V3; u0: number; u1: number; v0: number; v1: number; ku: number[]; kv: number[] }
+  | { g: "turned"; c: Curve; a: V3; d: V3 }
+  | { g: "swept"; c: Curve; d: V3 };
 
 export interface Edge {
   /** the EDGE_CURVE's number: two faces share it */
@@ -116,9 +142,38 @@ export type RGB = [number, number, number];
 /** color: the body's color in the STEP file (if it has one); faceColor: faces colored on their own */
 export interface Solid { faces: Face[]; unitMm: number; name: string; problems: string[]; color?: RGB; faceColor?: Record<number, RGB> }
 
+const SI: Record<string, number> = { EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3, HECTO: 100, DECA: 10, DECI: 0.1, CENTI: 0.01, MILLI: 1e-3, MICRO: 1e-6, NANO: 1e-9, PICO: 1e-12 };
+const KNOWN: [RegExp, number][] = [[/INCH/i, 25.4], [/F[OE][OE]T/i, 304.8], [/YARD/i, 914.4], [/MIL$/i, 0.0254], [/MILLI/i, 1], [/CENTI/i, 10], [/MET(RE|ER)/i, 1000]];
+export interface Units { /** mm of one unit of length */ mm: number; /** radians of one unit of angle */ rad: number }
+
+/** What the numbers of each representation (a part's shape, an assembly) are in: a file can mix parts drawn in mm and in inches. */
+export function unitsOf(E: Map<number, Entity>): { first: Units; of: (rep: number | undefined) => Units } {
+  const has = (e: Entity | undefined, t: string) => (e?.type === t ? e.args : e?.parts?.find((p) => p.type === t)?.args);
+  const size = (id: number, depth = 0): number | null => {   // in metres or radians
+    const e = E.get(id), si = has(e, "SI_UNIT"), conv = has(e, "CONVERSION_BASED_UNIT");
+    if (conv) {
+      const m = isRef(conv[1]) ? E.get(conv[1].ref) : undefined, w = has(m, "MEASURE_WITH_UNIT") ?? has(m, "LENGTH_MEASURE_WITH_UNIT") ?? has(m, "PLANE_ANGLE_MEASURE_WITH_UNIT");
+      const v = w?.[0], n = typeof v === "number" ? v : v && typeof v === "object" && "args" in v ? Number(v.args[0]) : NaN, base = w && isRef(w[1]) && depth < 5 ? size(w[1].ref, depth + 1) : null;
+      if (n > 0 && base) return n * base;
+      const k = KNOWN.find(([x]) => x.test(String(conv[0])));
+      return k ? k[1] / 1000 : /DEG/i.test(String(conv[0])) ? Math.PI / 180 : null;
+    }
+    return si ? SI[(si[0] as Enum | null)?.enum ?? ""] ?? 1 : null;
+  };
+  const ctx = new Map<number, Units>();
+  for (const [id, e] of E) {
+    const l = has(e, "GLOBAL_UNIT_ASSIGNED_CONTEXT")?.[0];
+    if (!Array.isArray(l)) continue;
+    const u: Units = { mm: 1, rad: 1 };
+    for (const r of l) if (isRef(r)) { const w = E.get(r.ref), n = size(r.ref); if (n && has(w, "LENGTH_UNIT")) u.mm = Math.round(n * 1e12) / 1e9; else if (n && has(w, "PLANE_ANGLE_UNIT")) u.rad = n; }
+    ctx.set(id, u);
+  }
+  const first = [...ctx.values()][0] ?? { mm: 1, rad: 1 };
+  return { first, of: (rep) => { const c = rep === undefined ? undefined : E.get(rep)?.args[2]; return (c !== undefined && isRef(c) && ctx.get(c.ref)) || first; } };
+}
+
 const SEG = 0.4;   // max mm between sampled points along a curve
 
-/** Every body of a STEP file (an assembly: each part, with its quantity). */
 /** Smallest and biggest of many numbers (Math.min(...list) overflows the stack on big parts). */
 export function lowHigh(list: number[]): [number, number] {
   let lo = Infinity, hi = -Infinity;
@@ -126,8 +181,8 @@ export function lowHigh(list: number[]): [number, number] {
   return [lo, hi];
 }
 
-export function readStep(text: string): StepModel {
-  const E = parseStep(text);
+/** Every body of a STEP file (an assembly: each part, with its quantity). */
+export function readStep(E: Map<number, Entity>): StepModel {
   const get = (r: Val | undefined): Entity => {
     if (!r || !isRef(r)) throw new Error("STEP: a reference is missing");
     const e = E.get(r.ref);
@@ -135,17 +190,8 @@ export function readStep(text: string): StepModel {
     return e;
   };
   const part = (e: Entity, t: string) => (e.type === t ? e : e.parts?.find((p) => p.type === t));
-  // units: millimetres unless the file says inches (or metres)
-  let unitMm = 1;
-  for (const e of E.values()) {
-    const lu = e.parts?.find((p) => p.type === "LENGTH_UNIT");
-    if (!lu) continue;
-    const si = e.parts!.find((p) => p.type === "SI_UNIT");
-    const conv = e.parts!.find((p) => p.type === "CONVERSION_BASED_UNIT");
-    if (si) { const pre = si.args[0] as Enum | null; unitMm = pre?.enum === "MILLI" ? 1 : pre?.enum === "CENTI" ? 10 : !pre ? 1000 : 1; }
-    else if (conv && /INCH/i.test(String(conv.args[0]))) unitMm = 25.4;
-    break;
-  }
+  const units = unitsOf(E);
+  let { mm: unitMm, rad } = units.first;   // those of the body being read
   const P = (r: Val): V3 => { const e = get(r); const c = e.args[1] as number[]; return [c[0] * unitMm, c[1] * unitMm, (c[2] ?? 0) * unitMm]; };
   const D = (r: Val): V3 => { const e = get(r); const c = e.args[1] as number[]; return unit3([c[0], c[1], c[2] ?? 0]); };
   const axis2 = (r: Val) => {
@@ -155,6 +201,66 @@ export function readStep(text: string): StepModel {
     let x = e.args[3] ? D(e.args[3]) : (Math.abs(z[0]) < 0.9 ? [1, 0, 0] as V3 : [0, 1, 0] as V3);
     x = unit3(sub3(x, mul3(z, dot3(x, z))));
     return { o, z, x, y: cross3(z, x) };
+  };
+
+  const knotsOf = (n: number, deg: number, ka: Val[] | undefined): number[] => {
+    if (ka) return (ka[0] as number[]).flatMap((m, k) => Array<number>(m).fill((ka[1] as number[])[k]));
+    return Array.from({ length: n + deg + 1 }, (_, i) => Math.min(Math.max(0, i - deg), n - deg));   // the file does not say: even, from end to end
+  };
+  /** the knots inside where the curve may have a corner: as many equal ones as its degree */
+  const kinksOf = (kn: number[], deg: number) => [...new Set(kn)].filter((k) => k > kn[deg] && k < kn[kn.length - deg - 1] && kn.filter((x) => x === k).length >= deg);
+  /** The functions that weigh the points of a B-spline at t: the first one's number and their values. */
+  const basis = (t: number, deg: number, kn: number[], n: number): [number, number[]] => {
+    let k = deg;
+    while (k < n - 1 && t >= kn[k + 1]) k++;
+    const N = [1];
+    for (let d = 1; d <= deg; d++) {
+      N[d] = 0;
+      for (let j = d; j >= 0; j--) {
+        const i = k - d + j, a = j > 0 ? N[j - 1] : 0, b = j < d ? N[j] : 0, da = kn[i + d] - kn[i], db = kn[i + d + 1] - kn[i + 1];
+        N[j] = (da > 0 ? (a * (t - kn[i])) / da : 0) + (db > 0 ? (b * (kn[i + d + 1] - t)) / db : 0);
+      }
+    }
+    return [k - deg, N];
+  };
+  const splineCurve = (c: Entity): Curve | null => {
+    const kn = part(c, "B_SPLINE_CURVE_WITH_KNOTS"), base = part(c, "B_SPLINE_CURVE") ?? kn ?? part(c, "BEZIER_CURVE") ?? part(c, "QUASI_UNIFORM_CURVE");
+    if (!base) return null;
+    const off = typeof base.args[0] === "string" ? 1 : 0;   // the simple entity has a name first
+    const deg = base.args[off] as number, ctrl = (base.args[off + 1] as Val[]).map(P), knots = knotsOf(ctrl.length, deg, kn && (kn === base ? kn.args.slice(off + 5) : kn.args));
+    const w = part(c, "RATIONAL_B_SPLINE_CURVE")?.args[0] as number[] | undefined;
+    return {
+      t0: knots[deg], t1: knots[ctrl.length], kinks: kinksOf(knots, deg),
+      at: (t) => { const [i, N] = basis(t, deg, knots, ctrl.length); let q: V3 = [0, 0, 0], sum = 0; N.forEach((b, j) => { const f = b * (w?.[i + j] ?? 1); q = add3(q, mul3(ctrl[i + j], f)); sum += f; }); return mul3(q, 1 / (sum || 1)); },
+    };
+  };
+  const curve = (r: Val): Curve | null => {
+    const c = get(r);
+    if (c.type === "SURFACE_CURVE" || c.type === "SEAM_CURVE" || c.type === "TRIMMED_CURVE") return curve(c.args[1]);
+    if (c.type === "CIRCLE" || c.type === "ELLIPSE") { const ax = axis2(c.args[1]), a = (c.args[2] as number) * unitMm, b = c.type === "ELLIPSE" ? (c.args[3] as number) * unitMm : a; return { t0: 0, t1: 2 * Math.PI, at: (t) => add3(ax.o, add3(mul3(ax.x, a * cos(t)), mul3(ax.y, b * sin(t)))) }; }
+    return splineCurve(c);
+  };
+  /** The shape of a surface that is neither flat nor a cylinder; undefined: not known. */
+  const geoOf = (e: Entity): Geo | undefined => {
+    const num = (v: Val) => (v as number) * unitMm;
+    if (e.type === "CONICAL_SURFACE") { const x = axis2(e.args[1]), t = (e.args[3] as number) * rad; return { g: "cone", a: x.o, d: x.z, x: x.x, r: num(e.args[2]), k: sin(t) / cos(t) }; }
+    if (e.type === "SPHERICAL_SURFACE") { const x = axis2(e.args[1]); return { g: "ball", a: x.o, d: x.z, x: x.x, r: num(e.args[2]) }; }
+    if (e.type === "TOROIDAL_SURFACE" || e.type === "DEGENERATE_TOROIDAL_SURFACE") { const x = axis2(e.args[1]); return { g: "ring", a: x.o, d: x.z, x: x.x, R: num(e.args[2]), r: num(e.args[3]) }; }
+    if (e.type === "SURFACE_OF_REVOLUTION") { const c = curve(e.args[1]), x = get(e.args[2]); return c ? { g: "turned", c, a: P(x.args[1]), d: x.args[2] ? D(x.args[2]) : [0, 0, 1] } : undefined; }
+    if (e.type === "SURFACE_OF_LINEAR_EXTRUSION") { const c = curve(e.args[1]); return c ? { g: "swept", c, d: D(get(e.args[2]).args[1]) } : undefined; }
+    const kn = part(e, "B_SPLINE_SURFACE_WITH_KNOTS"), base = part(e, "B_SPLINE_SURFACE") ?? kn ?? part(e, "BEZIER_SURFACE") ?? part(e, "QUASI_UNIFORM_SURFACE");
+    if (!base) return undefined;
+    const off = typeof base.args[0] === "string" ? 1 : 0, du = base.args[off] as number, dv = base.args[off + 1] as number, net = (base.args[off + 2] as Val[][]).map((l) => l.map(P)), n = net.length, m = net[0].length;
+    const ka = kn && (kn === base ? kn.args.slice(off + 7) : kn.args), U = knotsOf(n, du, ka && [ka[0], ka[2]]), V = knotsOf(m, dv, ka && [ka[1], ka[3]]), W = part(e, "RATIONAL_B_SPLINE_SURFACE")?.args[0] as number[][] | undefined;
+    return {
+      g: "spline", u0: U[du], u1: U[n], v0: V[dv], v1: V[m], ku: kinksOf(U, du), kv: kinksOf(V, dv),
+      at: (u, v) => {
+        const [i, A] = basis(u, du, U, n), [j, B] = basis(v, dv, V, m);
+        let x = 0, y = 0, z = 0, sum = 0;
+        for (let a = 0; a <= du; a++) for (let b = 0; b <= dv; b++) { const f = A[a] * B[b] * (W?.[i + a][j + b] ?? 1), q = net[i + a][j + b]; x += q[0] * f; y += q[1] * f; z += q[2] * f; sum += f; }
+        return [x / sum, y / sum, z / sum];
+      },
+    };
   };
 
   // a curve between two points, in its own direction or against it
@@ -178,34 +284,16 @@ export function readStep(text: string): StepModel {
       pts[0] = p0; pts[m] = p1;
       return { pts, ...(c.type === "CIRCLE" ? { arc: { c: ax.o, z: same ? ax.z : mul3(ax.z, -1), r: ra } } : {}) };
     }
-    const bs = part(c, "B_SPLINE_CURVE_WITH_KNOTS") ?? part(c, "B_SPLINE_CURVE");
-    if (bs) {
-      const base = part(c, "B_SPLINE_CURVE") ?? bs;
-      const kn = part(c, "B_SPLINE_CURVE_WITH_KNOTS")!;
-      const off = base === bs ? 1 : 0;   // the simple entity has a name first
-      const deg = base.args[off] as number;
-      const ctrl = (base.args[off + 1] as Val[]).map(P);
-      const ka = kn === base ? kn.args.slice(off + 5) : kn.args;
-      const mults = ka[0] as number[], knotsV = ka[1] as number[];
-      const knots: number[] = [];
-      mults.forEach((m, k) => { for (let j = 0; j < m; j++) knots.push(knotsV[k]); });
-      const rat = part(c, "RATIONAL_B_SPLINE_CURVE");
-      const w = rat ? (rat.args[0] as number[]) : ctrl.map(() => 1);
-      const at = (u: number): V3 => {
-        // de Boor with weights
-        let k = deg;
-        while (k < knots.length - deg - 2 && u >= knots[k + 1]) k++;
-        const d: [V3, number][] = [];
-        for (let j = 0; j <= deg; j++) { const q = ctrl[k - deg + j], ww = w[k - deg + j]; d.push([mul3(q, ww), ww]); }
-        for (let r = 1; r <= deg; r++) for (let j = deg; j >= r; j--) {
-          const i0 = k - deg + j;
-          const den = knots[i0 + deg - r + 1] - knots[i0];
-          const a = den === 0 ? 0 : (u - knots[i0]) / den;
-          d[j] = [add3(mul3(d[j - 1][0], 1 - a), mul3(d[j][0], a)), d[j - 1][1] * (1 - a) + d[j][1] * a];
-        }
-        return mul3(d[deg][0], 1 / d[deg][1]);
-      };
-      const u0 = knots[deg], u1 = knots[knots.length - deg - 1];
+    if (c.type === "HYPERBOLA" || c.type === "PARABOLA") {   // where a flat cut goes along a cone
+      const ax = axis2(c.args[1]), k = (c.args[2] as number) * unitMm, m = c.type === "HYPERBOLA" ? (c.args[3] as number) * unitMm : 0;
+      const t = (p: V3) => { const y = dot3(sub3(p, ax.o), ax.y); return m ? Math.asinh(y / m) : y / (2 * k); }, t0 = t(p0), t1 = t(p1);
+      const pts = Array.from({ length: 49 }, (_, i): V3 => { const q = t0 + ((t1 - t0) * i) / 48; return add3(ax.o, add3(mul3(ax.x, m ? k * Math.cosh(q) : k * q * q), mul3(ax.y, m ? m * Math.sinh(q) : 2 * k * q))); });
+      pts[0] = p0; pts[48] = p1;
+      return { pts };
+    }
+    const sp = splineCurve(c);
+    if (sp) {
+      const { at, t0: u0, t1: u1 } = sp;
       const N = 400;
       const samp: V3[] = [];
       for (let k = 0; k <= N; k++) samp.push(at(u0 + ((u1 - u0) * k) / N));
@@ -222,12 +310,12 @@ export function readStep(text: string): StepModel {
     return { pts: [p0, p1] };
   };
 
-  // a B-spline surface that is flat (FreeCAD writes some side faces so): a plane
+  // a B-spline surface that is flat (some programs write side faces so): a plane
   const flatSpline = (se: Entity): Surf | null => {
     const bs = part(se, "B_SPLINE_SURFACE_WITH_KNOTS") ?? part(se, "B_SPLINE_SURFACE");
     if (!bs) return null;
     const base = part(se, "B_SPLINE_SURFACE") ?? bs;
-    const net = base.args[base === bs ? 3 : 2] as Val[][];
+    const net = base.args[typeof base.args[0] === "string" ? 3 : 2] as Val[][];
     if (!Array.isArray(net) || !net.length || !Array.isArray(net[0])) return null;
     const P3 = net.map((row) => row.map(P));
     const all = P3.flat();
@@ -243,20 +331,21 @@ export function readStep(text: string): StepModel {
   };
 
   // the faces of shells (a solid's outer shell, or a surface body's shells)
-  const facesOf = (shells: Val[]): Face[] => {
+  const facesOf = (shells: Val[], problems: string[]): Face[] => {
     const faces: Face[] = [];
     for (const sr of shells) {
       if (!isRef(sr)) continue;
       const shell = get(sr);
       for (const fr of shell.args[1] as Val[]) {
         if (!isRef(fr)) continue;
+        try {
         const f = get(fr);
         if (f.type !== "ADVANCED_FACE" && f.type !== "FACE_SURFACE") continue;
         const se = get(f.args[2]);
         let surf: Surf;
         if (se.type === "PLANE") { const ax = axis2(se.args[1]); surf = { kind: "plane", o: ax.o, n: ax.z, x: ax.x }; }
         else if (se.type === "CYLINDRICAL_SURFACE") { const ax = axis2(se.args[1]); surf = { kind: "cyl", a: ax.o, d: ax.z, x: ax.x, r: (se.args[2] as number) * unitMm }; }
-        else surf = flatSpline(se) ?? { kind: "other", type: se.type === "COMPLEX" ? (se.parts?.map((p) => p.type).join("+") ?? "COMPLEX") : se.type };
+        else surf = flatSpline(se) ?? { kind: "other", type: se.type, geo: geoOf(se) };
         const sense = (f.args[3] as Enum)?.enum !== "F";
         const loops: Face["loops"] = [];
         for (const br of f.args[1] as Val[]) {
@@ -280,7 +369,8 @@ export function readStep(text: string): StepModel {
           if (!bsense) edges = edges.reverse().map((e) => ({ ...e, pts: e.pts.slice().reverse(), ...(e.arc ? { arc: { ...e.arc, z: mul3(e.arc.z, -1) } } : {}) }));
           loops.push({ outer: b.type === "FACE_OUTER_BOUND", edges });
         }
-        faces.push({ id: (fr as Ref).ref, surf, sense, loops });
+        faces.push({ id: fr.ref, surf, sense, loops });
+        } catch (e) { problems.push(`#${fr.ref}: ${(e as Error).message}`); }
       }
     }
     // no FACE_OUTER_BOUND: the biggest loop is the outer one (decided by the unfolder for planes)
@@ -303,7 +393,7 @@ export function readStep(text: string): StepModel {
     try {
       const form = get(e.args[2]);
       const prod = get(form.args[2]);
-      // Fusion names an unsaved design "(Unsaved)": no name
+      // Some programs name an unsaved design "(Unsaved)": no name
       pdName.set(id, String(prod.args[1] || prod.args[0] || "").replace(/^\(unsaved\)$/i, "").trim());
     } catch { /* not a part's definition */ }
   }
@@ -365,7 +455,8 @@ export function readStep(text: string): StepModel {
         if (!solid) {
           const problems: string[] = [];
           let faces: Face[] = [];
-          try { faces = facesOf(b.shells); } catch (e) { problems.push((e as Error).message); }
+          ({ mm: unitMm, rad } = units.of(itemRep.get(b.id)));
+          try { faces = facesOf(b.shells, problems); } catch (e) { problems.push((e as Error).message); }
           // the body's own color, its shell's, else the color most of its faces have
           let color = looks.color.get(b.id) ?? shellIds(b).map((id) => looks.color.get(id)).find(Boolean);
           const faceColor: Record<number, RGB> = {};
@@ -382,19 +473,12 @@ export function readStep(text: string): StepModel {
       },
     };
   });
-  return { bodies, unitMm };
+  return { bodies };
 }
 
 /** One body of a STEP file: a solid or a surface body, with its part's name and how many the assembly has. */
 export interface StepBody { id: number; name: string; kind: "solid" | "surface"; qty: number; readonly solid: Solid; /** its part's material, when the file has it */ material?: string }
-export interface StepModel { bodies: StepBody[]; unitMm: number }
-
-/** The first body of a STEP file (one part). */
-export function readSolid(text: string): Solid {
-  const m = readStep(text);
-  const s = m.bodies[0].solid;
-  return m.bodies.length > 1 ? { ...s, problems: [...s.problems, `${m.bodies.length} bodies in the file: the first is used`] } : s;
-}
+export interface StepModel { bodies: StepBody[] }
 
 /** The face's outward normal at a point on it (null: a surface not handled). */
 export function normalAt(f: Face, p: V3): V3 | null {
@@ -414,7 +498,7 @@ const NAMED: Record<string, RGB> = {
  *  - colors: STYLED_ITEM / OVER_RIDING_STYLED_ITEM (styles -> ... -> COLOUR_RGB or a predefined color) by the item
  *    they color (a body, a shell, a face); the surface's fill color, not the edges' (curve style);
  *  - materials, by product definition: MATERIAL_DESIGNATION, or a "material" property (PROPERTY_DEFINITION ->
- *    PROPERTY_DEFINITION_REPRESENTATION -> DESCRIPTIVE_REPRESENTATION_ITEM), as SolidWorks and others write it.
+ *    PROPERTY_DEFINITION_REPRESENTATION -> DESCRIPTIVE_REPRESENTATION_ITEM), as some programs write it.
  */
 function stepLooks(E: Map<number, Entity>): { color: Map<number, RGB>; material: Map<number, string> } {
   const color = new Map<number, RGB>();

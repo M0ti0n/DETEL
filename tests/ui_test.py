@@ -1,6 +1,6 @@
 """A day of work, clicked through on a tablet: laser, plasma, press brake, settings. On an EMPTY database; the same variables as api_test.py,
 CHROME: the browser, SHOTS: where the pictures go."""
-import json, os, re, time, urllib.parse
+import json, os, re, shutil, time, urllib.parse
 from playwright.sync_api import sync_playwright, expect
 import sample
 B = os.environ.get("DETEL_URL", "http://127.0.0.1:8097"); KOS = os.environ.get("KOS_URL", "http://127.0.0.1:8099"); GZ = os.environ.get("GNEZDO_URL", "http://127.0.0.1:8098"); DATA = os.environ.get("DATA", "/tmp/detel-test")
@@ -78,6 +78,23 @@ with sync_playwright() as p:
     btn(o, "Naslednja risba").click(); expect(V.locator(".sc")).to_have_text("Merilo: 1:1"); q = o.get_by_role("searchbox"); q.fill("lifting"); expect(L.locator(".dr b")).to_have_text(["1606-10-04"]); L.locator(".dr").click(); expect(o.locator("#no3")).to_contain_text("Risbe ni v mapi"); btn(o, "Počisti iskanje").click(); L.locator(".dr").first.click()
     btn(o, "3D", exact=True).click(); expect(o.locator("#strip")).to_contain_text("Debelina 5 mm"); btn(o, "Mera", exact=True).click(); r = o.locator("#stage").bounding_box(); o.wait_for_timeout(500); o.mouse.click(r["x"] + (r["width"] - 62) / 2, r["y"] + r["height"] / 2 + 20); expect(o.locator("#foot")).to_contain_text("Ravna ploskev"); btn(o, "Počisti", exact=True).click()
     o.get_by_label("Datoteka").select_option("Sestav zalogovnika.step"); expect(o.locator("#strip .pc")).to_have_count(3); btn(o, "Razstavi").click(); o.locator("#strip .pc").last.click(); expect(o.locator("#foot")).to_contain_text("1606-10-02"); shot(o, "9-assembly"); btn(o, "Samo ta del").click(); expect(o.locator("#strip")).to_contain_text("Debelina 5 mm"); btn(o, "Nazaj na sklop").click(); o.locator("#strip .pc").last.click(); btn(o, "Odpri risbo").click(); expect(head).to_have_text("1606-10-02 SLOPED WALL"); expect(V.locator(".sc")).to_have_text("Merilo: 1:1"); ok("3D: a part, the assembly, taken apart, one part of it, from there to its drawing")
+
+    # models of a CAD kernel, so their sizes are known. They come into the folder while DETEL is open; from one drawing to the next the folder is looked at again
+    M_ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models"); R_ = os.path.join(DATA, "narocila", "N26-0668 HOPPER", "RISBE"); put = lambda a, b: shutil.copy(os.path.join(M_, a + ".step"), os.path.join(R_, b))
+    for a_, b_ in (("plate", "Model A.step"), ("mapped", "Model B.step"), ("sestav", "Model C.step"), ("inch", "Model palci.step"), ("feet", "Model čevlji.step"), ("pipe", "Model cev.step"), ("rolled", "Model lok.step"), ("curved", "Model okrogli.step")): put(a_, b_)
+    btn(o, "3D", exact=True).click(); strip, foot, stage = o.locator("#strip"), o.locator("#foot"), o.locator("#stage"); file_ = lambda n: o.get_by_label("Datoteka").select_option(n)
+    file_("Model palci.step"); expect(strip).to_contain_text("Debelina 25,4 mm"); file_("Model čevlji.step"); expect(strip).to_contain_text("Debelina 25,4 mm"); file_("Model B.step"); expect(strip.locator(".pc")).to_have_count(1); expect(strip).to_contain_text("2 kosa")
+    file_("Model cev.step"); expect(strip).to_contain_text("ni ravna ali krivljena pločevina"); expect(strip).not_to_contain_text("500"); file_("Model okrogli.step"); expect(strip.locator(".pc")).to_have_count(3); o.wait_for_timeout(400); shot(o, "27-round")
+    file_("Model C.step"); expect(strip).to_contain_text("1606-10-01_P3 Plošča"); expect(strip.locator(".pc", has_text="Vijak M16")).not_to_contain_text("mm"); strip.locator(".pc", has_text="Plošča").click(); expect(foot).to_contain_text("1606-10-01_P3 Plošča"); shot(o, "28-names")
+    def top(w, h):
+        btn(o, "Pogled", exact=True).click(); btn(dlg(o), "Od zgoraj").click(); shut(o); o.wait_for_timeout(400); r = stage.bounding_box(); k = min((r["width"] - 62 - 50) / w, (r["height"] - 100) / h); return lambda x, y: (r["x"] + (r["width"] - 62) / 2 + x * k, r["y"] + r["height"] / 2 + 22 - y * k)
+    file_("Model A.step"); expect(strip).to_contain_text("Debelina 8 mm"); btn(o, "Mera", exact=True).click(); at3 = top(400, 200)
+    o.mouse.click(*at3(-170, -70)); expect(foot).to_contain_text("Krog Ø 18 mm"); o.mouse.click(*at3(170, -70)); expect(foot).to_contain_text("340 mm"); shot(o, "29-holes"); btn(o, "Počisti", exact=True).click(); o.mouse.click(*at3(100, 40)); expect(foot).to_contain_text("Ravna ploskev"); btn(o, "Počisti", exact=True).click()
+    file_("Model lok.step"); expect(strip).to_contain_text("ni ravna"); btn(o, "Mera", exact=True).click(); at3 = top(280, 500); o.mouse.click(*at3(20, 60)); expect(foot).to_contain_text("Okrogla ploskev R 2008")
+    file_("Model A.step"); expect(strip).to_contain_text("Debelina 8 mm"); put("inch", "Model A.step"); btn(o, "Naslednja risba").click(); btn(o, "Prejšnja risba").click(); file_("Model A.step"); expect(strip).to_contain_text("Debelina 25,4 mm")
+    for f_ in os.listdir(R_):
+        if f_.startswith("Model "): os.remove(os.path.join(R_, f_))
+    o.locator("#tools").get_by_role("button", name="Risba", exact=True).click(); ok("3D: files in inches and feet, two pieces out of one shape, letters in names, a hole by a tap into it, a slightly rolled plate; a pipe and a bolt have no thickness; a file changed on the server is read again")
 
     # ---- bent: beside the drawing, and over all orders by thickness
     if o.locator("#tools").get_by_role("button", name="Risba", exact=True).count(): btn(o, "Risba", exact=True).click()

@@ -1,6 +1,7 @@
 // Measuring in 3D, calculated as in GNEZDO's 3D Extractor (frontend/src/import/step/measure3d.ts), so that both apps give the same number:
 // a corner, a straight edge, a circle, a flat or a round face, and what lies between two of them. Here the picks can be on two parts of an assembly.
 import type { Key } from "../i18n";
+import { acos, asin } from "./detMath";
 import { add3, cross3, dot3, len3, mul3, sub3, unit3, type V3 } from "./step";
 
 export type MPick =
@@ -17,7 +18,7 @@ export const refPoint = (m: MPick): V3 => (m.kind === "point" ? m.p : m.kind ===
 const axisOf = (m: MPick): V3 | null => (m.kind === "cyl" ? unit3(m.d) : m.kind === "circle" ? unit3(m.z) : m.kind === "line" ? unit3(sub3(m.b, m.a)) : null);
 type Round = Extract<MPick, { r: number }>;
 const isRound = (m: MPick): m is Round => m.kind === "cyl" || m.kind === "circle";
-const PAR = 1 - 1e-6, toDeg = (r: number) => (r * 180) / Math.PI, angle = (c: number) => toDeg(Math.acos(Math.max(-1, Math.min(1, c)))), across = (w: V3, d: V3) => len3(sub3(w, mul3(d, dot3(w, d))));
+const PAR = 1 - 1e-6, toDeg = (r: number) => (r * 180) / Math.PI, angle = (c: number) => toDeg(acos(Math.max(-1, Math.min(1, c)))), across = (w: V3, d: V3) => len3(sub3(w, mul3(d, dot3(w, d))));
 
 /** What lies between two picks: the first value is the one asked for. */
 export function relate(a: MPick, b: MPick): Val[] {
@@ -31,7 +32,7 @@ export function relate(a: MPick, b: MPick): Val[] {
     const pl = (a.kind === "plane" ? a : b) as Extract<MPick, { kind: "plane" }>, o = a.kind === "plane" ? b : a, ax = axisOf(o), out: Val[] = [];
     const along = !!ax && (o.kind === "circle" ? Math.abs(dot3(ax, pl.n)) > PAR : Math.abs(dot3(ax, pl.n)) < 1e-6);
     if (o.kind === "point" || along || o.kind === "circle") out.push({ k: o.kind === "point" ? "3m.pointFace" : o.kind === "line" ? "3m.edgeFace" : o.kind === "cyl" ? "3m.axisFace" : "3m.centerFace", v: Math.abs(dot3(sub3(refPoint(o), pl.o), pl.n)) });
-    if (ax && o.kind !== "circle" && !along) out.push({ k: "3m.angleFace", v: toDeg(Math.asin(Math.min(1, Math.abs(dot3(ax, pl.n))))), deg: true });
+    if (ax && o.kind !== "circle" && !along) out.push({ k: "3m.angleFace", v: toDeg(asin(Math.min(1, Math.abs(dot3(ax, pl.n))))), deg: true });
     if (isRound(o)) out.push({ k: "3m.dia", v: 2 * o.r });
     return out;
   }
@@ -66,5 +67,5 @@ export function relate(a: MPick, b: MPick): Val[] {
   }
   return [{ k: "3m.points", v: len3(dv) }];
 }
-/** how far apart two picks are along X, Y and Z */
-export const delta = (a: MPick, b: MPick): V3 => sub3(refPoint(b), refPoint(a)).map(Math.abs) as V3;
+/** How far apart two picks are along X, Y and Z; null where it says nothing (a face and an edge have no single point), as in the Extractor. */
+export const delta = (a: MPick, b: MPick): V3 | null => (a.kind === "plane" || b.kind === "plane" || (a.kind === "line" && !isRound(b)) || (b.kind === "line" && !isRound(a)) ? null : sub3(refPoint(b), refPoint(a)).map(Math.abs) as V3);

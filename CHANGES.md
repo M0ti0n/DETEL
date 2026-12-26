@@ -3,6 +3,15 @@
 ## Next build
 
 - Drawings: **Lok** measures the length along an arc, as *Arc L* in GNEZDO's Import 2D, in the scale of its view. For a full circle it says the circumference
+- **3D models**, now with the same reader as SOVA:
+  - Only sheet metal shows a thickness. Before, a pipe showed its length and a bolt its head
+  - A model that was changed on the server is read again when it is opened. New files show up from one drawing to the next, and when the tablet wakes up
+  - A tap into a hole selects the hole. Before, only a tap on its edge did
+  - A slightly rolled plate (under 9°) can be measured
+  - Assemblies of a second kind show all their pieces in their places
+  - Cones, balls, pipe bends and freeform faces are round
+  - Files in inches and feet have the right size, also when the parts of one file have different units. Names with č, š and ž are right
+  - A face that cannot be read is left out and counted below the model. Before, the whole part was missing
 
 ## DETEL 0.3.2 · 2026-12-26
 

@@ -122,7 +122,7 @@ Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih o
 Gumb **3D** odpre model STEP iz mape naročila. Z enim prstom vrtiš, z dvema premikaš in povečaš.
 
 * **Mera:** dotakni se dveh oglišč, robov, lukenj ali ploskev. Med luknjama meri od osi do osi, od luknje do roba pravokotno. Spodaj so še ΔX, ΔY in ΔZ.
-* Pri pločevini spodaj pišejo debelina in pregibi: kot, notranji polmer in dolžina.
+* Pri pločevini spodaj pišejo debelina in pregibi: kot, notranji polmer in dolžina. Pri ceveh, vijakih in profilih debeline ni.
 * Sestav lahko **razstaviš**, izbereš del, pogledaš samo njega ali odpreš njegovo risbo.
 * Če modela v mapi ni, lahko odpreš datoteko STEP s tablice.
 
