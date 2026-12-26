@@ -32,6 +32,21 @@
 - **Measuring** never guesses a scale: a view that does not say it asks for one known dimension.
 - The nest report has no cutting times: neither the program nor the job file has them.
 
+### The Android app (`android/`)
+
+- **A window to DETEL, not a second DETEL.** Android's web view shows the server's page. No drawings, programs or rules are in the app, so updating the server is enough.
+- **For one tablet at one machine:** full screen, opens when the tablet is turned on, locked. Two levels: the Home app; or device owner, set once with ADB, which also
+  locks it, turns the lock screen off and moves Android's own updates to the night (1:00 to 5:00). Turning the tablet off with its button stays possible.
+- **Only the server's address opens**, and of it only DETEL's page. A certificate error is never skipped.
+- **HTTP on port 8097 is what the guide recommends for the app.** HTTPS works too, once the server's CA is installed on the tablet.
+- **The screen is dimmed, never off:** a touch may not turn it on again, and the button can be behind the bracket. The first touch only wakes it, so it cannot confirm a sheet.
+- **A new DETEL is loaded only while the screen is dimmed**, so nothing half entered is lost.
+- **Settings:** seven taps in the bottom left corner, then the PIN. DETEL has nothing there: the rail with the machines ends above it, lying and upright, with normal and
+  large buttons. Only on a screen narrower than 620 dp (a phone) is the rail at the bottom; the taps reach DETEL all the same and only choose a machine.
+- **A forgotten PIN** is taken away with ADB, from a PC the tablet already trusts. Otherwise only a factory reset helps.
+- **Not in it:** printing (never), opening STEP files from the tablet, downloads, camera, notifications, remote control, the Play Store. DETEL hides the buttons for them there.
+- **It does not target Android 17 yet** (`targetSdk` 36): from there Android would ask the user whether the app may reach the local network.
+
 ## Open questions
 
 - Should SOVA also take from DETEL what is cut and what is bent, and move the drawings by it?

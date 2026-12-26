@@ -162,9 +162,17 @@ n = loads(); address("http://127.0.0.1:8097"); loaded(n, "HTTP again")
 # ---- 10. device owner
 print("  ", sh(f"dpm set-device-owner {PKG}/.Admin")); until(lambda: state() == "LOCKED", "locked"); sh("input keyevent HOME"); sh("am start -a android.settings.SETTINGS", want=False); time.sleep(2); assert front(); n = loads()
 net(False); adb("reboot"); time.sleep(15); boot(); text("DETEL se ne odziva", 120); assert front(); shot("12-after-boot"); n = loads(); net(True); loaded(n, "DETEL after a restart, without a touch", 30); root(); net(True); adb("reverse", "tcp:8445", "tcp:8445"); assert front() and state() == "LOCKED", state(); until(ready, "the page"); shot("13-page-after-boot")
-p = sh("dumpsys device_policy"); assert re.search(r"(?i)system.?update.?policy", p) and re.search(r"(?i)windowed|policyType=2|type=2", p), re.findall(r"(?i).*update.*", p); ok("device owner: after a restart DETEL is in front and locked without a touch, also when the server comes later")
+p = sh("dumpsys device_policy"); assert "type: 2, windowStart: 60, windowEnd: 300" in p, re.findall(r"(?i).*update.*", p); ok("device owner: after a restart DETEL is in front and locked without a touch, also when the server comes later")
 settings(); assert see("Odstrani zaklep tablice"); shot("14-settings-owner"); press("Izhod v Android"); until(lambda: not front() and state() == "NONE", "out of the lock"); sh("input keyevent HOME"); until(lambda: front() and state() == "LOCKED", "locked again"); ok("only the PIN leads out, and the Home button locks again")
 print("   accounts may be added:", "no_modify_accounts" not in sh("dumpsys user")); print("   pm clear:", sh(f"pm clear {PKG}", want=False)[:200]); print("   uninstall as owner:", adb("uninstall", PKG, want=False)[:200]); print("   install -r:", adb("install", "-r", APK)); time.sleep(3); start(); until(lambda: front() and state() == "LOCKED", "updated and locked", 60); ok("an update with adb install -r keeps the lock and the settings")
 until(ready, "the page after the update"); print("  ", sh(f"am broadcast -n {PKG}/.ForgetPin")); text("Izberi PIN"); pin("1357"); text("Ponovi PIN"); pin("1357"); until(lambda: not see("Ponovi PIN"), "the new PIN is kept"); corner(); text("Vpiši PIN"); pin("1357"); text("Nastavitve tablice"); ok("a forgotten PIN is taken away with ADB, everything else stays")
 press("Odstrani zaklep tablice"); press("Res odstranim zaklep? Pritisni še enkrat"); text("Zaklep je odstranjen."); assert state() == "NONE" and "no owners" in sh("dpm list-owners").lower(), sh("dpm list-owners"); assert "Success" in adb("uninstall", PKG); ok("the lock can be taken off again, and then the app too, without a factory reset")
 print(f"\n{steps} steps passed")
+
+# TMP: does Android want a screen lock before it installs a CA?
+try:
+    sh(f"rm -rf {D}", want=False); print("lock disabled:", sh("locksettings get-disabled", want=False), sh("locksettings set-disabled true", want=False)); adb("push", f"{T}/ca.crt", "/sdcard/Download/ca.crt")
+    print(sh("am start -n com.android.settings/.security.InstallCaCertificateWarning", want=False)); time.sleep(4); shot("20-ca-warning"); print("SCREEN", [n["t"] for n in nodes() if n["t"]]); press("Install anyway"); time.sleep(5); shot("21-ca-next"); print("SCREEN", [n["t"] for n in nodes() if n["t"]]); print(sh("dumpsys activity activities | grep -E topResumedActivity", want=False))
+    if see("ca.crt"): press("ca.crt"); time.sleep(5); shot("22-ca-file"); print("SCREEN", [n["t"] for n in nodes() if n["t"]])
+    print("INSTALLED:", sh(f"ls {D}", want=False))
+except SystemExit as e: print("TMP stopped", e)

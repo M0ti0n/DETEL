@@ -152,6 +152,18 @@ Meni odpre gumb **DETEL** levo zgoraj.
 | **Operater** | potrjuje razrez in krivljenje, zavrti program za laser, prijavlja slabe kose, shranjuje mere |
 | **Skrbnik** | vse, tudi stroji, mape in uporabniki |
 
+## Aplikacija na tablici
+
+Na tablici ob stroju se DETEL lahko odpre sam, čez cel zaslon, takoj ko tablico vklopiš. Kako jo pripraviš, piše v
+[navodilih za namestitev](INSTALLATION%20GUIDE/README.md#7-aplikacija-za-tablico).
+
+* **Temen zaslon:** ko tablice nekaj časa nihče ne uporablja, se zaslon zatemni. Prvi dotik ga samo zbudi in v DETLU ne naredi ničesar.
+* **»DETEL se ne odziva«:** tablica nima povezave s strežnikom ali pa se DETEL še zaganja. Pod besedilom piše, zakaj. Ni ti treba narediti ničesar: ko je strežnik na voljo,
+  se DETEL odpre sam. Če traja dlje, preveri Wi-Fi in strežnik.
+* **Nastavitve tablice:** v štirih sekundah se sedemkrat dotakni **levega spodnjega kota** in vpiši PIN. Tam so naslov strežnika, čas do zatemnitve, PIN, Wi-Fi in izhod v
+  Android. Po petih napačnih poskusih počakaj minuto.
+* Tiskanja, prenosa datotek in odpiranja datotek STEP s tablice v aplikaciji ni. Za to uporabi DETEL na računalniku.
+
 ## Če kaj ne dela
 
 | | |

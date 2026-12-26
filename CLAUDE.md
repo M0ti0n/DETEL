@@ -26,6 +26,14 @@
 - `risbe/risba.py`, `frontend/src/draw` and `frontend/src/Viewer.tsx` come from SOVA, `frontend/src/step` from GNEZDO: a fix there belongs in both.
   `step/measure3d.ts` has to give the same numbers as the 3D Extractor.
 
+## The Android app (`android/`)
+
+- A window to DETEL and nothing more. It holds no logic of DETEL and has to go on working when the server is updated. Read [android/README.md](android/README.md).
+- Its own version, `CHANGES.md` and release (`android-v…`), also only when the owner gives the go. It must never become GitHub's "latest" release: `install.sh` and
+  `update.sh` take that one for the server.
+- The web app knows it by `inApp` (`frontend/src/device.ts`) and hides what cannot work there. A new print, download or file button has to do the same.
+- The bottom left corner of DETEL stays free: seven taps there open the tablet's settings.
+
 ## What stays out of the repository
 
 The repository is public. Leave out company names, real people's names, other software's and machine makers' product names, server addresses, API
