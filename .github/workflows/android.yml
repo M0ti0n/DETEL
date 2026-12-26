@@ -39,6 +39,14 @@ jobs:
       - name: Test the app
         run: |
           pip install --quiet --break-system-packages pillow
+          timeout 600 python3 android/tests/tmp_list.py android/app/build/outputs/apk/debug/app-debug.apk || true
+          python3 - <<'E'
+          import glob,base64,io
+          from PIL import Image
+          for f in sorted(glob.glob("shots/*.png")):
+              i=Image.open(f).convert("RGB"); i.thumbnail((900,900)); o=io.BytesIO(); i.save(o,"JPEG",quality=55); print("SHOT",f.split("/")[-1],base64.b64encode(o.getvalue()).decode())
+          E
+          exit 1
           timeout 1800 python3 android/tests/app_test.py android/app/build/outputs/apk/debug/app-debug.apk
         env: { SHOTS: shots, PYTHONUNBUFFERED: "1" }
       - name: Messages of the emulator
