@@ -70,7 +70,7 @@ def start(**x): sh("am start -a android.intent.action.MAIN -c android.intent.cat
 def again(**x): sh(f"am force-stop {PKG}"); time.sleep(1); start(**x)
 def loads(): return len(S.of("load"))
 def loaded(n, what, s=40): until(lambda: loads() > n, what, s)
-def front(): return PKG in sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'")
+def front(): return PKG in sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'", want=False)
 def boot():
     adb("wait-for-device", timeout=300); until(lambda: sh("getprop sys.boot_completed", want=False) == "1", "Android has started", 300)
 def root():
@@ -105,7 +105,7 @@ serve(8097); serve(8098, far=True)
 boot(); root(); adb("uninstall", PKG, want=False)
 for s in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): sh(f"settings put global {s} 0")
 sh("settings put system accelerometer_rotation 0; settings put system user_rotation 0"); size = re.findall(r"\d+x\d+", sh("wm size"))[-1]; assert size == "1920x1080", size
-print("Android", sh("getprop ro.build.version.release"), sh("dumpsys package com.google.android.webview | grep versionName | head -1", want=False)); adb("install", APK); net(True); adb("reverse", "tcp:8098", "tcp:8098")
+print("Android", sh("getprop ro.build.version.release"), sh("dumpsys package com.google.android.webview | grep -m1 versionName", want=False)); adb("install", APK); net(True); adb("reverse", "tcp:8098", "tcp:8098")
 
 # ---- 1. the first start
 sh(f"am start -n {PKG}/.MainActivity"); until(lambda: see("Got it") or see("Naslov strežnika"), "the app is open", 60); time.sleep(2)
