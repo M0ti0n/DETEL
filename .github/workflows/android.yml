@@ -44,6 +44,15 @@ jobs:
       - name: Messages of the emulator
         if: failure()
         run: tail -30 emulator.log; timeout 30 adb logcat -d -t 1500 | grep -iE "detel|AndroidRuntime|chromium|webview" | tail -80 || true
+      - name: TMP shots
+        if: always()
+        run: |
+          python3 - <<'E'
+          import glob,base64,io
+          from PIL import Image
+          for f in sorted(glob.glob("shots/*.png")):
+              i=Image.open(f).convert("RGB"); i.thumbnail((900,900)); o=io.BytesIO(); i.save(o,"JPEG",quality=55); print("SHOT",f.split("/")[-1],base64.b64encode(o.getvalue()).decode())
+          E
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-shots, path: shots, if-no-files-found: ignore }
