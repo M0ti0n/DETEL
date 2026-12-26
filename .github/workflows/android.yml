@@ -4,6 +4,7 @@
 name: Android
 on:
   push:
+    # TMP
     paths: ["android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:
@@ -39,6 +40,7 @@ jobs:
       - name: Test the app
         run: |
           pip install --quiet --break-system-packages pillow
+          timeout 900 python3 android/tests/tmp_leave.py android/app/build/outputs/apk/debug/app-debug.apk; exit 1
           timeout 1800 python3 android/tests/app_test.py android/app/build/outputs/apk/debug/app-debug.apk
         env: { SHOTS: shots, PYTHONUNBUFFERED: "1" }
       - name: Messages of the emulator
