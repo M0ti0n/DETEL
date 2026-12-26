@@ -533,6 +533,8 @@ const sl = {
   copyByHand: "Ključ je označen. Kopiraj ga s Ctrl+C.",
   lastUsed: "Zadnja uporaba",
   newKey: "Nov ključ",
+  keyShow: "Pokaži",
+  keyHide: "Skrij",
   keyName: "Kdo ga uporablja, npr. SOVA",
   makeKey: "Naredi ključ",
   removeKeyQ: "Odstranim ključ {n}?",

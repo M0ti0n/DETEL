@@ -2,7 +2,7 @@
 
 ## Next build
 
-Nothing yet.
+- *Povezave*: **Pokaži** beside the keys for KOS and GNEZDO shows what was typed or pasted. A saved key stays on the server and cannot be shown
 
 ## DETEL 0.3.1 · 2026-12-26
 

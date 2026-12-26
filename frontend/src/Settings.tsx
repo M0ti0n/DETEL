@@ -114,6 +114,17 @@ function Backups() {
     </section>
   );
 }
+/** A key as it is typed or pasted, to look at before it is saved. A saved one stays on the server and cannot be shown. */
+function KeyBox({ name, value, hint, set }: { name: string; value: string; hint: string; set: (v: string) => void }) {
+  const { t } = useDetel(), [seen, setSeen] = useState(false), open = seen && !!value;
+  return (
+    <div className="keybox">
+      <label>{name}<input type={open ? "text" : "password"} autoComplete="off" autoCapitalize="none" spellCheck={false} value={value} placeholder={hint} onChange={(e) => set(e.target.value)} /></label>
+      <button type="button" className="btn" disabled={!value} aria-pressed={open} onClick={() => setSeen(!open)}><Icon n="eye" />{t(open ? "keyHide" : "keyShow")}</button>
+    </div>
+  );
+}
+
 function KosSet() {
   const { t, say, fail } = useDetel(), [url, setUrl] = useState(""), [key, setKey] = useState(""), [has, setHas] = useState(false), [busy, setBusy] = useState(false), [ready, setReady] = useState(false), [info, setInfo] = useState<{ problem: string | null; orders: number; read: number } | null>(null);
   const load = () => api<{ url: string; hasKey: boolean; problem: string | null; orders: number; read: number }>("GET", "/settings/kos").then((r) => { setUrl(r.url); setHas(r.hasKey); setKey(""); setReady(true); setInfo(r); }).catch(fail);
@@ -129,7 +140,7 @@ function KosSet() {
       <h2>KOS</h2>
       <p>{t("kosHint")}</p>
       <label>{t("kosAddress")}<input value={url} required placeholder="http://streznik:8080" onChange={(e) => setUrl(e.target.value)} /></label>
-      <label>{t("kosKeyL")}<input type="password" autoComplete="off" value={key} placeholder={has ? "••••••••" : "kos_…"} onChange={(e) => setKey(e.target.value)} /></label>
+      <KeyBox name={t("kosKeyL")} value={key} hint={has ? "••••••••" : "kos_…"} set={setKey} />
       {has && <p className="sm">{t("kosKeySaved")}</p>}
       {url && info && (info.problem ? <p className="bad">{t(isKey(`e.${info.problem}`) ? `e.${info.problem}` as Key : "e.other", { url, status: info.problem })}</p> : <p className="sm">{t("kosRead", { a: info.read, b: info.orders })}</p>)}
       <div className="row"><button className="btn main" disabled={busy}>{t("checkSave")}</button>{has && <button type="button" className="btn bad" onClick={() => void save("", "", "kosDisconnected")}>{t("kosDisconnect")}</button>}</div>
@@ -150,7 +161,7 @@ function GnezdoSet() {
       <h2>GNEZDO</h2>
       <p>{t("gnezdoHint")}</p>
       <label>{t("gnezdoAddress")}<input value={url} required placeholder="http://streznik:8090" onChange={(e) => setUrl(e.target.value)} /></label>
-      <label>{t("gnezdoKeyL")}<input type="password" autoComplete="off" value={key} placeholder={r.hasKey ? "••••••••" : "gzcut_…"} onChange={(e) => setKey(e.target.value)} /></label>
+      <KeyBox name={t("gnezdoKeyL")} value={key} hint={r.hasKey ? "••••••••" : "gzcut_…"} set={setKey} />
       {r.hasKey && <p className="sm">{t("kosKeySaved")}</p>}
       {r.url && (r.problem ? <p className="bad">{t(isKey(`e.${r.problem}`) ? `e.${r.problem}` as Key : "e.other", { url: r.url, status: r.problem })} {r.waiting > 0 && t("gnezdoWaits", { n: r.waiting })}</p> : <p className="sm">{t("gnezdoSent", { n: r.sent })} {r.waiting > 0 && t("gnezdoWaits", { n: r.waiting })}</p>)}
       {r.unknown.length > 0 && <p className="sm">{t("gnezdoUnknown", { l: r.unknown.map((x) => x.file).join(", ") })}</p>}
