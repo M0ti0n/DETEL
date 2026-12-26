@@ -71,6 +71,8 @@ class MainActivity : Activity() {
     private var lastTouch = 0L
     private var cornerDone = false
     private var dim: Dialog? = null
+    /** On the way out to Android: the window can get the focus once more before the other app is there, and must not lock again. */
+    private var leaving = false
 
     private val ready get() = store.address != null && pin.isSet
 
@@ -134,6 +136,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        leaving = false
         main.removeCallbacks(idle)
         wake()
         super.onStop()
@@ -156,7 +159,7 @@ class MainActivity : Activity() {
     }
 
     /** Not before the first settings are made: until then somebody may still need the tablet's own, for the Wi-Fi. */
-    private fun lock() { if (ready) Lock.enter(this) }
+    private fun lock() { if (ready && !leaving) Lock.enter(this) }
 
     /** The app was just made device owner. */
     fun locked() = main.post { if (hasWindowFocus()) lock() }
@@ -530,8 +533,11 @@ class MainActivity : Activity() {
     /** Out of DETEL. The Home button, or Back from the settings, comes here again, and onResume locks the tablet again. */
     private fun goOut(i: Intent) {
         closePages()
+        leaving = true
         Lock.leave(this)
-        runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { Log.w("DETEL", "$i: $it"); lock() }
+        runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { Log.w("DETEL", "$i: $it"); leaving = false; lock() }
+        // nothing opened after all: locked again
+        main.postDelayed({ if (leaving && hasWindowFocus()) { leaving = false; lock() } }, 5000)
     }
 
     /** The tablet's own Home app; without one, its settings. */
