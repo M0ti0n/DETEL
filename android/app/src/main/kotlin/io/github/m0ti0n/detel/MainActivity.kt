@@ -107,6 +107,7 @@ class MainActivity : Activity() {
         base = store.address ?: ""
         if (ready) connect()
         setUpWhatIsMissing()
+        if (ready && store.justUnlocked) unlockedPage()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -493,7 +494,12 @@ class MainActivity : Activity() {
         var sure = false
         val unlock = pages.button(getString(R.string.unlock)) { b ->
             if (!sure) { sure = true; b.setText(R.string.unlock_sure); pages.look(b, true) }
-            else { b.setText(if (Lock.remove(this)) R.string.unlock_done else R.string.unlock_failed); pages.look(b, false); b.isEnabled = false }
+            else {
+                // Android can open the window anew when the lock goes, so what is to be read is kept until it was read
+                store.justUnlocked = true
+                if (Lock.remove(this)) unlockedPage()
+                else { store.justUnlocked = false; b.setText(R.string.unlock_failed); pages.look(b, false); b.isEnabled = false }
+            }
         }
         val shown = getString(R.string.versions, BuildConfig.VERSION_NAME, version ?: getString(R.string.unknown), Build.VERSION.RELEASE, WebView.getCurrentWebViewPackage()?.versionName ?: getString(R.string.unknown))
         val views = listOfNotNull(
@@ -510,6 +516,11 @@ class MainActivity : Activity() {
         )
         show(pages.page(*views.toTypedArray()))
     }
+
+    private fun unlockedPage() = show(pages.page(
+        pages.title(getString(R.string.unlock_done)), pages.text(getString(R.string.unlock_text)),
+        pages.button(getString(R.string.close), main = true) { store.justUnlocked = false; closePages() },
+    ))
 
     private fun mark(b: Button, on: Boolean) { pages.look(b, on); b.isSelected = on }
 

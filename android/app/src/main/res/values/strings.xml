@@ -50,7 +50,8 @@
     <string name="leave">Izhod v Android</string>
     <string name="unlock">Odstrani zaklep tablice</string>
     <string name="unlock_sure">Res odstranim zaklep? Pritisni še enkrat</string>
-    <string name="unlock_done">Zaklep je odstranjen.</string>
+    <string name="unlock_done">Zaklep je odstranjen</string>
+    <string name="unlock_text">Aplikacijo lahko zdaj odstraniš kot vsako drugo. Če jo obdržiš, tablica ni več zaklenjena na DETEL.</string>
     <string name="unlock_failed">Zaklepa ni bilo mogoče odstraniti.</string>
     <string name="versions">Aplikacija %1$s · DETEL %2$s · Android %3$s · WebView %4$s</string>
     <string name="unknown">ni znano</string>

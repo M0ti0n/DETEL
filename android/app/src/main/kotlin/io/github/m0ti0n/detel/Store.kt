@@ -27,6 +27,11 @@ class Store(c: Context) : Shelf {
         get() = get("home") == "asked"
         set(v) = put("home" to if (v) "asked" else null)
 
+    /** The lock was taken off and nobody has closed the page that says so. */
+    var justUnlocked: Boolean
+        get() = get("unlocked") != null
+        set(v) = put("unlocked" to if (v) "yes" else null)
+
     companion object {
         val DIM = listOf(5, 15, 30, 60, 0)
     }
