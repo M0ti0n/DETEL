@@ -14,7 +14,7 @@ DETEL (*woodpecker*, and **DE**lavniški **TE**rmina**L**, a workshop terminal) 
 | [SOVA](https://github.com/M0ti0n/SOVA) | where every order is, and what is stuck |
 | **DETEL** | at the machine: sheets to cut, drawings to bend |
 
-**Newest build: 0.3.0.** Every change is in [CHANGES.md](CHANGES.md).
+**Newest build: 0.3.1.** Every change is in [CHANGES.md](CHANGES.md).
 
 The user interface is in **Slovenian**. The user manual (Slovenian) is in [NAVODILA.md](NAVODILA.md).
 
