@@ -44,6 +44,22 @@ jobs:
       - name: Messages of the emulator
         if: failure()
         run: tail -30 emulator.log; timeout 30 adb logcat -d -t 1500 | grep -iE "detel|AndroidRuntime|chromium|webview" | tail -80 || true
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: TMP real DETEL
+        env: { SHOTS: shots, PYTHONUNBUFFERED: "1" }
+        run: |
+          (cd frontend && npm ci --no-audit --no-fund >/dev/null && npm run build | tail -1)
+          dotnet publish backend/src/Detel.Api -c Release -r linux-x64 --self-contained true -p:DebugType=none -o out/detel/program | tail -1
+          cp packaging/config.example.json packaging/detel.service out/detel/; mkdir out/detel/risbe; cp risbe/risba.py risbe/setup.sh out/detel/risbe/; cp "INSTALLATION GUIDE/"{update,https,folder}.sh out/detel/; tar czf out/s.tar.gz -C out detel
+          sudo DETEL_URL=file://$PWD/out/s.tar.gz bash "INSTALLATION GUIDE/install.sh" | tail -3
+          pip install --quiet --break-system-packages ezdxf==1.4.5 playwright
+          sudo install -d -o $USER /srv/detel-test /srv/detel-test/b
+          python3 tests/fake_kos.py 8099 & python3 tests/fake_gnezdo.py 8098 & sleep 1
+          DATA=/srv/detel-test/b CHROME=$(command -v google-chrome) python3 tests/ui_test.py | tail -3
+          timeout 700 python3 android/tests/tmp_real.py android/app/build/outputs/apk/debug/app-debug.apk
       - name: TMP shots
         if: always()
         run: |
