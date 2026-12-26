@@ -50,13 +50,13 @@ def until(f, what, s=30):
     while True:
         v = f()
         if v: return v
-        if time.time() > t: shot("failed"); print(sh("logcat -d -t 400 | grep -iE 'DETEL|chromium|FATAL' | grep -v AppsFilter | tail -30", want=False)); print("EVENTS", S.ev[-12:]); print("SCREEN", [n["t"] for n in nodes()]); raise SystemExit(f"NOT IN {s} s: {what}")
+        if time.time() > t: shot("failed"); print(sh("logcat -d -t 400 | grep -iE 'DETEL|chromium|FATAL' | grep -vE 'AppsFilter|nativeloader' | tail -30", want=False)); print("EVENTS", S.ev[-12:]); print("SCREEN", [n["t"] for n in nodes()]); raise SystemExit(f"NOT IN {s} s: {what}")
         time.sleep(0.4)
 def shot(name): open(f"{SHOTS}/{name}.png", "wb").write(adb("exec-out", "screencap", "-p", raw=True))
 def nodes():
     x = adb("exec-out", "uiautomator dump /dev/tty", want=False); i, j = x.find("<?xml"), x.find("</hierarchy>")
     if i < 0 or j < 0: return []
-    return [{"t": n.get("text") or "", "d": n.get("content-desc") or "", "p": n.get("package"), "on": n.get("enabled") == "true", "sel": n.get("selected") == "true", "b": tuple(map(int, re.findall(r"-?\d+", n.get("bounds"))))} for n in ET.fromstring(x[i:j + 12]).iter("node")]
+    return [{"t": n.get("text") or "", "d": n.get("content-desc") or "", "p": n.get("package"), "c": n.get("class"), "on": n.get("enabled") == "true", "sel": n.get("selected") == "true", "b": tuple(map(int, re.findall(r"-?\d+", n.get("bounds"))))} for n in ET.fromstring(x[i:j + 12]).iter("node")]
 def see(s, only=False): return next((n for n in nodes() if (s == n["t"] or s == n["d"]) or not only and s in n["t"]), None)
 def text(s, t=30): return until(lambda: see(s), f"»{s}« on the screen", t)
 def press(s, only=True):
@@ -64,6 +64,7 @@ def press(s, only=True):
     if y1 > HIGH[0] - 4: sh(f"input swipe 900 800 900 300 300"); time.sleep(1); x0, y0, x1, y1 = see(s, only)["b"]
     sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}")
 HIGH = [1080]
+def field(): x0, y0, x1, y1 = until(lambda: next((n for n in nodes() if n["c"] == "android.widget.EditText"), None), "the field for the address")["b"]; sh(f"input tap {(x0 + x1) // 2} {(y0 + y1) // 2}"); time.sleep(1)
 def ok(s): global steps; steps += 1; print("ok ", s, flush=True)
 def net(on): adb(*(["reverse", "tcp:8097", "tcp:8097"] if on else ["reverse", "--remove", "tcp:8097"]), want=on)
 def start(**x): sh("am start -a android.intent.action.MAIN -c android.intent.category.HOME " + " ".join(f"--ei {k} {v}" for k, v in x.items()))
@@ -110,7 +111,7 @@ print("Android", sh("getprop ro.build.version.release"), sh("dumpsys package com
 # ---- 1. the first start
 sh(f"am start -n {PKG}/.MainActivity"); until(lambda: see("Got it") or see("Naslov strežnika"), "the app is open", 60); time.sleep(2)
 if see("Got it"): press("Got it")   # Android says once how to leave a full screen
-text("Naslov strežnika"); shot("01-address"); press("Naprej"); text("Ta naslov ni pravilen"); press("Naslov strežnika"); sh("input text 127.0.0.1"); time.sleep(1); shot("02-keyboard"); press("Preizkusi povezavo"); text("Povezava dela. DETEL 0.3.0"); assert see("http://127.0.0.1:8097"); assert not loads()
+text("Naslov strežnika"); shot("01-address"); press("Naprej"); text("Ta naslov ni pravilen"); field(); sh("input text 127.0.0.1"); time.sleep(1); shot("02-keyboard"); press("Preizkusi povezavo"); text("Povezava dela. DETEL 0.3.0"); assert see("http://127.0.0.1:8097"); assert not loads()
 press("Naprej"); text("Izberi PIN"); shot("03-pin"); pin("12"); text("PIN ima vsaj 4 številke."); pin("2580"); text("Ponovi PIN"); pin("2581"); text("PIN ni enak. Izberi ga znova."); pin("2580"); text("Ponovi PIN"); pin("2580"); loaded(0, "the page opens after the first settings")
 until(lambda: any(n["p"] != PKG and "DETEL" in n["t"] for n in nodes()), "Android asks whether DETEL is the Home app"); shot("04-home"); press("DETEL"); b = until(lambda: next((n for n in nodes() if n["p"] != PKG and n["on"] and re.fullmatch(r"(?i)set as default", n["t"])), None), "its button")["b"]; sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
 until(lambda: PKG in sh("cmd role get-role-holders android.app.role.HOME"), "DETEL is the Home app"); until(front, "DETEL is in front again"); l = S.of("load")[0]; assert l["ua"].endswith(" DETEL-Android/0.1.0") and "Chrome/" in l["ua"], l; ok("the first start asks for the address and a PIN, opens the page, and becomes the Home app")
@@ -153,7 +154,7 @@ S.ev.clear(); sh("pkill -f sandboxed_process", want=False); loaded(0, "a new web
 T = tempfile.mkdtemp(); run = lambda c: subprocess.run(c, shell=True, check=True, cwd=T, capture_output=True, text=True).stdout.strip()
 run('openssl req -x509 -newkey rsa:2048 -nodes -days 30 -keyout ca.key -out ca.crt -subj "/CN=Test CA" -addext basicConstraints=critical,CA:TRUE -addext keyUsage=critical,keyCertSign,cRLSign'); run('openssl req -newkey rsa:2048 -nodes -keyout s.key -out s.csr -subj "/CN=127.0.0.1"')
 open(f"{T}/e", "w").write("subjectAltName=IP:127.0.0.1\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n"); run("openssl x509 -req -in s.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 30 -extfile e -out s.crt"); c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(f"{T}/s.crt", f"{T}/s.key"); serve(8445, tls=c); adb("reverse", "tcp:8445", "tcp:8445")
-def address(a): settings(); press("Spremeni"); text("Naslov strežnika"); press("Naslov strežnika"); sh("input keyevent MOVE_END; input keyevent " + " ".join(["DEL"] * 40)); sh(f"input text {a}"); time.sleep(1); press("Shrani"); text("Nastavitve tablice"); press("Nazaj v DETEL")
+def address(a): settings(); press("Spremeni"); field(); sh("input keyevent MOVE_END; input keyevent " + " ".join(["DEL"] * 40)); sh(f"input text {a}"); time.sleep(1); press("Shrani"); text("Nastavitve tablice"); press("Nazaj v DETEL")
 n = loads(); address("https://127.0.0.1"); text("Certifikat strežnika ni veljaven"); shot("11-certificate"); time.sleep(5); assert loads() == n
 D = "/data/misc/user/0/cacerts-added"; name = run("openssl x509 -subject_hash_old -noout -in ca.crt") + ".0"; adb("push", f"{T}/ca.crt", f"/data/local/tmp/{name}"); sh(f"mkdir -p {D}; cp /data/local/tmp/{name} {D}/{name}; chown -R system:system {D}; chmod 755 {D}; chmod 644 {D}/{name}; restorecon -R {D}"); again(dimMs=0); loaded(n, "HTTPS with the CA installed on the tablet", 40); until(ready, "the page"); ok("HTTPS: a certificate nobody knows is refused, that of a CA installed on the tablet is accepted")
 n = loads(); address("http://127.0.0.1:8097"); loaded(n, "HTTP again")

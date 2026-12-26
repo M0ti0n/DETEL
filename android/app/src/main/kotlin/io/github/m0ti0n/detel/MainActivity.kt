@@ -16,6 +16,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.ContextThemeWrapper
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -447,6 +448,7 @@ class MainActivity : Activity() {
         val wifi = pages.button(getString(R.string.wifi)) { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
         val back = pages.button(getString(R.string.back)) { settings() }
         show(pages.page(pages.title(getString(R.string.address)), pages.text(getString(R.string.address_text)), field, test, note, save, if (first) wifi else back))
+        field.requestFocus()
     }
 
     private fun newPin(first: Boolean, note: Int? = null) {
@@ -497,7 +499,7 @@ class MainActivity : Activity() {
         val views = listOfNotNull(
             pages.title(getString(R.string.settings)),
             pages.small(getString(R.string.address)),
-            pages.row(pages.text(base), pages.button(getString(R.string.change)) { addressPage(first = false) }),
+            pages.row(pages.text(base).apply { gravity = Gravity.CENTER_VERTICAL }, pages.button(getString(R.string.change)) { addressPage(first = false) }),
             pages.small(getString(R.string.dim_after)),
             pages.row(*dims.toTypedArray()),
             pages.row(pages.button(getString(R.string.change_pin)) { newPin(first = false) }, pages.button(getString(R.string.wifi)) { goOut(Intent(Settings.ACTION_WIFI_SETTINGS)) }),
