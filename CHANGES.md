@@ -2,7 +2,9 @@
 
 ## Next build
 
-Nothing yet.
+- In the Android app for tablets (`android/`, with its own version and [changes](android/CHANGES.md)) DETEL hides what cannot work there: printing, opening a STEP
+  file from the tablet, and downloads. In a browser nothing changes
+- DETEL has its colors and opens PDF drawings in browsers from before 2024 too. A tablet with Android 14 can come with one that old
 
 ## DETEL 0.3.0 · 2026-12-25
 

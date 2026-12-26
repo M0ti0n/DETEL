@@ -1,6 +1,7 @@
 // PDF drawings. Loaded only when one is opened. A PDF made by a CAD program has its lines in it; a scan is only a picture.
+import "./old";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import worker from "./pdfworker.ts?worker&url";
 import type { Text } from "./find";
 import { dist, type Entity, type Pt } from "./geo";
 import { roundOf, type Sheet } from "./sheet";

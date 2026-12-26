@@ -29,6 +29,8 @@ The user interface is in **Slovenian**. The user manual (Slovenian) is in [NAVOD
 
 ## Install
 
+A tablet at a machine can use a browser or [DETEL for Android](android/README.md), which opens DETEL by itself when the tablet is turned on.
+
 DETEL runs on a Linux server with PostgreSQL, for example the one GNEZDO, KOS or SOVA is on. See the
 [INSTALLATION GUIDE](INSTALLATION%20GUIDE/README.md).
 
@@ -40,6 +42,7 @@ DETEL runs on a Linux server with PostgreSQL, for example the one GNEZDO, KOS or
 | `backend/src/Detel.Api/Data` | the database, as numbered SQL files; each runs once, by itself, when DETEL starts |
 | `frontend` | the web app: React and TypeScript. `npm run build` puts it into the server's `wwwroot` |
 | `frontend/src/step` | the STEP reader of GNEZDO's 3D Extractor, by the same author |
+| `android` | the app for tablets, a window to DETEL, with its own version: see [android/README.md](android/README.md) |
 | `risbe` | prepares DXF and DWG drawings for the browser: Python with ezdxf; DWG through the free ODA File Converter |
 | `tests` | what is tested before every build: see [tests/README.md](tests/README.md) |
 | `prototype` | the sketch the app was made from, with made-up data: open `index.html` in a browser |

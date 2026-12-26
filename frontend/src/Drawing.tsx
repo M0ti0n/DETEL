@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Order } from "./api";
 import { errorText, useDetel } from "./ctx";
+import { inApp } from "./device";
 import type { FileInfo } from "./draw/sheet";
 import { Icon } from "./icons";
 import { drawingsOf, norm, pcs, pieces } from "./logic";
@@ -50,7 +51,7 @@ export function DrawingView({ order, no, list, go, flat, setFlat, menu, back, bu
       </header>
       {picker}
       {!flat && (own || all3.length > 0) ? <View3d key={order.id + no} ord={order.id} files={all3} own={own} close={() => setOwn(null)} hasDrawing={(x) => drawingOf(order, x) !== undefined} openDrawing={(x) => { setFlat(true); go(drawingOf(order, x)!); }}>{swap}</View3d>
-        : !flat ? <><nav id="tools">{swap}</nav><section id="stage"><div id="no3"><h2>{t("no3d")}</h2><p>{bad || t("no3dHint")}</p><button className="btn" onClick={() => pick.current!.click()}><Icon n="open" />{t("openStep")}</button></div></section><footer id="foot"><p className="sm">{t("still2d")}</p></footer></>
+        : !flat ? <><nav id="tools">{swap}</nav><section id="stage"><div id="no3"><h2>{t("no3d")}</h2><p>{bad || t("no3dHint")}</p>{inApp ? <p>{t("stepOnPc")}</p> : <button className="btn" onClick={() => pick.current!.click()}><Icon n="open" />{t("openStep")}</button>}</div></section><footer id="foot"><p className="sm">{t("still2d")}</p></footer></>
           : file ? <Viewer key={`${order.id}|${file}`} ord={order.id} files={names.map((n) => files!.files.find((f) => f.name === n)!).filter(Boolean)} name={file} setName={setName} busy={busy} swipe={step} extra={swap} pos={pos} />
             : <><nav id="tools">{swap}</nav><section id="stage"><div id="no3"><h2>{bad ? t("cannotRead") : files ? t("noDrawing") : t("readingFiles")}</h2><p>{bad || (files ? t(files.folder ? "noFile" : "noFolder") : "")}</p></div></section><footer id="foot" /></>}
     </>

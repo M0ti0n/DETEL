@@ -112,6 +112,116 @@ Enter sprejme ime in naslov strežnika. DETEL je nato na `https://STREZNIK:8445`
 
 Če GNEZDOV `https.sh` pozneje zaženeš znova, znova zaženi tudi tega: GNEZDO nastavitve za Caddy napiše na novo.
 
+## 7. Aplikacija za tablico
+
+Za tablico, ki stoji ob stroju. DETEL odpre čez cel zaslon takoj, ko tablico vklopiš, in jo lahko zaklene samo nanj. Aplikacija je samo okno: DETEL ostane na strežniku,
+zato je po posodobitvi strežnika na tablici ni treba posodabljati. Potrebuje Android 10 ali novejši.
+
+Potrebuješ računalnik z Windows 11, kabel USB in datoteko `detel-android-0.1.0.apk` s strani
+[Releases](https://github.com/M0ti0n/DETEL/releases) (izdaja *DETEL for Android*). Imena menijev se med tablicami malo razlikujejo.
+
+### Pripravi tablico
+
+1. Tablico ponastavi na tovarniške nastavitve. **Računa Google še ne dodaj:** če je na tablici kakšen račun, je Android ne pusti zakleniti.
+2. Poveži jo z Wi-Fi.
+3. Pod *Nastavitve → Varnost → Zaklepanje zaslona* izberi *Brez*.
+4. Pod *Nastavitve → O tablici* se sedemkrat dotakni *Številka delovne različice*. Nato v *Nastavitve → Sistem → Možnosti za razvijalce* vklopi *Odpravljanje napak USB*.
+
+### Namesti aplikacijo
+
+Ukaze vpiši v PowerShell na računalniku, enega za drugim.
+
+Namesti orodje ADB (samo prvič), nato PowerShell zapri in znova odpri:
+
+```
+winget install --id Google.PlatformTools
+```
+
+Pojdi v mapo s preneseno datoteko:
+
+```
+cd $HOME\Downloads
+```
+
+Tablico poveži s kablom. Na njej dovoli odpravljanje napak in obkljukaj *Vedno dovoli iz tega računalnika*: to boš potreboval, če kdaj pozabiš PIN. Preveri, ali jo računalnik
+vidi (za številko mora pisati `device`):
+
+```
+adb devices
+```
+
+Namesti aplikacijo:
+
+```
+adb install detel-android-0.1.0.apk
+```
+
+Dovoli ji, da tablico zaklene (priporočeno). Izpisati se mora `Success`:
+
+```
+adb shell dpm set-device-owner io.github.m0ti0n.detel/.Admin
+```
+
+| | Brez zadnjega ukaza | Z njim |
+|---|---|---|
+| DETEL se odpre ob vklopu | da, ko ga izbereš za začetno aplikacijo | da |
+| Iz DETLA prideš samo s PIN-om | ne | da |
+| Zaklenjenega zaslona ob vklopu ni | samo če je zaklepanje na *Brez* | da |
+| Android se posodablja in znova zažene samo ponoči (od 1. do 5. ure) | ne | da |
+
+Če piše, da so na tablici računi, jih odstrani in ponovi ukaz. Če to ne pomaga, tablico znova ponastavi.
+
+### Prvi zagon
+
+1. Na tablici odpri DETEL. Če Android pokaže, da si v celozaslonskem načinu, to potrdi.
+2. Vpiši naslov strežnika, na primer `192.168.1.10`, in pritisni *Preizkusi povezavo*. Izpiše se različica DETLA. **Priporočen je naslov s `http` in vrati 8097**; te
+   DETEL doda sam.
+3. Izberi PIN za nastavitve tablice in ga shrani na varno mesto.
+4. Če tablice nisi zaklenil z ukazom, Android vpraša, ali naj bo DETEL začetna aplikacija. Izberi *DETEL* in potrdi.
+5. Prijavi se in pod *Nastavitve → Ta naprava* izberi stroj, ob katerem je tablica.
+6. Tablico izklopi in vklopi: DETEL se mora odpreti sam.
+
+Če se po izhodu v Android pokaže zaklenjen zaslon, povleci navzgor.
+
+Nastavitve tablice odpreš s sedmimi dotiki levega spodnjega kota v štirih sekundah in PIN-om.
+
+**HTTPS** (neobvezno): najprej namesti certifikat strežnika, kot piše v 6. poglavju, nato vpiši `https://NASLOV-STREZNIKA:8445`. Brez certifikata aplikacija napiše, da
+certifikat strežnika ni veljaven, in DETLA ne odpre. Nekatere tablice pred tem zahtevajo zaklepanje zaslona. V tem primeru raje ostani pri `http`.
+
+### WebView
+
+DETEL na tablici riše *Android System WebView*. DETEL od različice 0.3.1 naprej dela že z različico 113, vendar naj ostane posodobljen; njegova različica je izpisana v nastavitvah tablice. Posodablja ga Trgovina Play, ki za to
+navadno potrebuje račun Google. Dodaj ga šele **po** ukazu za zaklep: v nastavitvah tablice pritisni *Izhod v Android*, nato *Nastavitve → Gesla in računi → Dodaj račun*. Ko
+končaš, pritisni gumb za začetni zaslon in DETEL je spet zaklenjen.
+
+### Posodobi aplikacijo
+
+Prenesi novo datoteko `.apk`, poveži tablico in zaženi (z novo številko). Nastavitve, prijava in zaklep ostanejo:
+
+```
+adb install -r detel-android-0.1.1.apk
+```
+
+Google od leta 2027 omejuje aplikacije razvijalcev, ki se pri njem niso prijavili. Namestitev z ADB po njegovih navodilih ostane mogoča.
+
+### Pozabljen PIN
+
+Z računalnikom, ki mu tablica že zaupa, zaženi spodnji ukaz. Tablica nato vpraša za nov PIN, vse drugo ostane:
+
+```
+adb shell am broadcast -n io.github.m0ti0n.detel/.ForgetPin
+```
+
+Če takega računalnika nimaš ali je odpravljanje napak USB izklopljeno, pomaga samo ponastavitev na tovarniške nastavitve.
+
+### Odstrani
+
+Zaklenjene aplikacije Android ne pusti odstraniti. Zato najprej v nastavitvah tablice pritisni *Odstrani zaklep tablice* in potrdi. Nato jo odstrani:
+
+```
+adb uninstall io.github.m0ti0n.detel
+```
+
 ## Različica: preveri, posodobi, vrni prejšnjo
 
 Skripta je že na strežniku in se posodablja sama.

@@ -4,6 +4,9 @@ export type Size = "normal" | "large";
 export const read = (k: string, d: string) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 export const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
 
+/** In the Android app (android/): it cannot print, take files from the tablet or save them there. */
+export const inApp = /\bDETEL-Android\//.test(navigator.userAgent);
+
 export const INPUTS: Input[] = ["auto", "mouse", "touch", "pen"];
 export const SIZES: Size[] = ["normal", "large"];
 const one = <V extends string>(all: V[], v: string) => all.find((x) => x === v) ?? all[0];

@@ -7,6 +7,8 @@
 | `ui_test.py` | a day of work clicked through in Chrome: a tablet, a tablet held upright with fingers, a phone |
 | `folder_test.sh`, `https_test.sh`, `update_test.sh` | the scripts of the installation guide; **only on a throwaway server** |
 
+The Android app has its own: [android/README.md](../android/README.md).
+
 `api_test.py` and `ui_test.py` need a running DETEL with an **empty** database, the made-up KOS and GNEZDO, and an empty folder that DETEL can read:
 
 ```

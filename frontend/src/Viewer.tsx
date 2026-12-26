@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { errorText, useDetel } from "./ctx";
-import { kindOf, device } from "./device";
+import { kindOf, device, inApp } from "./device";
 import { add, clipLine, dist, findSnap, foot, mul, orthoSnap, pickEntity, sub, unit, type Aid, type Pick, type Pt, type SnapKind } from "./draw/geo";
 import { across, labelAt, measure, moveLabel, pickPoint, anchor, scaleAt, scaleText, valueText, viewAt, type Mark, type MarkData, type Tool } from "./draw/marks";
 import { around, areaAt, find as findSpots, frameOf, positions, spots, type Spot } from "./draw/find";
@@ -369,7 +369,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
         {sheet && sheet.areas.length > 1 && (area === null ? <button onClick={() => showArea(Math.max(0, areaAt(sheet, mm({ x: size.w / 2, y: size.h / 2 }), 9)))}>{t("oneView")}</button>
           : <span className="vw"><button aria-label={t("prevView")} onClick={() => showArea((area + sheet.areas.length - 1) % sheet.areas.length)}>‹</button><b>{t("viewN", { a: area + 1, b: sheet.areas.length })}</b><button aria-label={t("nextView")} onClick={() => showArea((area + 1) % sheet.areas.length)}>›</button></span>)}
         <button onClick={() => zoom({ x: size.w / 2, y: size.h / 2 }, 1 / 1.4)} aria-label={t("zoomOut")}>−</button><button onClick={() => zoom({ x: size.w / 2, y: size.h / 2 }, 1.4)} aria-label={t("zoomIn")}>+</button><button onClick={() => { setArea(null); fit(); }}>{t("fit")}</button>
-        <a href={fileUrl(ord, name, true)} download>{t("download")}</a>
+        {!inApp && <a href={fileUrl(ord, name, true)} download>{t("download")}</a>}
       </header>
       <nav aria-label={t("tools")}>{extra}{TOOLS.map((x) => <button key={x} aria-pressed={tool === x} disabled={!sheet} onClick={() => choose(x)}><svg viewBox="0 0 24 24" aria-hidden="true">{ICON[x]}</svg>{t(`t.${x}`)}</button>)}</nav>
       <div ref={box} className={`sheet${tool === "hand" ? "" : " cross"}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { if (!down.current.size) setHit(null); }} onContextMenu={(e) => e.preventDefault()}>
@@ -383,7 +383,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
             {hit && <g transform={`translate(${px(hit.p).x} ${px(hit.p).y})`}><path d="M-12 0H12M0-12V12" />{hit.snap && <><rect x={-6} y={-6} width={12} height={12} />{!lens && <text x={13} y={-10}>{t(`sn.${hit.snap}`)}</text>}</>}</g>}</g>
         </svg>}
         {lens && <div className="lens" style={{ left: Math.max(4, Math.min(size.w - LOUPE - 4, lens.x - LOUPE / 2)), top: lens.y > LOUPE + 60 ? lens.y - LOUPE - 50 : lens.y + 70 }}><canvas ref={glass} width={LOUPE * dpr} height={LOUPE * dpr} /><b>{hit?.snap ? t(`sn.${hit.snap}`) : t("sn.free")}</b></div>}
-        {!sheet && <div className="wait">{bad ? <><p>{bad}</p><a className="btn main" href={fileUrl(ord, name, true)} download>{t("download")}</a></> : <p>{t("openingDrawing")}</p>}</div>}
+        {!sheet && <div className="wait">{bad ? <><p>{bad}</p>{inApp ? <p>{t("downloadOnPc")}</p> : <a className="btn main" href={fileUrl(ord, name, true)} download>{t("download")}</a>}</> : <p>{t("openingDrawing")}</p>}</div>}
       </div>
       {bar && sheet && <div className="fnd">
         <form onSubmit={(e) => { e.preventDefault(); (e.currentTarget.elements[0] as HTMLInputElement).blur(); if (seek.trim()) seekFor(seek); }}><input type="search" enterKeyHint="search" autoComplete="off" aria-label={t("find.open")} placeholder={t("find.ph")} value={seek} onChange={(e) => setSeek(e.target.value)} /></form>

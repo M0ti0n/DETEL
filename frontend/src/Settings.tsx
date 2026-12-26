@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type Ev, type Kind, type MachineSet, type Role, type User } from "./api";
 import { errorText, useDetel } from "./ctx";
-import { device, INPUTS, setDevice, SIZES } from "./device";
+import { device, inApp, INPUTS, setDevice, SIZES } from "./device";
 import { eventText } from "./events";
 import { Bird, Icon, KIND_ICON } from "./icons";
 import { isKey, type Key } from "./i18n";
@@ -107,8 +107,9 @@ function Backups() {
       <button className="btn main" disabled={busy} onClick={() => void now()}>{t(busy ? "backingUp" : "backupNow")}</button>
       {r && r.files.length > 0 && <div className="tbl"><table>
         <thead><tr><th>{t("backupFile")}</th><th>{t("size")}</th><th>{t("made")}</th><th /></tr></thead>
-        <tbody>{r.files.map((f) => <tr key={f.name}><td>{f.name}</td><td>{f.size < 1048576 ? `${Math.max(1, Math.round(f.size / 1024))} kB` : `${(f.size / 1048576).toFixed(1).replace(".", ",")} MB`}</td><td>{when(f.at)}</td><td><a className="btn s" href={`/api/admin/backups/${f.name}`} download={f.name}>{t("download")}</a></td></tr>)}</tbody>
+        <tbody>{r.files.map((f) => <tr key={f.name}><td>{f.name}</td><td>{f.size < 1048576 ? `${Math.max(1, Math.round(f.size / 1024))} kB` : `${(f.size / 1048576).toFixed(1).replace(".", ",")} MB`}</td><td>{when(f.at)}</td><td>{!inApp && <a className="btn s" href={`/api/admin/backups/${f.name}`} download={f.name}>{t("download")}</a>}</td></tr>)}</tbody>
       </table></div>}
+      {inApp && <p className="sm">{t("downloadOnPc")}</p>}
       {r && <p className="sm">{t("backupHelp", { p: r.folder, n: r.keep })}</p>}
     </section>
   );

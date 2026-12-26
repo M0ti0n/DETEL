@@ -1,0 +1,97 @@
+# The Android app (android/). Every push that changes it: build, lint, tests on an emulator, and a debug APK to try. Run by hand (Actions -> Android ->
+# Run workflow, on main), when the owner gives the go: also a signed release of the version in android/app/build.gradle.kts.
+# The server's install.sh and update.sh take GitHub's "latest" release. The app must never become that: --latest=false, and its own tag, android-v...
+name: Android
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build, lint, and the tests that need no tablet
+        working-directory: android
+        run: ./gradlew --no-daemon lintDebug testDebugUnitTest assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: detel-android-debug, path: android/app/build/outputs/apk/debug/app-debug.apk }
+      - name: Emulator with Android 14
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME=$RUNNER_TEMP/avd; mkdir -p "$ANDROID_AVD_HOME"   # avdmanager and the emulator look in different places otherwise
+          T=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-34;google_apis;x86_64"
+          yes | $T/sdkmanager --licenses >/dev/null || true
+          $T/sdkmanager --install emulator platform-tools "$I" >/dev/null
+          echo no | $T/avdmanager create avd -n tablet -k "$I" --force
+          C=$ANDROID_AVD_HOME/tablet.avd/config.ini
+          sed -i '/^hw.lcd\|^hw.ramSize\|^hw.initialOrientation\|^skin\|^hw.mainKeys\|^disk.dataPartition/d' "$C"
+          printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=160\nhw.ramSize=4096\nhw.initialOrientation=landscape\nhw.mainKeys=no\ndisk.dataPartition.size=4G\n' >> "$C"
+          nohup $ANDROID_HOME/emulator/emulator -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -camera-front none -gpu swiftshader_indirect > emulator.log 2>&1 &
+          sleep 5; kill -0 $! || { cat emulator.log; exit 1; }
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Test the app
+        run: |
+          pip install --quiet --break-system-packages pillow
+          timeout 1800 python3 android/tests/app_test.py android/app/build/outputs/apk/debug/app-debug.apk
+        env: { SHOTS: shots, PYTHONUNBUFFERED: "1" }
+      - name: Messages of the emulator
+        if: failure()
+        run: tail -30 emulator.log; timeout 30 adb logcat -d -t 1500 | grep -iE "detel|AndroidRuntime|chromium|webview" | tail -80 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-shots, path: shots, if-no-files-found: ignore }
+
+  release:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: The signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for k in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [ -n "${!k}" ] || { echo "::error::The secret $k is missing: Settings -> Secrets and variables -> Actions. See android/README.md. Nothing is released."; exit 1; }
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -di > "$RUNNER_TEMP/release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass:env ANDROID_KEYSTORE_PASSWORD -alias "$ANDROID_KEY_ALIAS" >/dev/null || { echo "::error::The key cannot be opened: the file, its password or the alias is wrong. Nothing is released."; exit 1; }
+      - name: Build and sign
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew --no-daemon --no-build-cache --no-configuration-cache assembleRelease
+          v=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts); mkdir ../out; mv app/build/outputs/apk/release/app-release.apk "../out/detel-android-$v.apk"
+          B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$B/apksigner" verify --print-certs "../out/detel-android-$v.apk" | tee ../signed.txt
+          ! grep -qi "CN=Android Debug" ../signed.txt || { echo "::error::Signed with the debug key. Nothing is released."; exit 1; }
+          echo "V=$v" >> "$GITHUB_ENV"; rm -f "$ANDROID_KEYSTORE"
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          ! gh release view "android-v$V" >/dev/null 2>&1 || { echo "::error::The app $V is out already: raise versionName and versionCode first"; exit 1; }
+          awk -v h="## $V" 'index($0, h) == 1 {on = 1; next} on && /^## / {exit} on' android/CHANGES.md > notes.md
+          [ -s notes.md ] || { echo "::error::android/CHANGES.md has no heading '## $V'"; exit 1; }
+          gh release create "android-v$V" "out/detel-android-$V.apk" --target "$GITHUB_SHA" --title "DETEL for Android $V" --notes-file notes.md --latest=false
+          l=$(curl -fsS -o /dev/null -w '%{redirect_url}' "https://github.com/$GITHUB_REPOSITORY/releases/latest"); echo "latest: $l"
+          case "$l" in */tag/v[0-9]*) ;; *) echo "::error::GitHub's latest release is not the server any more: $l"; exit 1;; esac
