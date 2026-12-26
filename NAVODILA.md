@@ -104,12 +104,17 @@ Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih o
 
 | Orodje | |
 |---|---|
-| **Mera** | izberi dve točki, dve črti ali krožnici |
+| **Mera** | izberi dve točki, dve črti ali krožnici: najkrajša razdalja, tudi poševno |
+| **Mera X/Y** | izberi dve točki, nato pokaži, kam gre mera: nad ali pod njima meri vodoravno (X), levo ali desno navpično (Y) |
 | **Ø in R** | izberi krog ali lok |
 | **Lok** | izberi lok, na primer rob ukrivljene pločevine: dolžina po loku, spodaj še polmer in kot. Za cel krog napiše obseg |
 | **Kot** | izberi dve črti |
 | **Pomožna črta**, **Opomba** | črta čez cel list, besedilo s puščico |
 | **Merilo** | izberi dve točki znane mere in vpiši pravo vrednost |
+| **Briši** | tapni mero, črto ali opombo, da jo izbrišeš. Pri shranjeni tapni dvakrat, ker izgine vsem. **Razveljavi** vrne zadnjo neshranjeno |
+
+* **Lovljenje** (spodaj, ko je orodje izbrano): vklopi ali izklopi, na kaj se točka lovi: konci, sredine, središča, presečišča, na črto, pomožne črte in kotirne črte.
+  Na kotirne črte se na začetku ne lovi. Velja za to napravo.
 
 * S prstom: pridrži, da se pokaže povečevalo, in spusti na pravi točki. Ko uporabiš pisalo, prsti samo še premikajo list.
 * **Vedno velja mera, zapisana na risbi.** Merilo prebere DETEL sam, za vsak pogled posebej. Če ga pogled nima, počaka na eno znano mero. Če napiše, da ga risba ne

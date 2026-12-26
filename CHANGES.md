@@ -2,6 +2,11 @@
 
 ## Next build
 
+- Drawings: **Mera X/Y** measures along X or Y only, as DIMLINEAR in AutoCAD: two points, then the place of the dimension (above or below: X, beside: Y).
+  **Mera** stays the shortest distance
+- Drawings: **Lovljenje** chooses what a point snaps to: ends, middles, centers, crossings, onto a line, aid lines, dimension lines. Dimension lines are off at first.
+  In drawings of other programs and in PDFs they are recognized by their arrowheads
+- Drawings: **Briši** deletes a measurement, an aid line or a note with a tap; a saved one, which everybody sees, with two. *Razveljavi* brings the last unsaved one back
 - Drawings: **Lok** measures the length along an arc, as *Arc L* in GNEZDO's Import 2D, in the scale of its view. For a full circle it says the circumference
 - **3D models**, now with the same reader as SOVA:
   - Only sheet metal shows a thickness. Before, a pipe showed its length and a bolt its head
