@@ -117,4 +117,4 @@ for boots in range(3):
         settings(); sh("logcat -c"); press(way); time.sleep(8); f, s = front(), state(); print("LEFT", way, not f, s, "keyguard", locked())
         if f or s != "NONE":
             print(sh("logcat -d | grep -iE 'ActivityTaskManager|LockTask|KeyguardViewMed|DETEL|Keyguard|WindowManager' | grep -vE 'nativeloader|AppsFilter' | cut -c1-260 | head -60", want=False)); print(sh("dumpsys activity activities | grep -E 'Hist|topResumed|RootTask|mKeyguardShowing' | head -30", want=False)); shot(f"left-{boots}")
-        sh("wm dismiss-keyguard; input keyevent HOME"); time.sleep(3); print("HOME", front(), state())
+        sh("wm dismiss-keyguard"); time.sleep(2); sh("input keyevent HOME"); time.sleep(4); print("HOME", front(), state())
