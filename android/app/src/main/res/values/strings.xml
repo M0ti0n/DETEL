@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Slovenian, with "ti". DETEL is declined: DETLA, DETLU -->
+<resources>
+    <string name="app_name" translatable="false">DETEL</string>
+
+    <string name="wait_title">DETEL se ne odziva</string>
+    <string name="wait_text">Čakam na strežnik. Ko bo na voljo, se DETEL odpre sam.</string>
+    <string name="retry">Poskusi znova</string>
+    <string name="opening">Odpiram DETEL</string>
+
+    <string name="bad_none">Ni povezave s strežnikom</string>
+    <string name="bad_time">Strežnik ne odgovarja</string>
+    <string name="bad_host">Tega naslova ni mogoče najti</string>
+    <string name="bad_cert">Certifikat strežnika ni veljaven</string>
+    <string name="bad_tls">Varna povezava ni uspela. Preveri naslov in vrata</string>
+    <string name="bad_code">Strežnik javlja napako %1$d</string>
+    <string name="bad_other">Na tem naslovu ni DETLA</string>
+    <string name="bad_ready">DETEL na strežniku se še zaganja</string>
+
+    <string name="address">Naslov strežnika</string>
+    <string name="address_text">Vpiši naslov, na katerem je DETEL, na primer 192.168.1.10. Če vrat ne vpišeš, jih DETEL doda sam.</string>
+    <string name="address_bad">Ta naslov ni pravilen</string>
+    <string name="test">Preizkusi povezavo</string>
+    <string name="testing">Preizkušam …</string>
+    <string name="test_ok">Povezava dela. DETEL %1$s</string>
+    <string name="next">Naprej</string>
+    <string name="save">Shrani</string>
+    <string name="back">Nazaj</string>
+
+    <string name="pin_new">Izberi PIN</string>
+    <string name="pin_new_text">Od 4 do 8 številk. Z njim odpreš nastavitve te tablice. Zapiši si ga na varno mesto.</string>
+    <string name="pin_again">Ponovi PIN</string>
+    <string name="pin_differs">PIN ni enak. Izberi ga znova.</string>
+    <string name="pin_short">PIN ima vsaj 4 številke.</string>
+    <string name="pin">Vpiši PIN</string>
+    <string name="pin_wrong">PIN ni pravilen.</string>
+    <string name="pin_wait">Preveč napačnih poskusov. Počakaj %1$d s.</string>
+    <string name="pin_digits">Vpisanih številk: %1$d</string>
+    <string name="erase">Briši</string>
+    <string name="ok">V redu</string>
+
+    <string name="settings">Nastavitve tablice</string>
+    <string name="dim_after">Zatemni zaslon po</string>
+    <string name="minutes">%1$d min</string>
+    <string name="never">nikoli</string>
+    <string name="change">Spremeni</string>
+    <string name="change_pin">Spremeni PIN</string>
+    <string name="reload">Znova naloži DETEL</string>
+    <string name="wifi">Nastavitve Wi-Fi</string>
+    <string name="leave">Izhod v Android</string>
+    <string name="unlock">Odstrani zaklep tablice</string>
+    <string name="unlock_sure">Res odstranim zaklep? Pritisni še enkrat</string>
+    <string name="unlock_done">Zaklep je odstranjen.</string>
+    <string name="unlock_failed">Zaklepa ni bilo mogoče odstraniti.</string>
+    <string name="versions">Aplikacija %1$s · DETEL %2$s · Android %3$s · WebView %4$s</string>
+    <string name="unknown">ni znano</string>
+    <string name="close">Nazaj v DETEL</string>
+</resources>

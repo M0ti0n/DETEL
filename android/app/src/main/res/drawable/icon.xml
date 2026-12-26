@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From assets/detel-icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.165" android:scaleY="0.165" android:translateX="17.4" android:translateY="20">
+        <path android:pathData="M296 44h44v312h-44z" android:fillColor="#0B0B0B" />
+        <path android:pathData="M296 104l-20 14 20 14zM318 176v34M318 250v52" android:fillColor="#FCFCFB" android:strokeColor="#FCFCFB" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M150 92C166 60 204 50 226 70C246 88 246 116 238 140C228 172 252 204 244 248C238 286 214 312 184 322L142 368L138 312C96 282 96 226 122 184C138 158 138 118 150 92Z" android:fillColor="#0B0B0B" />
+        <path android:pathData="M238 92L294 117L234 126Z" android:fillColor="#F2A900" android:strokeColor="#F2A900" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M160 80C150 58 126 52 104 60C120 70 124 84 128 104C138 104 150 96 160 80Z" android:fillColor="#F2A900" />
+        <path android:pathData="M193 96a13 13 0 1 0 26 0a13 13 0 1 0 -26 0z" android:fillColor="#F2A900" />
+        <path android:pathData="M199.5 96a6.5 6.5 0 1 0 13.0 0a6.5 6.5 0 1 0 -13.0 0z" android:fillColor="#0B0B0B" />
+        <path android:pathData="M146 200C140 236 150 268 178 290M172 206C168 232 174 252 194 268" android:strokeColor="#FCFCFB" android:strokeWidth="9" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M244 222L300 212M240 254L300 252" android:strokeColor="#F2A900" android:strokeWidth="11" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

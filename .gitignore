@@ -8,3 +8,11 @@ backend/src/Detel.Api/wwwroot/
 tests/shots/
 __pycache__/
 tests/report/
+*.jks
+*.keystore
+*.apk
+android/local.properties
+android/.gradle/
+android/.kotlin/
+android/**/build/
+android/tests/shots/

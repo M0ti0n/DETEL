@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As in frontend/src/styles.css -->
+<resources>
+    <color name="wine">#7A1C40</color>
+    <color name="wine_light">#F7E3EA</color>
+    <color name="floor">#E3EAE9</color>
+    <color name="plate">#FFFFFF</color>
+    <color name="line">#C9D3D3</color>
+    <color name="ink">#1C2529</color>
+    <color name="ink2">#4A5A60</color>
+    <color name="bad">#B3261E</color>
+    <color name="icon_ground">#FCFCFB</color>
+</resources>
