@@ -2,6 +2,8 @@
 
 ## Next build
 
+- After an update of the server a page that is still open says so and offers to load the new version. Before, PDF drawings or 3D could stop opening there until
+  somebody loaded the page again
 - *Povezave*: **Pokaži** beside the keys for KOS and GNEZDO shows what was typed or pasted. A saved key stays on the server and cannot be shown
 
 ## DETEL 0.3.1 · 2026-12-26

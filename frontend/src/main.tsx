@@ -71,18 +71,20 @@ function App(p: { me: User; version: string; theme: string; setTheme: (v: string
     try { const x = await api<State>("GET", "/state"); if (n === seq.current) { serverTime(x.now); setS(x); setLost(false); } }
     catch (e) { if (e instanceof ApiError && e.status === 401) await reloadUser(); else setLost(true); }
   }, [reloadUser]);
+  // the server was updated under an open page: what the page has not loaded yet (the PDF reader, 3D) is gone there
+  const [newer, setNewer] = useState(false);
   // live: the server says when something changed; after a lost connection everything is read again
   useEffect(() => {
-    let es: EventSource, h = 0, v = "", off = false;
+    let es: EventSource, h = 0, v = "", off = false, was = false;
     const start = () => {
       es = new EventSource("/api/live");
       es.onmessage = (m: MessageEvent<string>) => { if (m.data !== v) { v = m.data; void reload(); } };
-      es.onerror = () => { v = ""; setLost(true); if (es.readyState === EventSource.CLOSED && !off) { void reload(); h = window.setTimeout(start, 3000); } };
-      es.onopen = () => setLost(false);
+      es.onerror = () => { v = ""; was = true; setLost(true); if (es.readyState === EventSource.CLOSED && !off) { void reload(); h = window.setTimeout(start, 3000); } };
+      es.onopen = () => { setLost(false); if (was) { was = false; api<AuthState>("GET", "/auth/state").then((x) => setNewer(x.version !== p.version)).catch(() => { was = true; }); } };
     };
     start();
     return () => { off = true; es.close(); clearTimeout(h); };
-  }, [reload]);
+  }, [reload, p.version]);
   // a tablet that was asleep
   useEffect(() => { const f = () => { if (!document.hidden) void reload(); }; document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, [reload]);
   const ov = s?.orders;
@@ -103,6 +105,7 @@ function App(p: { me: User; version: string; theme: string; setTheme: (v: string
   return (
     <C.Provider value={ctx}>
       <Work orders={orders} version={p.version} reloadUser={reloadUser} lost={lost} busy={!!dlg} />
+      {newer && !lost && <p className="band new">{t("newer")}<button className="btn" onClick={() => location.reload()}>{t("newerLoad")}</button></p>}
       <dialog ref={dref} onClose={() => { if (!dref.current?.open) close(); }} onClick={(e) => { if (e.target === dref.current) close(); }}>{dlg}</dialog>
       {toast && <div id="toast" role="status"><span>{toast.text}</span>{toast.ev && <button onClick={() => void undo()}>{t("undo")}</button>}</div>}
     </C.Provider>

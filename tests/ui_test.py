@@ -105,6 +105,10 @@ with sync_playwright() as p:
     small = t.evaluate("[...document.querySelectorAll('button,select,input,a')].filter(e=>e.offsetParent&&e.getBoundingClientRect().height<40).map(e=>e.textContent||e.className)"); assert not small, small; ok("upright with a finger: the list slides in, a swipe goes to the next drawing, everything is large enough")
     f = page("Zaslon", "", 390, 800, has_touch=True); wide = f.evaluate("document.documentElement.scrollWidth"); assert wide <= 390, wide; expect(btn(f, "Začni rez")).to_have_count(0); expect(btn(f, "Slab kos")).to_have_count(0); shot(f, "12-phone"); ok("a viewer on a phone sees everything and changes nothing")
 
+    # ---- the server was updated while the page was open
+    q_ = page("Operater 1", "abc", 1280, 800); now_ = {}; q_.route("**/api/auth/state", lambda r: r.fulfill(json={**r.fetch().json(), **now_})); q_.route("**/api/live", lambda r: r.fulfill(content_type="text/event-stream", body="data: 1\n\n")); q_.reload(); expect(rail(q_, "Laser")).to_be_visible(); time.sleep(5); expect(q_.get_by_text("nova različica DETLA")).to_have_count(0)
+    now_["version"] = "99.0.0"; expect(q_.get_by_text("Na strežniku je nova različica DETLA.")).to_be_visible(timeout=15000); shot(q_, "28-newer"); btn(q_, "Naloži", exact=True).click(); expect(rail(q_, "Laser")).to_be_visible(); time.sleep(5); expect(q_.get_by_text("nova različica DETLA")).to_have_count(0); q_.context.close(); ok("a page that was open while the server was updated offers the new version")
+
     # ---- the Android app (android/) says so in its user agent: what cannot work there is not offered. In a browser it is
     def offered(x):
         rail(x, "Laser").click(); x.locator("#list .jr").first.click(); btn(x, "Poročilo").click(); expect(x.locator("#rep")).to_be_visible(); a = btn(x, "Natisni").count(); rail(x, "Krivljenje").click(); x.locator("#list select").first.select_option(label="N26-0668 HOPPER WITH GATE"); x.locator("#list .dr", has_text="1606-10-03").click(); expect(x.locator("#head h2")).to_contain_text("1606-10-03")

@@ -355,6 +355,8 @@ const sl = {
   none: "Brez",
   signInFresh: "Prvi zagon: prijavi se kot Admin, brez gesla.",
   offline: "Ni povezave s strežnikom. Poskušam znova …",
+  newer: "Na strežniku je nova različica DETLA.",
+  newerLoad: "Naloži",
   viewOnlyNote: "Samo ogled",
   edit: "Uredi",
   editX: "Uredi {n}",

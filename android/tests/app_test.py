@@ -8,16 +8,17 @@ APK, PKG, SHOTS = sys.argv[1], "io.github.m0ti0n.detel", os.environ.get("SHOTS",
 # ---- the made-up server
 PAGE = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>D</title>
 <style>*{touch-action:none}body{margin:0;height:100vh;background:#fff;font:30px sans-serif}a{position:absolute;left:300px;padding:30px;background:#ddd}p{position:absolute;left:900px;top:300px}</style>
-<a id=far href="http://localhost:8098/far" style="top:100px">far</a><a id=own href="/file" style="top:300px">own</a><a id=new href="http://localhost:8098/new" target=_blank style="top:500px">new</a><p>Some words to select</p><input id=box style="position:absolute;left:500px;top:560px;width:450px;font:40px sans-serif" oninput="say('typed',{v:this.value})"><img src="/missing.png"><img src="http://localhost:8098/picture.png">
+<a id=far href="http://localhost:8098/far" style="top:100px">far</a><a id=own href="/file" style="top:300px">own</a><a id=new href="http://localhost:8098/new" target=_blank style="top:500px">new</a><p>Some words to select</p><input id=box style="position:absolute;left:500px;top:560px;width:450px;font:40px sans-serif" oninput="say('typed',{v:this.value})"><select id=sel style="position:absolute;left:500px;top:100px;width:300px;font:40px sans-serif" onchange="say('chosen',{v:this.value})"><option>first<option>second<option>third</select><button id=keep style="position:absolute;left:500px;top:220px;font:40px sans-serif" onclick="keep=true;say('keep')">keep</button><script src="/app.js"></script><img src="/missing.png"><img src="http://localhost:8098/picture.png">
 <script>const id=Math.random();const say=(k,d={})=>fetch('/ev',{method:'POST',body:JSON.stringify({k,id,...d})});const n=+(localStorage.n||0);localStorage.n=n+1;
 say('load',{n,ua:navigator.userAgent,w:innerWidth,h:innerHeight,dark:matchMedia('(prefers-color-scheme:dark)').matches});addEventListener('resize',()=>say('size',{w:innerWidth,h:innerHeight}));
 const P=new Map();let d0=0,big=0,at=0,lost=0;const far=()=>{const[a,b]=[...P.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+var keep=false;addEventListener('beforeunload',e=>{if(keep)e.preventDefault()});
 addEventListener('pointerdown',e=>{P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(P.size==1){at=Date.now();lost=0;big=0}if(P.size==2)d0=far();say('down',{x:e.clientX,y:e.clientY,t:e.pointerType})});
 addEventListener('pointermove',e=>{if(P.has(e.pointerId)){P.set(e.pointerId,{x:e.clientX,y:e.clientY});if(P.size==2)big=Math.max(big,far()/d0)}});addEventListener('pointercancel',e=>{lost++;P.delete(e.pointerId)});
 addEventListener('pointerup',e=>{P.delete(e.pointerId);if(!P.size)say('up',{ms:Date.now()-at,big,lost,chosen:getSelection().toString(),zoom:visualViewport.scale})});
 fetch('http://localhost:8098/data').then(()=>say('leak'),()=>say('blocked'));</script>"""
 class Server:
-    def __init__(self): self.ev, self.version, self.code, self.far, self.cookies = [], "0.3.0", 200, [], []
+    def __init__(self): self.ev, self.version, self.code, self.js, self.far, self.cookies = [], "0.3.0", 200, 200, [], []
     def of(self, k): return [e for e in self.ev if e["k"] == k]
 S = Server()
 class H(http.server.BaseHTTPRequestHandler):
@@ -31,6 +32,7 @@ class H(http.server.BaseHTTPRequestHandler):
         if self.server.far: S.far.append(self.path); return self.out(200, b"far", Access_Control_Allow_Origin="*")
         if self.path == "/api/health": return self.out(200, json.dumps({"ok": True, "version": S.version}).encode(), "application/json")
         if self.path == "/": S.cookies.append(self.headers.get("Cookie", "")); return self.out(S.code, PAGE.encode() if S.code == 200 else b"<h1>Bad Gateway</h1>", **({} if "t=1" in self.headers.get("Cookie", "") else {"Set_Cookie": "t=1; Max-Age=2592000; HttpOnly; Path=/; SameSite=Lax"}))
+        if self.path == "/app.js": return self.out(S.js, b"", "text/javascript")
         self.out(404, b"no")
     def do_POST(self):
         S.ev.append(json.loads(self.rfile.read(int(self.headers["Content-Length"])))); self.out(204)
@@ -125,6 +127,8 @@ n = loads(); time.sleep(8); again(); loaded(n, "the page after a restart"); l = 
 net(False); n = loads(); again(); text("DETEL se ne odziva"); assert see("http://127.0.0.1:8097 · "); shot("05-wait"); time.sleep(5); assert loads() == n; net(True); loaded(n, "the page opens by itself when the server is there", 15); until(ready, "the page is not covered"); ok("no server: the page says so, and DETEL opens without a touch when it comes")
 S.code = 502; n = loads(); again(); text("Strežnik javlja napako 502"); S.code = 200; loaded(n, "the page after a 502", 20); until(ready, "the page is not covered"); time.sleep(2); assert ready(); ok("a 502 counts as no server; a picture that is missing does not")
 
+S.js = 503; again(); text("Strežnik javlja napako 503"); time.sleep(4); assert see("DETEL se ne odziva"); S.js = 200; until(ready, "the page when its script is there", 30); time.sleep(2); assert ready(); ok("a page without its script would stay empty: it is loaded again")
+
 # ---- 5. nothing else opens
 until(lambda: S.of("blocked"), "a call to another address is stopped"); n = loads()
 for y in (140, 340, 540): sh(f"input tap 340 {y}"); time.sleep(1.5)
@@ -150,11 +154,15 @@ sh("wm user-rotation lock 1"); until(lambda: S.of("size") and S.of("size")[-1]["
 before = lit(); start(dimMs=5000, lookMs=2000); until(dark, "the screen is dimmed", 20); print("   brightness", before, "->", lit()); d = len(S.of("down")); sh("input tap 1200 800"); until(lambda: not dark(), "a touch wakes it"); time.sleep(1); assert len(S.of("down")) == d, "the first touch reached the page"; sh("input tap 1200 800"); until(lambda: len(S.of("down")) == d + 1, "the second one does"); ok("the first touch on a dimmed screen does not reach the page")
 start(dimMs=0, lookMs=2000); n = loads(); S.version = "0.3.1"; time.sleep(8); assert loads() == n; start(dimMs=3000, lookMs=2000); loaded(n, "the new version is loaded when dimmed", 30); time.sleep(6); assert loads() == n + 1 and dark(), loads(); sh("input tap 1200 800"); start(dimMs=0); time.sleep(1); ok("a new version is loaded while dimmed, once, and never while in use")
 
+n = loads(); S.version = "0.3.2"; start(dimMs=0, lookMs=2000, awayMs=4000); loaded(n, "the new version, when the screen is never dimmed", 30); time.sleep(5); assert loads() == n + 1; ok("never dimmed: a new version is loaded when nobody touched the tablet for a while")
+start(dimMs=0, awayMs=1800000); time.sleep(1); sh("input tap 540 250"); until(lambda: S.of("keep"), "something that is not saved"); n = loads(); S.version = "0.3.3"; start(dimMs=3000, lookMs=2000); until(dark, "dimmed", 20); time.sleep(9); assert loads() == n; sh("input tap 1200 800"); until(lambda: not dark(), "awake"); start(dimMs=0); time.sleep(1); assert ready(); d = len(S.of("down")); sh("input tap 1200 800"); until(lambda: len(S.of("down")) == d + 1, "the page is still the same"); ok("what is not saved on the page stops the new version, and the page stays usable")
+corner(); text("Vpiši PIN"); pin("2580"); text("Nastavitve tablice"); assert not see("Odpri DETEL, ko se tablica vklopi"); press("Znova naloži DETEL"); loaded(n, "loaded again although something was not saved"); until(ready, "the page"); ok("loading it again from the settings goes through")
+
 # ---- 9. the PIN, and the settings behind it
 d = len(S.of("down")); corner(); text("Vpiši PIN"); assert len(S.of("down")) == d + 7; shot("08-ask-pin")
 for i in range(4): pin("1111"); text("PIN ni pravilen.")
 pin("1111"); text("Preveč napačnih poskusov."); t = time.time(); again(dimMs=0); n = loads(); until(ready, "the page"); time.sleep(3); corner(); text("Vpiši PIN"); pin("2580"); text("Preveč napačnih poskusov."); assert time.time() - t < 55; time.sleep(max(0, 62 - (time.time() - t))); pin("2580"); text("Nastavitve tablice"); shot("09-settings"); ok("five wrong PINs: a minute of waiting, also after a restart")
-assert see("Aplikacija 0.1.0 · DETEL 0.3.1 · Android 14 · WebView ") and not see("Odstrani zaklep tablice") and see("30 min")["sel"]; press("15 min"); until(lambda: see("15 min")["sel"] and not see("30 min")["sel"], "another time"); n = loads(); press("Znova naloži DETEL"); loaded(n, "loaded again"); until(ready, "the page")
+assert see("Aplikacija 0.1.0 · DETEL 0.3.3 · Android 14 · WebView ") and not see("Odstrani zaklep tablice") and see("30 min")["sel"]; press("15 min"); until(lambda: see("15 min")["sel"] and not see("30 min")["sel"], "another time"); n = loads(); press("Znova naloži DETEL"); loaded(n, "loaded again"); until(ready, "the page")
 def settings(): corner(); text("Vpiši PIN"); pin("2580"); text("Nastavitve tablice")
 settings(); assert see("15 min")["sel"]; n = loads(); press("Izhod v Android"); until(lambda: not front(), "Android's own Home app"); shot("10-android"); sh("input keyevent HOME"); until(front, "the Home button goes back to DETEL"); settings(); press("Nastavitve Wi-Fi"); until(lambda: not front(), "the Wi-Fi settings"); sh("input keyevent BACK"); until(front, "back in DETEL"); assert loads() == n and ready(); ok("the settings: dimming, loading again, out to Android and back without loading the page")
 S.ev.clear(); sh("pkill -f sandboxed_process", want=False); loaded(0, "a new web view after the old one died"); until(ready, "the page"); assert front(); ok("when the web view dies, a new one opens DETEL again")
@@ -172,6 +180,7 @@ n = loads(); address("http://127.0.0.1:8097"); loaded(n, "HTTP again")
 print("  ", sh(f"dpm set-device-owner {PKG}/.Admin")); until(lambda: state() == "LOCKED", "locked"); sh("input keyevent HOME"); sh("am start -a android.settings.SETTINGS", want=False); time.sleep(2); assert front(); n = loads()
 net(False); adb("reboot"); time.sleep(15); boot(); text("DETEL se ne odziva", 120); assert front(); shot("12-after-boot"); n = loads(); net(True); loaded(n, "DETEL after a restart, without a touch", 30); root(); net(True); adb("reverse", "tcp:8445", "tcp:8445"); assert front() and state() == "LOCKED", state(); until(lambda: not locked(), "no lock screen"); until(ready, "the page"); shot("13-page-after-boot")
 p = sh("dumpsys device_policy"); assert "type: 2, windowStart: 60, windowEnd: 300" in p, re.findall(r"(?i).*update.*", p); ok("device owner: after a restart DETEL is in front and locked without a touch, also when the server comes later")
+sh("input tap 640 125"); press("second"); until(lambda: S.of("chosen") and S.of("chosen")[-1]["v"] == "second", "a choice from a list, while locked"); ok("a list to choose from opens above the locked page")
 settings(); assert see("Odstrani zaklep tablice"); shot("14-settings-owner"); press("Nazaj v DETEL")
 for way in ("Izhod v Android", "Nastavitve Wi-Fi") * 4:   # several times: Android does not always do it in the same order
     settings(); press(way); until(lambda: not front() and state() == "NONE", "out of the lock"); time.sleep(6); assert not front() and state() == "NONE", way

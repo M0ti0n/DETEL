@@ -26,8 +26,10 @@ import android.view.Window
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
+import android.webkit.JsResult
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -68,6 +70,10 @@ class MainActivity : Activity() {
     /** Goes up with each new start of loading: an answer that comes too late has an older number and is dropped. */
     private var round = 0
     private var failed = false
+    /** From opening the page until it is all there. */
+    private var loading = false
+    /** A new DETEL is being loaded while nobody is there; the version it had. What somebody drew and did not save stops it. */
+    private var quiet: String? = null
     private var lastTouch = 0L
     private var cornerDone = false
     private var dim: Dialog? = null
@@ -122,6 +128,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         touched()
+        lookAgain()
     }
 
     override fun onResume() {
@@ -139,8 +146,9 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         leaving = false
-        main.removeCallbacks(idle)
         wake()
+        main.removeCallbacks(idle)
+        main.removeCallbacks(look)
         super.onStop()
     }
 
@@ -179,6 +187,8 @@ class MainActivity : Activity() {
     /** Asks for DETEL until it answers, and only then opens it. */
     private fun connect() {
         version = null
+        loading = false
+        quiet = null
         round++
         main.removeCallbacks(slow)
         if (waiting.childCount == 0) wait(null)
@@ -201,6 +211,8 @@ class MainActivity : Activity() {
     private fun open(v: String) {
         version = v
         failed = false
+        loading = true
+        main.removeCallbacks(slow)
         val w = web ?: newWeb().also { web = it; below.addView(it, MATCH_PARENT, MATCH_PARENT) }
         w.loadUrl("$base/")
         main.postDelayed(slow, SLOW)
@@ -212,6 +224,8 @@ class MainActivity : Activity() {
     private fun fail(reason: String) {
         if (failed) return
         failed = true
+        loading = false
+        quiet = null
         main.removeCallbacks(slow)
         version = null
         wait(reason)
@@ -220,6 +234,8 @@ class MainActivity : Activity() {
 
     private fun loaded() {
         if (failed || version == null) return
+        loading = false
+        quiet = null
         main.removeCallbacks(slow)
         waiting.removeAllViews()
         CookieManager.getInstance().flush()
@@ -258,7 +274,30 @@ class MainActivity : Activity() {
         isHapticFeedbackEnabled = false
         setOnLongClickListener { hitTestResult.type != WebView.HitTestResult.EDIT_TEXT_TYPE }
         webViewClient = Client()
+        webChromeClient = Asks()
     }
+
+    /** The page asks before it is left, because something on it is not saved. */
+    private inner class Asks : WebChromeClient() {
+        override fun onJsBeforeUnload(v: WebView, url: String, message: String, r: JsResult): Boolean {
+            val had = quiet
+            when {
+                had != null -> {   // nobody is there to be asked: everything stays, and it is tried again later
+                    r.cancel()
+                    main.removeCallbacks(slow)
+                    version = had
+                    loading = false
+                    quiet = null
+                }
+                loading -> r.confirm()   // somebody chose to load it again
+                else -> return false   // the page's own doing: Android asks
+            }
+            return true
+        }
+    }
+
+    /** Without its scripts the page would stay empty. A picture does not matter, nor what is fetched later. */
+    private fun needed(r: WebResourceRequest) = r.isForMainFrame || loading && Address.same(base, r.url.toString()) && r.url.path.orEmpty().let { it.endsWith(".js") || it.endsWith(".css") }
 
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
@@ -274,13 +313,12 @@ class MainActivity : Activity() {
         override fun onPageStarted(v: WebView, url: String, icon: Bitmap?) = Unit
         override fun onPageFinished(v: WebView, url: String) { if (v === web && Address.page(base, url)) loaded() }
 
-        // only the page itself counts, not a picture in it
         override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) {
-            if (v === web && r.isForMainFrame) fail(getString(when (e.errorCode) { ERROR_HOST_LOOKUP -> R.string.bad_host; ERROR_TIMEOUT -> R.string.bad_time; ERROR_FAILED_SSL_HANDSHAKE -> R.string.bad_tls; else -> R.string.bad_none }))
+            if (v === web && needed(r)) fail(getString(when (e.errorCode) { ERROR_HOST_LOOKUP -> R.string.bad_host; ERROR_TIMEOUT -> R.string.bad_time; ERROR_FAILED_SSL_HANDSHAKE -> R.string.bad_tls; else -> R.string.bad_none }))
         }
 
         override fun onReceivedHttpError(v: WebView, r: WebResourceRequest, a: WebResourceResponse) {
-            if (v === web && r.isForMainFrame && a.statusCode >= 500) fail(getString(R.string.bad_code, a.statusCode))
+            if (v === web && needed(r) && a.statusCode >= 400) fail(getString(R.string.bad_code, a.statusCode))
         }
 
         // a certificate error is never skipped
@@ -303,12 +341,15 @@ class MainActivity : Activity() {
 
     private var dimMs = -1L   // debug builds only: tests do not wait for 5 minutes
     private var lookMs = LOOK
+    private var awayMs = AWAY
 
     private fun times(i: Intent?) {
         if (!BuildConfig.DEBUG || i == null) return
         if (i.hasExtra("dimMs")) dimMs = i.getIntExtra("dimMs", -1).toLong()
         if (i.hasExtra("lookMs")) lookMs = i.getIntExtra("lookMs", LOOK.toInt()).toLong()
+        if (i.hasExtra("awayMs")) awayMs = i.getIntExtra("awayMs", AWAY.toInt()).toLong()
         touched()
+        lookAgain()
     }
 
     private fun dimAfter() = if (dimMs >= 0) dimMs else store.dimAfter * 60_000L
@@ -341,13 +382,13 @@ class MainActivity : Activity() {
     private fun goDim() {
         if (dim != null || isFinishing) return
         CookieManager.getInstance().flush()
-        if (ready) above.removeAllViews()   // settings left open
+        if (ready) closePages()   // settings left open
         dim = Night().apply { show() }
-        main.postDelayed(look, 0)
+        main.removeCallbacks(look)
+        main.post(look)
     }
 
     private fun wake() {
-        main.removeCallbacks(look)
         val d = dim ?: return
         dim = null
         d.dismiss()
@@ -381,18 +422,28 @@ class MainActivity : Activity() {
         override fun dispatchGenericMotionEvent(e: MotionEvent) = true
     }
 
+    /** Nobody is there: the screen is dimmed, or, when it never is, nobody touched it for half an hour. */
+    private fun away() = dim != null || dimAfter() == 0L && SystemClock.uptimeMillis() - lastTouch >= awayMs
+
+    private fun lookAgain() { main.removeCallbacks(look); main.postDelayed(look, lookMs) }
+
     /** While nobody is there: has the server got a new version? DETEL stays open for weeks and would keep the old one. */
     private val look: Runnable = object : Runnable {
         override fun run() {
-            main.removeCallbacks(this)
-            if (dim == null) return
-            main.postDelayed(this, lookMs)
+            lookAgain()
+            if (!away()) return
+            if (ready && above.childCount > 0) closePages()   // settings left open, when the screen is never dimmed
             val r = round
             val had = version ?: return   // not open: it is being asked for anyway
             work.execute {
                 val a = Health.ask(base)
                 // looked at again when the answer is here: never while somebody is using it
-                main.post { if (dim != null && r == round && a is Health.Ok && a.version != had) { Log.i("DETEL", "DETEL ${a.version} instead of $had"); connect() } }
+                main.post {
+                    if (!away() || r != round || loading || version != had || a !is Health.Ok || a.version == had) return@post
+                    Log.i("DETEL", "DETEL ${a.version} instead of $had")
+                    quiet = had
+                    open(a.version)
+                }
             }
         }
     }
@@ -421,14 +472,15 @@ class MainActivity : Activity() {
     /** The PIN was forgotten and taken away with ADB. */
     fun pinGone() = main.post { wake(); setUpWhatIsMissing() }
 
-    private fun becomeHome() {
-        if (store.askedForHome || Lock.isOwner(this)) return
+    /** Can Android still be told to open DETEL when the tablet is turned on? */
+    private fun couldBeHome() = !Lock.isOwner(this) && getSystemService(RoleManager::class.java).let { it.isRoleAvailable(RoleManager.ROLE_HOME) && !it.isRoleHeld(RoleManager.ROLE_HOME) }
+
+    private fun becomeHome(again: Boolean = false) {
+        if (store.askedForHome && !again || !couldBeHome()) return
         val r = getSystemService(RoleManager::class.java)
-        if (r.isRoleAvailable(RoleManager.ROLE_HOME) && !r.isRoleHeld(RoleManager.ROLE_HOME)) {
-            store.askedForHome = true
-            @Suppress("DEPRECATION")   // the new way needs another library
-            runCatching { startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_HOME), 1) }
-        }
+        store.askedForHome = true
+        @Suppress("DEPRECATION")   // the new way needs another library
+        runCatching { startActivityForResult(r.createRequestRoleIntent(RoleManager.ROLE_HOME), 1) }
     }
 
     private fun addressPage(first: Boolean) {
@@ -454,7 +506,7 @@ class MainActivity : Activity() {
             if (a != store.address) { store.address = a; base = a; if (!first) connect() }
             if (first) { setUpWhatIsMissing(); if (ready) connect() } else settings()
         }
-        val wifi = pages.button(getString(R.string.wifi)) { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) }
+        val wifi = pages.button(getString(R.string.wifi)) { runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }
         val back = pages.button(getString(R.string.back)) { settings() }
         show(pages.page(pages.title(getString(R.string.address)), pages.text(getString(R.string.address_text)), field, test, note, save, if (first) wifi else back))
         field.requestFocus()
@@ -518,6 +570,7 @@ class MainActivity : Activity() {
             pages.row(*dims.toTypedArray()),
             pages.row(pages.button(getString(R.string.change_pin)) { newPin(first = false) }, pages.button(getString(R.string.wifi)) { goOut(Intent(Settings.ACTION_WIFI_SETTINGS)) }),
             pages.row(pages.button(getString(R.string.reload)) { closePages(); connect() }, pages.button(getString(R.string.leave)) { goOut(otherHome()) }),
+            if (couldBeHome()) pages.button(getString(R.string.home)) { closePages(); becomeHome(again = true) } else null,
             if (Lock.isOwner(this)) unlock else null,
             pages.small(shown),
             pages.button(getString(R.string.close), main = true) { closePages() },
@@ -562,6 +615,8 @@ class MainActivity : Activity() {
         private const val SLOW = 30_000L
         /** How often the dimmed tablet looks for a new version. */
         private const val LOOK = 5 * 60_000L
+        /** Without a touch for so long nobody is there, also when the screen is never dimmed. */
+        private const val AWAY = 30 * 60_000L
         /** 0 turns the light off completely on some screens. */
         private const val DARK = 0.01f
     }
