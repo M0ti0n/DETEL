@@ -56,7 +56,10 @@ def shot(name): open(f"{SHOTS}/{name}.png", "wb").write(adb("exec-out", "screenc
 def nodes():
     x = adb("exec-out", "uiautomator dump /dev/tty", want=False); i, j = x.find("<?xml"), x.find("</hierarchy>")
     if i < 0 or j < 0: return []
-    return [{"t": n.get("text") or "", "d": n.get("content-desc") or "", "p": n.get("package"), "c": n.get("class"), "on": n.get("enabled") == "true", "sel": n.get("selected") == "true", "b": tuple(map(int, re.findall(r"-?\d+", n.get("bounds"))))} for n in ET.fromstring(x[i:j + 12]).iter("node")]
+    l = [{"t": n.get("text") or "", "d": n.get("content-desc") or "", "p": n.get("package"), "c": n.get("class"), "on": n.get("enabled") == "true", "sel": n.get("selected") == "true", "b": tuple(map(int, re.findall(r"-?\d+", n.get("bounds"))))} for n in ET.fromstring(x[i:j + 12]).iter("node")]
+    g = next((n for n in l if n["t"] == "Got it"), None)   # Android says once how to leave a full screen, sooner or later
+    if g: sh(f"input tap {(g['b'][0] + g['b'][2]) // 2} {(g['b'][1] + g['b'][3]) // 2}"); time.sleep(1); return []
+    return l
 def see(s, only=False): return next((n for n in nodes() if (s == n["t"] or s == n["d"]) or not only and s in n["t"]), None)
 def text(s, t=30): return until(lambda: see(s), f"»{s}« on the screen", t)
 def press(s, only=True):
@@ -109,9 +112,7 @@ sh("settings put system accelerometer_rotation 0; settings put system user_rotat
 print("Android", sh("getprop ro.build.version.release"), sh("dumpsys package com.google.android.webview | grep -m1 versionName", want=False)); adb("install", APK); net(True); adb("reverse", "tcp:8098", "tcp:8098")
 
 # ---- 1. the first start
-sh(f"am start -n {PKG}/.MainActivity"); until(lambda: see("Got it") or see("Naslov strežnika"), "the app is open", 60); time.sleep(2)
-if see("Got it"): press("Got it")   # Android says once how to leave a full screen
-text("Naslov strežnika"); shot("01-address"); press("Naprej"); text("Ta naslov ni pravilen"); field(); sh("input text 127.0.0.1"); time.sleep(1); shot("02-keyboard"); press("Preizkusi povezavo"); text("Povezava dela. DETEL 0.3.0"); assert see("http://127.0.0.1:8097"); assert not loads()
+sh(f"am start -n {PKG}/.MainActivity"); text("Naslov strežnika", 60); shot("01-address"); press("Naprej"); text("Ta naslov ni pravilen"); field(); sh("input text 127.0.0.1"); time.sleep(1); shot("02-keyboard"); press("Preizkusi povezavo"); text("Povezava dela. DETEL 0.3.0"); assert see("http://127.0.0.1:8097"); assert not loads()
 press("Naprej"); text("Izberi PIN"); shot("03-pin"); pin("12"); text("PIN ima vsaj 4 številke."); pin("2580"); text("Ponovi PIN"); pin("2581"); text("PIN ni enak. Izberi ga znova."); pin("2580"); text("Ponovi PIN"); pin("2580"); loaded(0, "the page opens after the first settings")
 until(lambda: any(n["p"] != PKG and "DETEL" in n["t"] for n in nodes()), "Android asks whether DETEL is the Home app"); shot("04-home"); press("DETEL"); b = until(lambda: next((n for n in nodes() if n["p"] != PKG and n["on"] and re.fullmatch(r"(?i)set as default", n["t"])), None), "its button")["b"]; sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
 until(lambda: PKG in sh("cmd role get-role-holders android.app.role.HOME"), "DETEL is the Home app"); until(front, "DETEL is in front again"); l = S.of("load")[0]; assert l["ua"].endswith(" DETEL-Android/0.1.0") and "Chrome/" in l["ua"], l; ok("the first start asks for the address and a PIN, opens the page, and becomes the Home app")
