@@ -180,7 +180,7 @@ n = loads(); address("http://127.0.0.1:8097"); loaded(n, "HTTP again")
 print("  ", sh(f"dpm set-device-owner {PKG}/.Admin")); until(lambda: state() == "LOCKED", "locked"); sh("input keyevent HOME"); sh("am start -a android.settings.SETTINGS", want=False); time.sleep(2); assert front(); n = loads()
 net(False); adb("reboot"); time.sleep(15); boot(); text("DETEL se ne odziva", 120); assert front(); shot("12-after-boot"); n = loads(); net(True); loaded(n, "DETEL after a restart, without a touch", 30); root(); net(True); adb("reverse", "tcp:8445", "tcp:8445"); assert front() and state() == "LOCKED", state(); until(lambda: not locked(), "no lock screen"); until(ready, "the page"); shot("13-page-after-boot")
 p = sh("dumpsys device_policy"); assert "type: 2, windowStart: 60, windowEnd: 300" in p, re.findall(r"(?i).*update.*", p); ok("device owner: after a restart DETEL is in front and locked without a touch, also when the server comes later")
-sh("input tap 640 125"); press("second"); until(lambda: S.of("chosen") and S.of("chosen")[-1]["v"] == "second", "a choice from a list, while locked"); ok("a list to choose from opens above the locked page")
+sh("input tap 640 125"); choose("second"); until(lambda: S.of("chosen") and S.of("chosen")[-1]["v"] == "second", "a choice from a list, while locked"); ok("a list to choose from opens above the locked page")
 settings(); assert see("Odstrani zaklep tablice"); shot("14-settings-owner"); press("Nazaj v DETEL")
 for way in ("Izhod v Android", "Nastavitve Wi-Fi") * 4:   # several times: Android does not always do it in the same order
     settings(); press(way); until(lambda: not front() and state() == "NONE", "out of the lock"); time.sleep(6); assert not front() and state() == "NONE", way
