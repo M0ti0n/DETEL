@@ -25,14 +25,16 @@ jobs:
       - name: Emulator with Android 14
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export ANDROID_AVD_HOME=$RUNNER_TEMP/avd; mkdir -p "$ANDROID_AVD_HOME"   # avdmanager and the emulator look in different places otherwise
           T=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-34;google_apis;x86_64"
           yes | $T/sdkmanager --licenses >/dev/null || true
           $T/sdkmanager --install emulator platform-tools "$I" >/dev/null
           echo no | $T/avdmanager create avd -n tablet -k "$I" --force
-          C=$(find ~ -path '*tablet.avd/config.ini' | head -1)
+          C=$ANDROID_AVD_HOME/tablet.avd/config.ini
           sed -i '/^hw.lcd\|^hw.ramSize\|^hw.initialOrientation\|^skin\|^hw.mainKeys\|^disk.dataPartition/d' "$C"
           printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=160\nhw.ramSize=4096\nhw.initialOrientation=landscape\nhw.mainKeys=no\ndisk.dataPartition.size=4G\n' >> "$C"
           nohup $ANDROID_HOME/emulator/emulator -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -camera-front none -gpu swiftshader_indirect > emulator.log 2>&1 &
+          sleep 5; kill -0 $! || { cat emulator.log; exit 1; }
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - name: Test the app
         run: |
@@ -41,7 +43,7 @@ jobs:
         env: { SHOTS: shots, PYTHONUNBUFFERED: "1" }
       - name: Messages of the emulator
         if: failure()
-        run: tail -30 emulator.log; adb logcat -d -t 1500 | grep -iE "detel|AndroidRuntime|chromium|webview" | tail -80
+        run: tail -30 emulator.log; timeout 30 adb logcat -d -t 1500 | grep -iE "detel|AndroidRuntime|chromium|webview" | tail -80 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-shots, path: shots, if-no-files-found: ignore }

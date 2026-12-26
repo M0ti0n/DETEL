@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Piece, type Program, type Sheet, type Turned } from "./api";
 import { errorText, useDetel, type Choice } from "./ctx";
-import { device, setDevice } from "./device";
+import { device, inApp, setDevice } from "./device";
 import { tableOf, type Placed, type Table } from "./draw/nest";
 import type { Cut as NcCut } from "./draw/nc";
 import { Icon } from "./icons";
@@ -177,7 +177,7 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
         {src === "nc" && !s.gone && s.turns.length > 0 && <div className="seg" role="group" aria-label={t("turnWhich")}>{[0, ...s.turns.map((x) => x.deg)].map((x) => <button key={x} aria-pressed={(turned?.deg ?? 0) === x} onClick={() => { setPlay(false); setDegs((o) => ({ ...o, [k]: x })); }}>{x ? `${x}°` : t("turnNone")}</button>)}</div>}
         {src === "nc" && may && !s.gone && (s.state === "wait" || s.state === "hold") && table && d.s.machines.find((m) => m.id === s.m)?.kind === "laser" && <button className="btn" onClick={() => open(<TurnDialog s={s} rest={table.nc.cuts.some((x) => x.kind === "rest")} done={(x) => setDegs((o) => ({ ...o, [k]: x }))} />)}><Icon n="rot" />{t("turn")}</button>}
         {turned && <span className={`pill ${turned.ok ? "cut" : "run"}`}>{t(turned.ok ? "turnLoad" : "turnOld", { f: turned.file })}</span>}
-        {src === "rep" && table && <button className="btn" onClick={() => window.print()}><Icon n="print" />{t("print")}</button>}
+        {src === "rep" && table && !inApp && <button className="btn" onClick={() => window.print()}><Icon n="print" />{t("print")}</button>}
         {src === "nc" && table && table.same !== null && <span className={`pill ${table.same ? "cut" : "run"}`}>{table.same ? t("sameAsNest") : t("checkNest", { a: table.found, b: table.placed.length })}</span>}
       </div>
       {src === "nc" && nc && <div id="strip"><div className="sl">
