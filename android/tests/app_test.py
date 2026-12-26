@@ -50,7 +50,7 @@ def until(f, what, s=30):
     while True:
         v = f()
         if v: return v
-        if time.time() > t: shot("failed"); print(sh("logcat -d -t 400 | grep -iE 'DETEL|chromium|AndroidRuntime' | tail -60", want=False)); print("EVENTS", S.ev[-12:]); print("SCREEN", [n["t"] for n in nodes()]); raise SystemExit(f"NOT IN {s} s: {what}")
+        if time.time() > t: shot("failed"); print(sh("logcat -d -t 400 | grep -iE 'DETEL|chromium|FATAL' | grep -v AppsFilter | tail -30", want=False)); print("EVENTS", S.ev[-12:]); print("SCREEN", [n["t"] for n in nodes()]); raise SystemExit(f"NOT IN {s} s: {what}")
         time.sleep(0.4)
 def shot(name): open(f"{SHOTS}/{name}.png", "wb").write(adb("exec-out", "screencap", "-p", raw=True))
 def nodes():
@@ -134,7 +134,7 @@ raw([(0, 1000, 320), 2, (0,)]); u = until(lambda: next((e for e in S.of("up") if
 raw([(0, 900, 700), (1, 1000, 700), *[z for i in range(12) for z in ((0, 900 - 30 * i, 700), (1, 1000 + 30 * i, 700), 0.02)], (0,), (1,)]); u = until(lambda: next((e for e in S.of("up") if e["big"] > 3), None), "two fingers"); assert not u["lost"] and u["zoom"] == 1, u; ok("a held finger and two fingers reach the page, nothing is selected or zoomed")
 
 # ---- 6. turning
-sh("settings put system user_rotation 1"); until(lambda: S.of("size") and S.of("size")[-1]["w"] == 1080 and S.of("size")[-1]["h"] == 1920, "the page is upright"); shot("07-upright"); sh("settings put system user_rotation 0"); until(lambda: S.of("size")[-1]["w"] == 1920, "and lies again"); time.sleep(1); assert loads() == n; ok("turning the tablet does not load the page again")
+sh("wm user-rotation lock 1"); until(lambda: S.of("size") and S.of("size")[-1]["w"] == 1080 and S.of("size")[-1]["h"] == 1920, "the page is upright"); shot("07-upright"); sh("wm user-rotation lock 0"); until(lambda: S.of("size")[-1]["w"] == 1920, "and lies again"); time.sleep(1); assert loads() == n; ok("turning the tablet does not load the page again")
 
 # ---- 7. and 8. dimmed, and a new version
 before = lit(); start(dimMs=5000, lookMs=2000); until(dark, "the screen is dimmed", 20); print("   brightness", before, "->", lit()); d = len(S.of("down")); sh("input tap 1200 800"); until(lambda: not dark(), "a touch wakes it"); time.sleep(1); assert len(S.of("down")) == d, "the first touch reached the page"; sh("input tap 1200 800"); until(lambda: len(S.of("down")) == d + 1, "the second one does"); ok("the first touch on a dimmed screen does not reach the page")

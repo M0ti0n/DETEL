@@ -33,10 +33,9 @@ android {
     }
     lint {
         abortOnError = true
-        warningsAsErrors = false
-        textReport = true
-        // newer versions are looked up by hand, see README.md; targetSdk is explained above
-        disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi")
+        warningsAsErrors = true
+        // newer versions are looked up by hand, see README.md; targetSdk is explained above; UseKtx is taste
+        disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable", "OldTargetApi", "UseKtx")
     }
 }
 

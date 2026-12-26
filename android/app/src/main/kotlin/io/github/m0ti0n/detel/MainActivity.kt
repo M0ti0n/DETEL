@@ -424,6 +424,7 @@ class MainActivity : Activity() {
     private fun addressPage(first: Boolean) {
         val field = pages.field(store.address ?: "", getString(R.string.address))
         val note = pages.text().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        field.setOnFocusChangeListener { _, _ -> note.text = "" }
         fun whole(): String? {
             val a = Address.of(field.text.toString())
             if (a == null) note.setText(R.string.address_bad) else if (a != field.text.toString()) { field.setText(a); field.setSelection(a.length) }
