@@ -2,7 +2,7 @@
 
 ## Next build
 
-Nothing yet.
+- Drawings: **Lok** measures the length along an arc, as *Arc L* in GNEZDO's Import 2D, in the scale of its view. For a full circle it says the circumference
 
 ## DETEL 0.3.2 · 2026-12-26
 

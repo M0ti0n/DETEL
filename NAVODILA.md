@@ -106,6 +106,7 @@ Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih o
 |---|---|
 | **Mera** | izberi dve točki, dve črti ali krožnici |
 | **Ø in R** | izberi krog ali lok |
+| **Lok** | izberi lok, na primer rob ukrivljene pločevine: dolžina po loku, spodaj še polmer in kot. Za cel krog napiše obseg |
 | **Kot** | izberi dve črti |
 | **Pomožna črta**, **Opomba** | črta čez cel list, besedilo s puščico |
 | **Merilo** | izberi dve točki znane mere in vpiši pravo vrednost |
