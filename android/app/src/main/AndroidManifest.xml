@@ -20,6 +20,7 @@
         android:networkSecurityConfig="@xml/network"
         android:supportsRtl="false"
         android:theme="@style/App"
+        tools:ignore="DataExtractionRules"
         tools:targetApi="36">
 
         <!-- configChanges: everything, so that turning the tablet never loads DETEL again -->
