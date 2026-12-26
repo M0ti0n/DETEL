@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.SystemClock
 import android.util.Log
 
 /**
@@ -53,7 +54,11 @@ object Lock {
     }
 
     fun leave(a: Activity) {
-        if (isOn(a)) step("leave") { a.stopLockTask() }
+        if (!isOn(a)) return
+        step("leave") { a.stopLockTask() }
+        // Android does it a moment later. Until then it refuses to open another app, and taking the permission away would close this one
+        val until = SystemClock.uptimeMillis() + 2000
+        while (isOn(a) && SystemClock.uptimeMillis() < until) SystemClock.sleep(20)
     }
 
     /** Gives everything back, so that the app can be removed like any other. */

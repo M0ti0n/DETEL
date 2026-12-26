@@ -88,6 +88,7 @@ class MainActivity : Activity() {
         pages = Pages(this)
         corner = Corner(72 * resources.displayMetrics.density)
 
+        setShowWhenLocked(true)   // here too: behind a lock screen it would never get to onResume
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         root = FrameLayout(this)
@@ -125,7 +126,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        // a lock screen that only wants a swipe goes away; DETEL shows above any other one (showWhenLocked)
+        // DETEL shows above a lock screen, and one that only wants a swipe goes away. Not on the way out: it would come back over the other app
+        setShowWhenLocked(true)
         getSystemService(KeyguardManager::class.java).let { if (it.isKeyguardLocked && !it.isKeyguardSecure) it.requestDismissKeyguard(this, null) }
         lock()
     }
@@ -534,6 +536,7 @@ class MainActivity : Activity() {
     private fun goOut(i: Intent) {
         closePages()
         leaving = true
+        setShowWhenLocked(false)
         Lock.leave(this)
         runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { Log.w("DETEL", "$i: $it"); leaving = false; lock() }
         // nothing opened after all: locked again
