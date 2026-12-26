@@ -28,7 +28,7 @@ export interface Ui {
   /** press brake over all orders: by order, by thickness or by material; which of them, one group only, the ticked plates, the opened plate */
   sort: "order" | "t" | "mat"; bt: BendTab; only: string; sel: string[]; key: string;
 }
-const START: Ui = { q: "", mode: "job", tab: "wait", file: "", src: "nest", pick: null, glow: null, see: null, ord: null, no: "", plate: false, open: {}, flat: true, sort: "order", bt: "ready", only: "", sel: [], key: "" };
+const START: Ui = { q: "", mode: "job", tab: "wait", file: "", src: "nc", pick: null, glow: null, see: null, ord: null, no: "", plate: false, open: {}, flat: true, sort: "order", bt: "ready", only: "", sel: [], key: "" };
 
 function Root() {
   const [auth, setAuth] = useState<AuthState | null>(null), [lost, setLost] = useState(false);

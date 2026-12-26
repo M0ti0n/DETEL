@@ -8,7 +8,8 @@ interface Place { no: number; name: string; rest: boolean }
 export interface Cut { kind: CutKind; pts: P2[]; place: Place | null; block?: number; line: number; part?: NcPart; what?: "hole" | "outline" }
 /** a part found in the program: an outline that closes, with the holes in it. last: its last cut */
 export interface NcPart { out: P2[]; holes: P2[][]; box: [number, number, number, number]; name: string; last: number }
-export interface Nc { lines: string[]; cuts: Cut[]; parts: NcPart[]; w: number; h: number; known: boolean }
+/** starts: the cut with which each step of the program begins: one placed part, or, without placements (plasma), one part */
+export interface Nc { lines: string[]; cuts: Cut[]; parts: NcPart[]; starts: number[]; w: number; h: number; known: boolean }
 
 const rad = Math.PI / 180, far = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const areaOf = (q: P2[]) => Math.abs(q.reduce((s, p, i) => { const r = q[(i + 1) % q.length]; return s + p[0] * r[1] - r[0] * p[1]; }, 0) / 2);
@@ -102,7 +103,16 @@ export function readNc(text: string, size?: { w: number; h: number }): Nc {
   const known = W > 0 && H > 0;
   if (!known) for (const c of cuts) for (const [a, b] of c.pts) { W = Math.max(W, a + 10); H = Math.max(H, b + 10); }
   for (const c of cuts) c.pts = c.pts.map(([a, b]) => [a, H - b]);   // the screen's Y goes down
-  return { lines: L, cuts, parts: partsOf(cuts), w: W, h: H, known };
+  const parts = partsOf(cuts);
+  return { lines: L, cuts, parts, starts: startsOf(cuts), w: W, h: H, known };
+}
+
+function startsOf(cuts: Cut[]): number[] {
+  const l: number[] = [];
+  let was: unknown;
+  // a marking or an open cut that belongs to no part goes with the step it is in
+  cuts.forEach((c, i) => { const of = c.place ?? c.part ?? was; if (!i || of !== was) l.push(i); was = of; });
+  return l;
 }
 
 /** The parts: areas closed in by cuts (faces.ts), each with its holes, its name and the cut that finishes it. */

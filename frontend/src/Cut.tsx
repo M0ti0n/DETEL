@@ -51,16 +51,20 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
   const [degs, setDegs] = useState<Record<string, number>>({}), turned = src === "nc" && !s?.gone ? s?.turns.find((x) => x.deg === degs[k]) : undefined, { table, bad } = useTable(s, turned);
   const [steps, setSteps] = useState<Record<string, number>>({}), [code, setCode] = useState(false), [play, setPlay] = useState(false), [lock, setLock] = useState(false);
   const n = table?.nc.cuts.length ?? 0, step = Math.min(steps[k] ?? s?.step ?? 0, table ? n : Infinity), may = can && !(device.lock && device.home && s && device.home !== s.m);
+  // the slider goes from part to part; from cut to cut when chosen, or when the sheet was left in the middle of a part
+  const starts = table?.nc.starts ?? [], [byCut, setByCut] = useState<{ k: string; on: boolean } | null>(null), fine = byCut?.k === k ? byCut.on : step > 0 && step < n && !starts.includes(step);
+  const group = step >= n ? starts.length : Math.max(0, starts.filter((x) => x <= step).length - 1), until = fine ? step + 1 : starts[group + 1] ?? n;
   const move = useCallback((f: (x: number) => number) => setSteps((x) => ({ ...x, [k]: Math.max(0, Math.min(n, f(x[k] ?? s?.step ?? 0))) })), [k, n, s?.step]);
   const [, tick] = useState(0), [names, setNames] = useState(device.names);
   useEffect(() => { if (s?.state !== "run") return; const h = setInterval(() => tick((x) => x + 1), 20000); return () => clearInterval(h); }, [s?.state, k]);
+  const forth = (x: number) => (fine ? x + 1 : starts.find((i) => i > x) ?? n), back = (x: number) => (fine ? x - 1 : starts.filter((i) => i < x).pop() ?? 0);
   useEffect(() => setPlay(false), [k, src]);
   useEffect(() => {
     if (!play) return;
     if (step >= n) { setPlay(false); return; }
-    const h = setTimeout(() => move((x) => x + 1), 140);
+    const h = setTimeout(() => move(forth), fine ? 140 : 450);
     return () => clearTimeout(h);
-  }, [play, step, n, move]);
+  }, [play, step, n, move, fine]);   // eslint-disable-line
 
   if (!s) return <><header id="head">{menu}<div className="t"><h2>{t(ui.q ? "noMatch" : "noSheets")}</h2></div></header><section id="stage"><p className="empty">{t(ui.q ? "noMatchHint" : "noSheetsHint")}</p></section></>;
 
@@ -141,14 +145,23 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
       if (p.name && isPick(p.name)) { g.strokeStyle = "#f2b705"; g.lineWidth = u * 8; g.stroke(); }
     }
     nc.cuts.forEach((c, i) => {
-      const at = i === step;
+      const at = i >= step && i < until;
       line(g, c); g.setLineDash(c.kind === "rest" ? [u * 9, u * 6] : []);
       g.strokeStyle = at ? "#e8590c" : c.kind === "mark" ? "#1467c8" : c.kind === "rest" ? "#c2412d" : i < step ? "#235c10" : "#3b4a51"; g.lineWidth = u * (at ? 4 : 1.4); g.stroke(); g.setLineDash([]);
-      if (c.kind !== "mark") { g.beginPath(); g.arc(...c.pts[0], u * (at ? 6 : 2.4), 0, 7); g.fillStyle = g.strokeStyle; g.fill(); }
+      if (c.kind !== "mark") { g.beginPath(); g.arc(...c.pts[0], u * (i === step ? 6 : 2.4), 0, 7); g.fillStyle = g.strokeStyle; g.fill(); }
     });
     const c = nc.cuts[step];
     if (c && step) { const a = nc.cuts[step - 1].pts; g.beginPath(); g.moveTo(...a[a.length - 1]); g.lineTo(...c.pts[0]); g.setLineDash([u * 5, u * 5]); g.strokeStyle = "#e8590c"; g.lineWidth = u * 1.6; g.stroke(); g.setLineDash([]); }
+    if (ui.glow !== null) for (const p of T.placed) if (p.nc && numberOf(p) === ui.glow) { g.strokeStyle = "#f2b705"; g.lineWidth = u * 5; g.stroke(p.path); }   // the order that was looked for
     for (const p of T.placed) if (p.nc) words(g, v, p, "#10202a");
+    // the step that finishes it, in the corner of each part that is large enough on the screen
+    for (const p of nc.parts) {
+      const w = (p.box[2] - p.box[0]) * v.s, h = (p.box[3] - p.box[1]) * v.s, r = Math.min(13, Math.min(w, h) * 0.2);
+      if (r < 6) continue;
+      const no = nc.starts.filter((x) => x <= p.last).length, x = p.box[0] + (r + 4) * u, y = p.box[1] + (r + 4) * u;
+      g.beginPath(); g.arc(x, y, r * u, 0, 7); g.fillStyle = "#10202a"; g.fill();
+      g.fillStyle = "#fff"; g.font = `700 ${r * u * (no > 99 ? 0.95 : 1.2)}px Barlow, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(no), x, y + r * u * 0.08);
+    }
     // where the machine's 0,0 is
     g.beginPath(); g.moveTo(-u * 14, nc.h); g.lineTo(u * 14, nc.h); g.moveTo(0, nc.h - u * 14); g.lineTo(0, nc.h + u * 14); g.strokeStyle = "#d8412f"; g.lineWidth = u * 3; g.stroke();
   }
@@ -181,14 +194,15 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
         {src === "nc" && table && table.same !== null && <span className={`pill ${table.same ? "cut" : "run"}`}>{table.same ? t("sameAsNest") : t("checkNest", { a: table.found, b: table.placed.length })}</span>}
       </div>
       {src === "nc" && nc && <div id="strip"><div className="sl">
-        <button className="btn sq" aria-label={t("cutBack")} onClick={() => { setPlay(false); move((x) => x - 1); }}><Icon n="back" /></button>
-        <input type="range" min={0} max={n} value={step} aria-label={t("cutsMade")} onChange={(e) => { const x = +e.target.value; setPlay(false); move(() => x); }} />
-        <button className="btn sq" aria-label={t("cutNext")} onClick={() => { setPlay(false); move((x) => x + 1); }}><Icon n="go" /></button>
+        <div className="seg" role="group" aria-label={t("stepBy")}>{[false, true].map((x) => <button key={String(x)} aria-pressed={fine === x} onClick={() => { setPlay(false); setByCut({ k, on: x }); if (!x && step < n) move(() => starts[group] ?? 0); }}>{t(x ? "byCut" : "byPart")}</button>)}</div>
+        <button className="btn sq" aria-label={t(fine ? "cutBack" : "partBack")} onClick={() => { setPlay(false); move(back); }}><Icon n="back" /></button>
+        <input type="range" min={0} max={fine ? n : starts.length} value={fine ? step : group} aria-label={t(fine ? "cutsMade" : "stepsMade")} onChange={(e) => { const x = +e.target.value; setPlay(false); move(() => (fine ? x : starts[x] ?? n)); }} />
+        <button className="btn sq" aria-label={t(fine ? "cutNext" : "partNext")} onClick={() => { setPlay(false); move(forth); }}><Icon n="go" /></button>
         <button className="btn sq" aria-label={t(play ? "stop" : "play")} onClick={() => { if (!play && step >= n) move(() => 0); setPlay(!play); }}><Icon n={play ? "pause" : "play"} /></button></div></div>}
       {src === "nest" && draws.length > 0 && <div id="strip">{draws.map(([no, l]) => { const x = known(l[0]), o = numberOf(l[0]), b = scrapOf(d.s.scrap, s, no); return (
         <button key={no} className="pc" aria-pressed={ui.pick === no} onClick={() => set({ pick: ui.pick === no ? null : no })}><i style={{ background: colorOf(o) }} /><b>{no} {x?.d.name}</b><span>{[pcs(count(l)), o ?? t("noOrder"), b ? t("badN", { n: b }) : ""].filter(Boolean).join(" · ")}</span></button>); })}</div>}
       <footer id="foot">
-        {src === "nc" && nc ? <><p><b>{t("cutsN", { a: step, b: n })}</b><br /><span className="sm">{c ? t("nextCut", { w: [partName(c.part?.name || c.place?.name || "").no, t(c.what === "hole" ? "c.hole" : c.what === "outline" ? "c.outline" : c.kind === "mark" ? "c.mark" : c.kind === "rest" ? "c.rest" : "c.cut")].filter(Boolean).join(", "), a: where(c) }) : t("allCut")}</span></p>
+        {src === "nc" && nc ? <><p><b>{fine ? t("cutsN", { a: step, b: n }) : t("partsN", { a: nc.parts.filter((x) => x.last < step).length, b: nc.parts.length })}</b><br /><span className="sm">{picked ? (kn ? `${kn.d.no} ${kn.d.name}, ${kn.order.number}${kn.sklop ? `, ${kn.sklop}` : ""}` : t("notInKos", { n: ui.pick })) : c ? t("nextCut", { w: [partName(c.part?.name || c.place?.name || "").no, (fine || c.kind === "rest" || !(c.part?.name || c.place?.name)) && t(c.what === "hole" ? "c.hole" : c.what === "outline" ? "c.outline" : c.kind === "mark" ? "c.mark" : c.kind === "rest" ? "c.rest" : "c.cut")].filter(Boolean).join(", "), a: where(c) }) : t("allCut")}</span></p>
           {may && s.state !== "cut" && (step > 0 && step < n && step !== s.step ? <button className="btn main" onClick={() => void act("sheet.part", { machine: s.m, file: s.file, step, steps: n }, t("partSaved", { s: name, a: step, b: n }))}>{t("savePart")}</button>
             : s.step !== null && <button className="btn" onClick={() => { void act("sheet.part", { machine: s.m, file: s.file, step: 0, steps: n || 1 }, t("partCleared", { s: name })); setSteps((x) => ({ ...x, [k]: 0 })); }}>{t("clearPart")}</button>)}</>
           : <p className="sm">{src === "rep" ? t("repHint") : picked ? (kn ? `${kn.d.no} ${kn.d.name}, ${kn.order.number}${kn.sklop ? `, ${kn.sklop}` : ""}` : t("notInKos", { n: ui.pick })) : s.state === "cut" ? t("cutBy", { n: s.by, d: when(s.when!) }) : s.state === "run" ? [t("runsSince", { n: s.by, d: when(s.runAt!), t: span(clockOf(s).done) }), (clockOf(s).left ?? 0) > 0 && t("runsLeft", { t: span(clockOf(s).left!) })].filter(Boolean).join(" ") : s.by ? t("lastBy", { n: s.by, d: when(s.when!) }) : t("tapPart")}</p>}

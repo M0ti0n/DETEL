@@ -2,6 +2,8 @@
 
 ## Next build
 
+- A sheet opens with the view from its **NC program**. There the slider now goes **from part to part**, as in GNEZDO's NC View, and each part shows its number in the cutting
+  order. *Po rezih* goes from cut to cut as before, to go on after a stop
 - After an update of the server a page that is still open says so and offers to load the new version. Before, PDF drawings or 3D could stop opening there until
   somebody loaded the page again
 - *Povezave*: **Pokaži** beside the keys for KOS and GNEZDO shows what was typed or pasted. A saved key stays on the server and cannot be shown

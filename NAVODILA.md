@@ -29,8 +29,8 @@ Seznam ob gumbih skriješ in spet pokažeš z gumbom levo zgoraj ob naslovu. Na 
 
 | | |
 |---|---|
+| **Program NC** | odpre se najprej: tabla, narisana iz programa, točno to bo stroj rezal. Številka na kosu je vrstni red rezanja. Drsnik gre **po kosih** ali **po rezih**: zeleno je izrezano, oranžno je naslednje. Dotakni se kosa, da vidiš, čigav je, in odpri njegovo risbo |
 | **Razpored** | kaj je na tabli; barva pomeni naročilo. Dotakni se kosa, da vidiš, čigav je, in odpri njegovo risbo. **Imena** skrije ali pokaže številke na kosih |
-| **Program NC** | tabla, narisana iz programa: točno to bo stroj rezal. Drsnik gre od reza do reza, zeleno je izrezano, oranžno je naslednje |
 | **Poročilo** | poročilo gnezda z deli, masami in ostankom; lahko ga natisneš. Časov rezanja v programu ni, zato jih ni v poročilu |
 
 **Program je enak razporedu** pomeni, da je v programu vsak kos iz GNEZDA in nič drugega. Kadar DETEL prepozna drugačno število kosov, to napiše.
@@ -65,7 +65,7 @@ Kadar kos ali majhno gnezdo ne gre na ostanek, kot je narisano, ga lahko zavrti�
 
 ### Ko se stroj ustavi
 
-Odpri **Program NC** in drsnik postavi na zadnji narejeni rez. Spodaj piše, kje nadaljevati (števca ali blok programa). **Zapiši: izrezano do tu** to shrani za
+Odpri **Program NC**, izberi **Po rezih** in drsnik postavi na zadnji narejeni rez. Spodaj piše, kje nadaljevati (števca ali blok programa). **Zapiši: izrezano do tu** to shrani za
 druge. **Koda** pokaže program z označeno vrstico. Podatek pred nadaljevanjem vedno primerjaj s krmilnikom.
 
 ## Krivljenje
