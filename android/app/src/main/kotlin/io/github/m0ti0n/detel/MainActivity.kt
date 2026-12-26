@@ -125,7 +125,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // DETEL shows above a lock screen, and one that only wants a swipe goes away. Not on the way out: it would come back over the other app
         setShowWhenLocked(true)
+        getSystemService(KeyguardManager::class.java).let { if (it.isKeyguardLocked && !it.isKeyguardSecure) it.requestDismissKeyguard(this, null) }
         lock()
     }
 
@@ -158,24 +160,7 @@ class MainActivity : Activity() {
     }
 
     /** Not before the first settings are made: until then somebody may still need the tablet's own, for the Wi-Fi. */
-    private fun lock() {
-        if (leaving) return
-        // A lock screen that only wants a swipe is sent away first; DETEL shows above any other one. It has to be gone before the tablet is locked:
-        // Android keeps in mind that it was there, and would bring it back on the way out to Android, over everything.
-        val k = getSystemService(KeyguardManager::class.java)
-        if (k.isKeyguardLocked && !k.isKeyguardSecure && dismissals < DISMISSALS) {
-            dismissals++
-            k.requestDismissKeyguard(this, null)
-            main.removeCallbacks(relock)
-            main.postDelayed(relock, 500)
-            return
-        }
-        dismissals = 0
-        if (ready) Lock.enter(this)
-    }
-
-    private var dismissals = 0
-    private val relock = Runnable { if (hasWindowFocus()) lock() }
+    private fun lock() { if (ready && !leaving) Lock.enter(this) }
 
     /** The app was just made device owner. */
     fun locked() = main.post { if (hasWindowFocus()) lock() }
@@ -566,8 +551,6 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        /** Half seconds until the lock screen is given up on. */
-        private const val DISMISSALS = 20
         /** The one that is open, for Admin and ForgetPin. Not kept longer than the activity: onDestroy. */
         @SuppressLint("StaticFieldLeak") var open: MainActivity? = null
             private set

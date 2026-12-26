@@ -111,9 +111,9 @@ sh("wm user-rotation lock 0"); sh(f"am start -n {PKG}/.MainActivity"); text("Nas
 if see("Cancel"): press("Cancel")
 def settings(): corner(); text("Vpiši PIN"); pin("2580"); text("Nastavitve tablice")
 print(sh(f"dpm set-device-owner {PKG}/.Admin")); until(lambda: state() == "LOCKED", "locked")
-for boots in range(3):
+for boots in range(2):
     adb("reboot"); time.sleep(15); boot(); root(); net(True); until(front, "front", 120); n = loads(); time.sleep(12); print("BOOT", boots, state(), locked())
-    for way in ("Izhod v Android", "Nastavitve Wi-Fi", "Izhod v Android"):
+    for way in ("Izhod v Android", "Nastavitve Wi-Fi") * 3:
         settings(); sh("logcat -c"); press(way); time.sleep(8); f, s = front(), state(); print("LEFT", way, not f, s, "keyguard", locked())
         if f or s != "NONE":
             print(sh("logcat -d | grep -iE 'ActivityTaskManager|LockTask|KeyguardViewMed|DETEL|Keyguard|WindowManager' | grep -vE 'nativeloader|AppsFilter' | cut -c1-260 | head -60", want=False)); print(sh("dumpsys activity activities | grep -E 'Hist|topResumed|RootTask|mKeyguardShowing' | head -30", want=False)); shot(f"left-{boots}")
