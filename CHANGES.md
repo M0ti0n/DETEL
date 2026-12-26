@@ -2,6 +2,10 @@
 
 ## Next build
 
+Nothing yet.
+
+## DETEL 0.3.2 · 2026-12-26
+
 - A sheet opens with the view from its **NC program**. There the slider now goes **from part to part**, as in GNEZDO's NC View, and each part shows its number in the cutting
   order. *Po rezih* goes from cut to cut as before, to go on after a stop
 - After an update of the server a page that is still open says so and offers to load the new version. Before, PDF drawings or 3D could stop opening there until
