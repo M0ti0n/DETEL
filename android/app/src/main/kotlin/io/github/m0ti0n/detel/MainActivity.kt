@@ -253,10 +253,10 @@ class MainActivity : Activity() {
         }
         overScrollMode = View.OVER_SCROLL_NEVER
         importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
-        // no text selection with its menu; DETEL still gets the finger that is held, it does something of its own with it
+        // no text selection with its menu; DETEL still gets the finger that is held, it does something of its own with it. In a field Android's menu stays, for pasting
         isLongClickable = true
         isHapticFeedbackEnabled = false
-        setOnLongClickListener { true }
+        setOnLongClickListener { hitTestResult.type != WebView.HitTestResult.EDIT_TEXT_TYPE }
         webViewClient = Client()
     }
 

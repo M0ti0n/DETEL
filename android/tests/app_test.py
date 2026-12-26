@@ -8,7 +8,7 @@ APK, PKG, SHOTS = sys.argv[1], "io.github.m0ti0n.detel", os.environ.get("SHOTS",
 # ---- the made-up server
 PAGE = """<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>D</title>
 <style>*{touch-action:none}body{margin:0;height:100vh;background:#fff;font:30px sans-serif}a{position:absolute;left:300px;padding:30px;background:#ddd}p{position:absolute;left:900px;top:300px}</style>
-<a id=far href="http://localhost:8098/far" style="top:100px">far</a><a id=own href="/file" style="top:300px">own</a><a id=new href="http://localhost:8098/new" target=_blank style="top:500px">new</a><p>Some words to select</p><img src="/missing.png"><img src="http://localhost:8098/picture.png">
+<a id=far href="http://localhost:8098/far" style="top:100px">far</a><a id=own href="/file" style="top:300px">own</a><a id=new href="http://localhost:8098/new" target=_blank style="top:500px">new</a><p>Some words to select</p><input id=box style="position:absolute;left:900px;top:560px;width:500px;font:40px sans-serif" oninput="say('typed',{v:this.value})"><img src="/missing.png"><img src="http://localhost:8098/picture.png">
 <script>const id=Math.random();const say=(k,d={})=>fetch('/ev',{method:'POST',body:JSON.stringify({k,id,...d})});const n=+(localStorage.n||0);localStorage.n=n+1;
 say('load',{n,ua:navigator.userAgent,w:innerWidth,h:innerHeight,dark:matchMedia('(prefers-color-scheme:dark)').matches});addEventListener('resize',()=>say('size',{w:innerWidth,h:innerHeight}));
 const P=new Map();let d0=0,big=0,at=0,lost=0;const far=()=>{const[a,b]=[...P.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
@@ -135,6 +135,13 @@ time.sleep(1); assert front() and loads() == n and ready(); ok("Back does nothin
 # ---- fingers
 raw([(0, 1000, 320), 2, (0,)]); u = until(lambda: next((e for e in S.of("up") if e["ms"] > 1500), None), "a finger held for two seconds"); assert not u["lost"] and not u["chosen"], u; shot("06-held")
 raw([(0, 900, 700), (1, 1000, 700), *[z for i in range(12) for z in ((0, 900 - 30 * i, 700), (1, 1000 + 30 * i, 700), 0.02)], (0,), (1,)]); u = until(lambda: next((e for e in S.of("up") if e["big"] > 3), None), "two fingers"); assert not u["lost"] and u["zoom"] == 1, u; ok("a held finger and two fingers reach the page, nothing is selected or zoomed")
+
+# ---- pasting into a field, such as a key: the menu over it is a window of its own
+def menu(s):
+    x = adb("exec-out", "uiautomator dump --windows /dev/tty", want=False); m = re.search(rf'text="{s}"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x); return m and tuple(map(int, m.groups()))
+def choose(s): b = until(lambda: menu(s), f"»{s}« in the menu over the field"); sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+typed = lambda v: until(lambda: S.of("typed") and S.of("typed")[-1]["v"] == v, f"the field holds »{v}«")
+sh("input tap 1300 585"); time.sleep(2); sh("input text key4711"); typed("key4711"); raw([(0, 950, 585), 1.2, (0,)]); time.sleep(1); shot("06b-menu"); choose("Cut"); typed(""); raw([(0, 1000, 585), 1.2, (0,)]); time.sleep(1); shot("06c-paste"); choose("Paste"); typed("key4711"); sh("input keyevent BACK"); time.sleep(2); assert front() and loads() == n; ok("text can be cut and pasted in a field, with a held finger")
 
 # ---- 6. turning
 sh("wm user-rotation lock 1"); until(lambda: S.of("size") and S.of("size")[-1]["w"] == 1080 and S.of("size")[-1]["h"] == 1920, "the page is upright"); shot("07-upright"); sh("wm user-rotation lock 0"); until(lambda: S.of("size")[-1]["w"] == 1920, "and lies again"); time.sleep(1); assert loads() == n; ok("turning the tablet does not load the page again")
