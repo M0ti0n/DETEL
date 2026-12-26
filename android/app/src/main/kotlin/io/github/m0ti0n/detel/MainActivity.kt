@@ -3,6 +3,7 @@ package io.github.m0ti0n.detel
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
+import android.app.KeyguardManager
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -122,6 +123,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // a lock screen that only wants a swipe goes away; DETEL shows above any other one (showWhenLocked)
+        getSystemService(KeyguardManager::class.java).let { if (it.isKeyguardLocked && !it.isKeyguardSecure) it.requestDismissKeyguard(this, null) }
         lock()
     }
 
