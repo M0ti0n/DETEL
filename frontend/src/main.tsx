@@ -4,7 +4,7 @@ import { api, ApiError, type Order, type Plate, type State, type User } from "./
 import { C, errorText, useDetel, type Choice, type Ctx } from "./ctx";
 import { BendButton, BendList, plateOf, shownPlates, usePlates, type BendTab } from "./Bend";
 import { Cut, type Src } from "./Cut";
-import { device, keep, read, setDevice } from "./device";
+import { device, keep, read, setDevice, inApp } from "./device";
 import { drawingOf, DrawingView, useFiles } from "./Drawing";
 import { t } from "./i18n";
 import { Bird, Icon, KIND_ICON } from "./icons";
@@ -100,8 +100,18 @@ function App(p: { me: User; version: string; theme: string; setTheme: (v: string
   }, [reload, fail, say]);
   const undo = async () => { const ev = toast?.ev; setToast(null); if (ev) try { await api("POST", "/undo", { event: ev }); say(t("undoneToast")); await reload(); } catch (e) { fail(e); } };
 
+  // ---- the whole screen for the drawing ----
+  const [full, setFull0] = useState(device.full), [tools, setTools] = useState(false);
+  const setFull = useCallback((v: boolean) => {
+    setDevice({ full: v }); setFull0(v); setTools(false);
+    // the bars of the browser too; it allows that only right after a tap. The app has none
+    if (inApp || !document.fullscreenEnabled) return;
+    if (v) document.documentElement.requestFullscreen().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }, []);
+  useEffect(() => { let on = !!document.fullscreenElement; const f = () => { const now = !!document.fullscreenElement; if (on && !now && device.full) setFull(false); on = now; }; document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f); }, [setFull]);
+
   if (!s) return lost ? <p className="band">{t("offline")}</p> : null;
-  const ctx: Ctx = { t, theme: p.theme, setTheme: p.setTheme, s, ix, me, can, act, reload, ask, open, close, say, fail };
+  const ctx: Ctx = { t, theme: p.theme, setTheme: p.setTheme, s, ix, me, can, act, reload, ask, open, close, say, fail, full, setFull, tools, setTools };
   return (
     <C.Provider value={ctx}>
       <Work orders={orders} version={p.version} reloadUser={reloadUser} lost={lost} busy={!!dlg} />
@@ -113,7 +123,7 @@ function App(p: { me: User; version: string; theme: string; setTheme: (v: string
 }
 
 function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; version: string; reloadUser: () => Promise<void>; lost: boolean; busy: boolean }) {
-  const { s, ix, me, can, ask, open, fail } = useDetel(), admin = me.role === "admin";
+  const { s, ix, me, can, ask, open, fail, full, setFull, tools } = useDetel(), admin = me.role === "admin";
   const [mid, setMid] = useState(() => device.home || +read("detel.machine", "0")), [uis, setUis] = useState<Record<number, Ui>>({}), [setTab, setSetTab] = useState<SetTab | null>(null), [slim, setSlim] = useState(() => read("detel.slim", "") === "1"), [drawer, setDrawer] = useState(false), [narrow, setNarrow] = useState(() => innerWidth <= 940);
   const m = s.machines.find((x) => x.id === mid) ?? s.machines[0], bend = m?.kind === "bend";
   const blank = (id: number): Ui => ({ ...START, ...(s.machines.find((x) => x.id === id)?.kind === "bend" ? { mode: "all", ord: +read("detel.order", "0") || null } : {}) });
@@ -147,14 +157,20 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
   const openDrawing = (o: Order, n: string) => { set({ ord: o.id, no: n }); setDrawer(false); };
   const next = () => { if (!sheet || ui.q) return; const l = queue(s, m.id).flatMap((j) => j.sheets), i = l.findIndex((x) => x.file === sheet.file), n = l[i + 1] ?? l[i - 1]; if (n) set({ file: n.file, pick: null, glow: null }); };
 
-  const menu = <button className="btn sq" id="lst" aria-expanded={narrow ? drawer : !slim} aria-label={t(narrow ? "list" : slim ? "showList" : "hideList")} onClick={() => { if (narrow) setDrawer(!drawer); else { setSlim(!slim); keep("detel.slim", slim ? "" : "1"); } }}><Icon n={narrow ? "menu" : slim ? "side" : "shut"} /></button>;
+  const canvas = full && !setTab && !!m;
+  useEffect(() => {
+    if (!canvas || busy) return;
+    const f = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".view")) setFull(false); };   // in a drawing it first ends what was begun there
+    window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f);
+  }, [canvas, busy, setFull]);
+  const menu = canvas ? <button className="btn sq" id="lst" aria-label={t("unfull")} onClick={() => setFull(false)}><Icon n="unfull" /></button> : <button className="btn sq" id="lst" aria-expanded={narrow ? drawer : !slim} aria-label={t(narrow ? "list" : slim ? "showList" : "hideList")} onClick={() => { if (narrow) setDrawer(!drawer); else { setSlim(!slim); keep("detel.slim", slim ? "" : "1"); } }}><Icon n={narrow ? "menu" : slim ? "side" : "shut"} /></button>;
   const signOut = () => { api("POST", "/auth/signout").then(reloadUser).catch(fail); };
   const who = () => ask(me.name, t(`r.${me.role}`), [{ t: t("signOut"), icon: "leave", run: signOut }, { t: t(me.hasPassword ? "changePassword" : "setPassword"), icon: "key", run: () => setSetTab("personal") }]);
   const brand = () => ask("DETEL", t("version", { v: version }), [{ t: t("settings"), icon: "gear", run: () => setSetTab("thisDevice") }, ...(admin ? [{ t: t("machines"), icon: "folder", run: () => setSetTab("machines") }, { t: t("administration"), icon: "people", run: () => setSetTab("administration") }] : []), { t: t("history"), icon: "draw", run: () => setSetTab("history") }, { t: t("lookNow"), icon: "rot", run: () => { api("POST", "/look").catch(fail); } }]);
   const scrap = () => { if (sheet && ui.see) open(<ScrapDialog s={sheet} no={ui.see} />); };
   const nos = sheet ? [...new Set(sheet.parts.filter((x) => ix.find(x.name, x.order)).map((x) => partName(x.name).no))] : [];
   return (
-    <div id="app" className={`${setTab ? "setup" : ""}${slim ? " slim" : ""}${drawer ? " open" : ""}`}>
+    <div id="app" className={`${setTab ? "setup" : ""}${slim ? " slim" : ""}${drawer ? " open" : ""}${canvas ? ` full${tools ? " tools" : ""}` : ""}`}>
       <header id="top"><button id="brand" aria-haspopup="dialog" onClick={brand}><Bird /><b className="nm">DETEL</b></button><span className="sp" />{!can && <span className="note">{t("viewOnlyNote")}</span>}<button id="who" aria-haspopup="dialog" onClick={who}><Icon n="person" /><span>{me.name}</span></button></header>
       {lost && <p className="band">{t("offline")}</p>}
       <nav id="rail" aria-label={t("machinesNav")}>{s.machines.map((x) => { const n = x.kind === "bend" ? 0 : queue(s, x.id).reduce((a, j) => a + j.sheets.length, 0); return <button key={x.id} aria-pressed={!setTab && x.id === m?.id} onClick={() => goTo(x.id)}><Icon n={KIND_ICON[x.kind]} /><span>{x.name}</span>{n > 0 && <b aria-label={t("waitN", { n })}>{n}</b>}</button>; })}</nav>

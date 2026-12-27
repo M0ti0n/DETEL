@@ -19,6 +19,15 @@ export const span = (sec: number) => { const m = Math.max(1, Math.round(sec / 60
 export const num = (v: number, d = 1) => v.toFixed(d).replace(/\.0+$/, "").replace(".", ",");
 /** a number with the right Slovenian form: 1 kos, 2 kosa, 3 kosi, 5 kosov */
 const form = (n: number, f: [string, string, string, string]) => { const r = Math.abs(n) % 100; return `${n} ${f[r === 1 ? 0 : r === 2 ? 1 : r === 3 || r === 4 ? 2 : 3]}`; };
+/** File names for tabs: without what all of them begin with (mostly the drawing number); "1606-10-01.pdf" beside "1606-10-01 Plate.dxf" is "PDF". */
+export function shortNames(names: string[]): string[] {
+  let n = names.length > 1 ? Math.min(...names.map((x) => x.length)) : 0;
+  while (n && names.some((x) => x.slice(0, n) !== names[0].slice(0, n))) n--;
+  // never through the middle of a word or a number
+  const word = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
+  while (n && names.some((x) => word(x[n - 1]) && word(x[n]))) n--;
+  return names.map((x) => { const r = x.slice(n).replace(/^[\s_-]+/, ""); return n < 4 || !r ? x : r.startsWith(".") ? r.slice(1).toUpperCase() : r; });
+}
 export const pcs = (n: number) => form(n, t("f.pcs").split("|") as [string, string, string, string]);
 export const bendsN = (n: number) => form(n, t("f.bends").split("|") as [string, string, string, string]);
 export const label = (file: string) => file.replace(/\.[^.]*$/, "");

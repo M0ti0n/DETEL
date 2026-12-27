@@ -20,10 +20,10 @@ export function useColor() {
 
 /** A picture that fingers, a pen or the mouse move and zoom. id: another one starts fitted to the screen. */
 export function Stage({ id, w, h, paint, tap, children }: { id: string; w: number; h: number; paint: (g: CanvasRenderingContext2D, v: At) => void; tap: (mm: P) => void; children?: ReactNode }) {
-  const { t } = useDetel(), box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), [size, setSize] = useState({ w: 0, h: 0 }), [v, setV] = useState<At | null>(null);
+  const { t, full } = useDetel(), box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), [size, setSize] = useState({ w: 0, h: 0 }), [v, setV] = useState<At | null>(null);
   const down = useRef(new Map<number, P>()), ges = useRef<{ g: "tap" | "pan" | "two"; at: P; d?: number } | null>(null);
-  const side = size.w > 620 ? 62 * ui.u : 0, top = 62 * ui.u;
-  const fitted = useCallback((): At | null => { if (!size.w || !w || !h) return null; const s = Math.min((size.w - 20 - side) / w, (size.h - 20 - top) / h); return { s, x: (size.w - side - w * s) / 2, y: top + (size.h - top - h * s) / 2 }; }, [size, w, h, side]);
+  const side = size.w > 620 ? 62 * ui.u : 0, top = full ? 80 * ui.u + 52 * ui.t : 62 * ui.u, foot = full ? 84 * ui.u : 0;   // what floats over the picture
+  const fitted = useCallback((): At | null => { if (!size.w || !w || !h) return null; const s = Math.min((size.w - 20 - side) / w, (size.h - 20 - top - foot) / h); return { s, x: (size.w - side - w * s) / 2, y: top + (size.h - top - foot - h * s) / 2 }; }, [size, w, h, side, top, foot]);
   useEffect(() => { const b = box.current!, r = new ResizeObserver(() => setSize({ w: b.clientWidth, h: b.clientHeight })); r.observe(b); return () => r.disconnect(); }, []);
   useEffect(() => setV(fitted()), [id, fitted]);
   useEffect(() => {
@@ -71,6 +71,9 @@ export function Stage({ id, w, h, paint, tap, children }: { id: string; w: numbe
   );
 }
 
+/** in and out of the whole screen */
+export function FullButton({ cls }: { cls?: string }) { const { t, full, setFull } = useDetel(); return <button className={cls} data-a="full" aria-label={t(full ? "unfull" : "full")} title={t(full ? "unfull" : "full")} onClick={() => setFull(!full)}><Icon n={full ? "unfull" : "full"} /></button>; }
+
 export const ZoomButtons = ({ zoom, t }: { zoom: (f: number) => void; t: ReturnType<typeof useDetel>["t"] }) => (
-  <div id="zoom"><button className="btn sq" aria-label={t("zoomIn")} onClick={() => zoom(1.5)}>+</button><button className="btn sq" aria-label={t("zoomOut")} onClick={() => zoom(1 / 1.5)}>−</button><button className="btn sq" aria-label={t("fit")} onClick={() => zoom(0)}><Icon n="fit" /></button></div>
+  <div id="zoom"><FullButton cls="btn sq" /><button className="btn sq" aria-label={t("zoomIn")} onClick={() => zoom(1.5)}>+</button><button className="btn sq" aria-label={t("zoomOut")} onClick={() => zoom(1 / 1.5)}>−</button><button className="btn sq" aria-label={t("fit")} onClick={() => zoom(0)}><Icon n="fit" /></button></div>
 );

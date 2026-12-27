@@ -142,3 +142,44 @@ dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .b
 #head .btn.go{margin-inline-start:auto}
 @media(min-width:621px){#head .t{flex:1 1 88px}}
 @media(min-width:761px){.view header select{flex:1 1 120px;max-width:fit-content}}
+
+/* files and sheets of a drawing as tabs */
+.tabs{grid-column:1/-1;display:flex;gap:5px;padding:6px 10px 0;overflow-x:auto;scrollbar-width:none;background:var(--soft)}.tabs button{flex:none;min-height:46px;max-width:300px;padding:0 15px;border:1.5px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--floor);font:600 16px var(--cond);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tabs .p{min-width:56px}.tabs [aria-pressed=true]{background:var(--plate);color:var(--acc);box-shadow:inset 0 3px var(--acc)}.tabs i{margin-inline-start:7px;padding:1px 7px;border-radius:10px;background:var(--acct);color:var(--acc);font-style:normal;font-size:13px}.tabs hr{flex:none;width:1px;margin:7px 6px;border:0;background:var(--line)}
+.view:has(>.tabs){grid-template-rows:auto auto minmax(0,1fr) auto}
+@media(min-width:761px){.view:has(>.tabs) :is(nav,.sheet){grid-row:3}}
+[data-size=large] .tabs button{min-height:58px}
+@media(min-width:761px){.view:has(>.tabs) nav button{min-height:39px}.view:has(>.tabs) nav svg{width:23px;height:23px}}
+.gap{display:none}
+/* the whole screen for the drawing: what is needed floats over it. The bottom left corner stays free, it opens the settings of the tablet app */
+@media screen{
+.full #top,.full #rail,.full #list,.full #veil{display:none}
+.full#app{--rail:calc(92*var(--t));grid-template:minmax(0,1fr)/minmax(0,1fr);grid-template-areas:"view"}
+.full #view,.full #view.dw,.full .view{display:block;position:relative;height:100%;background:var(--floor)}
+.full .view{position:absolute;inset:0}
+.full #stage,.full .view .sheet{position:absolute;inset:0;width:100%;height:100%}
+.full #head{position:absolute;z-index:5;left:10px;right:10px;top:8px;min-height:0;padding:0;background:none;border:0;pointer-events:none}.full #head>*{pointer-events:auto}.full #head>.gap{display:block;flex:1 1 0;pointer-events:none}.full #head>.gap:has(.tabs){flex:1 1 250px}
+.full #head .btn,.full #src>*,.full .view header>:is(button,select,a,.vw),.full #strip .pc{box-shadow:0 2px 10px #0003}
+.full #head .t{flex:99 1 88px;max-width:max-content;padding:4px 14px;border-radius:10px;background:var(--plate);box-shadow:0 2px 10px #0003}.full #head>.sm{padding:3px 10px;border-radius:14px;background:var(--plate);box-shadow:0 2px 10px #0003}
+.full .view nav,.full #view #tools{position:absolute;z-index:4;right:10px;top:76px;bottom:auto;width:var(--rail);max-height:calc(100% - 86px);border:0;border-radius:12px;background:var(--plate);box-shadow:0 2px 12px #0003}.full #tools button{width:auto}
+.full .view header{position:absolute;z-index:4;left:76px;bottom:10px;max-width:calc(100% - 98px - var(--rail));min-height:0;padding:0;border:0}.full .view header :is(.sp,[data-a=down],[data-a=full]){display:none}.full .view header button,.full .view header select,.full .view header .vw{background:var(--plate)}.full .view header .vw{border-radius:9px}.full .view header .sc{padding:4px 11px;border-radius:14px;background:var(--plate);box-shadow:0 2px 10px #0003}.full .view header select{flex:0 1 auto;max-width:260px}
+.full .tight header>:not(button),.full .tight header [data-a]{display:none}
+.full .tabs{padding:0;background:none;pointer-events:none}.full .view>.tabs{position:absolute;z-index:4;left:10px;right:calc(22px + var(--rail));top:calc(20px + 52*var(--t))}.full .tabs button{pointer-events:auto;min-height:46px;border-bottom:1.5px solid var(--line);border-radius:9px;background:var(--plate);box-shadow:0 2px 10px #0003}.full .tabs [aria-pressed=true]{background:var(--acct);border-color:var(--acc);box-shadow:0 2px 10px #0003}.full .tabs hr{margin:4px 3px;background:none}
+.full .view footer,.full #foot{position:absolute;z-index:4;right:calc(22px + var(--rail));bottom:10px;min-height:0;padding:7px 9px 7px 16px;border:0;border-radius:12px;background:var(--plate);box-shadow:0 2px 12px #0003;flex-wrap:nowrap;max-width:calc(100% - 98px - var(--rail))}.full .view footer p,.full #foot p{flex:0 1 auto}.full footer .btn:disabled{display:none}
+.full footer.idle{display:none}.full footer.idle.says{display:flex;animation:gone .4s 7s forwards}
+.full .view .ask{bottom:84px}.full .fnd{top:calc(20px + 52*var(--t));left:10px;right:calc(22px + var(--rail))}.full .view:has(>.tabs) .fnd{top:calc(74px + 52*var(--t))}
+.full #zoom{z-index:3}.full.tools .dw #zoom{right:calc(22px + var(--rail))}
+.full #view>#src,.full #src{position:absolute;z-index:3;left:10px;top:calc(20px + 52*var(--t));margin:0}
+.full #strip{position:absolute;z-index:3;left:76px;right:76px;bottom:10px;padding:0;border:0;background:none;pointer-events:none}.full #strip>*{pointer-events:auto;background:var(--plate)}.full.tools .dw #strip{right:calc(92px + var(--rail))}.full #strip .sl{flex:1;padding:7px 10px;border-radius:12px;box-shadow:0 2px 12px #0003}
+.full #foot{bottom:88px;right:76px}.full #view:not(.dw) #foot{padding:0;background:none;box-shadow:none}.full #view:not(.dw) #foot p{display:none}.full.tools .dw #foot{right:calc(92px + var(--rail))}
+.full #rep{padding-top:calc(84px + 52*var(--t))}
+.full #foot.idle,.full #zoom [data-a=full]{display:none}
+}
+@media screen and (max-width:1000px){.full .view footer{bottom:70px}.full .view .ask{bottom:144px}}
+/* a phone */
+@media screen and (max-width:760px){
+.full .view nav,.full #view #tools{flex-direction:column;top:132px;max-height:calc(100% - 270px)}.full .view nav button{flex:none}
+.full .view header{left:10px;max-width:calc(100% - 20px)}.full .view footer{left:10px;right:10px;bottom:120px;max-width:none;flex-wrap:wrap}.full .view .ask{bottom:200px}
+.full .view>.tabs,.full #src,.full #view>#src{top:132px}.full #foot{left:10px;right:76px}.full #strip{left:10px}.full #rep{padding-top:250px}
+}
+@media screen and (max-width:620px){.full #head .t{flex:1 1 100px;max-width:none;order:1}.full #head>.sm{display:none}.full #head [data-a=next]{order:2}.full #head .rep{order:3}.full #head .btn.go,.full #head>.btn:last-child{order:4}.full #head>.gap{display:none}.full #head #lst{order:0}.full #head .btn.sq{order:0}.full #head .t p{display:none}.full #head [data-a=next].sq{order:2}}
+@keyframes gone{to{opacity:0;visibility:hidden}}

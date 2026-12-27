@@ -205,6 +205,7 @@ function Device() {
       <div className="opt"><label htmlFor="screen"><b>{t("screen")}</b><small>{t("screenHint")}</small></label><select id="screen" value={d.screen} onChange={(e) => set({ screen: +e.target.value })}>{SCREENS.map((x) => <option key={x} value={x}>{x ? `${String(x).replace(".", ",")}"` : t("in.auto")}</option>)}</select></div>
       <div className="opt"><div><b>{t("zoomUi")}</b><small>{t("zoomNow", { u: Math.round(ui.u * 100), t: Math.round(ui.t * 100) })}</small></div><div className="stepz"><button className="btn sq" aria-label={t("smallerUi")} disabled={d.zoom <= 60} onClick={() => set({ zoom: d.zoom - 10 })}>−</button><output>{d.zoom} %</output><button className="btn sq" aria-label={t("biggerUi")} disabled={d.zoom >= 160} onClick={() => set({ zoom: d.zoom + 10 })}>+</button></div></div>
       <Seg label={t("buttons")} value={d.size} options={SIZES.map((k) => [k, t(`sz.${k}`)])} set={(size) => set({ size })} />
+      <Seg label={t("pages")} hint={t("pagesHint")} value={d.tabs ? "1" : ""} options={[["", t("pagesMenu")], ["1", t("pagesTabs")]]} set={(v) => set({ tabs: !!v })} />
       <Seg label={t("theme")} hint={t("themeHint")} value={theme} options={(["light", "dark", "auto"] as const).map((k) => [k, t(`th.${k}`)])} set={setTheme} />
     </>
   );

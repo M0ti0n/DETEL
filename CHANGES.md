@@ -2,6 +2,10 @@
 
 ## Next build
 
+- **The whole screen for the drawing**, the 3D model or the sheet: a new button hides everything else. What an operator needs floats over it: the drawing before and after, confirming,
+  zoom, and the tools, which fold into one button. It stays on from drawing to drawing and after a restart
+- **Files and sheets of a drawing as tabs** instead of in a menu: *Nastavitve → Ta naprava → Datoteke in listi risbe*
+- A drawing that was whole in sight stays whole when the list is hidden or the tablet is turned
 - **Sizes follow the screen.** On a 24" screen buttons are now about two thirds of their size on a 10" tablet and text four fifths, so that much more of the drawing is seen.
   DETEL recognizes a big screen by its resolution; in *Nastavitve → Ta naprava* its inches can be chosen, and a zoom. A 10" tablet stays as it was
 - With little room, titles get shorter and buttons go to a second line, instead of words broken in two

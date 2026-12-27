@@ -14,6 +14,8 @@ export interface Ctx {
   ask: (title: string, text: string, choices: Choice[]) => void;
   open: (n: ReactNode) => void; close: () => void;
   say: (text: string) => void; fail: (e: unknown) => void;
+  /** only the drawing, model or sheet, with what is needed floating over it; tools: they are unfolded there */
+  full: boolean; setFull: (v: boolean) => void; tools: boolean; setTools: (v: boolean) => void;
 }
 export const C = createContext<Ctx>(null!);
 export const useDetel = () => useContext(C);

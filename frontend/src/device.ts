@@ -11,7 +11,7 @@ export const INPUTS: Input[] = ["auto", "mouse", "touch", "pen"];
 export const SIZES: Size[] = ["normal", "large"];
 const one = <V extends string>(all: V[], v: string) => all.find((x) => x === v) ?? all[0];
 /** home: the machine this tablet stands at (0: none); lock: sheets can be confirmed only there */
-export const device = { input: one(INPUTS, read("detel.input", "auto")), size: one(SIZES, read("detel.size", "normal")), home: +read("detel.home", "0") || 0, lock: read("detel.lock", "") === "1", names: read("detel.names", "1") === "1", screen: +read("detel.screen", "0") || 0, zoom: Math.max(60, Math.min(160, +read("detel.zoom", "100") || 100)) };
+export const device = { input: one(INPUTS, read("detel.input", "auto")), size: one(SIZES, read("detel.size", "normal")), home: +read("detel.home", "0") || 0, lock: read("detel.lock", "") === "1", names: read("detel.names", "1") === "1", tabs: read("detel.tabs", "") === "1", full: read("detel.full", "") === "1", screen: +read("detel.screen", "0") || 0, zoom: Math.max(60, Math.min(160, +read("detel.zoom", "100") || 100)) };
 
 /** screens to choose from [inches]; 0: by itself */
 export const SCREENS = [0, 8, 10, 12, 14, 15.6, 17, 19, 22, 24, 27, 32];
@@ -33,7 +33,7 @@ function measure() {
 export function setDevice(d: Partial<typeof device>) {
   Object.assign(device, d);
   keep("detel.input", device.input); keep("detel.size", device.size); keep("detel.home", String(device.home)); keep("detel.lock", device.lock ? "1" : ""); keep("detel.names", device.names ? "1" : "");
-  keep("detel.screen", String(device.screen)); keep("detel.zoom", String(device.zoom));
+  keep("detel.tabs", device.tabs ? "1" : ""); keep("detel.full", device.full ? "1" : ""); keep("detel.screen", String(device.screen)); keep("detel.zoom", String(device.zoom));
   measure();
   const e = document.documentElement.dataset;
   e.input = device.input; e.size = device.size;

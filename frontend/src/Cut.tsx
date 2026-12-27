@@ -173,6 +173,7 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
       <header id="head">{menu}
         <div className="t"><h2>{name} {s.times > 1 && <span className="pill">{t("sheetsOf", { a: s.done, b: s.times })}</span>}<StatePill s={s} /></h2>
           <p className="sm">{[t(sib > 1 ? "jobSheetOf" : "jobSheet", { j: s.job, n: s.no, m: sib }), matText(s), s.w ? `${num(s.w, 0)} × ${num(s.h, 0)}` : "", s.parts.length ? pcs(count(s.parts)) : ""].filter(Boolean).join(" · ")}</p></div>
+        <span className="gap" />
         {!may && <span className="pill">{t("viewOnlyNote")}</span>}
         {can && s.parts.length > 0 && <button className="btn rep" onClick={report}><Icon n="warn" />{t("badPart")}</button>}
         {may && (s.state === "cut" ? <button className="btn" onClick={() => void act("sheet.uncut", { machine: s.m, file: s.file }, t("uncut", { s: name }))}>{t("notCut")}</button>

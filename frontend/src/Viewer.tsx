@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FullButton } from "./Stage";
+import { Icon } from "./icons";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { api } from "./api";
 import { errorText, useDetel } from "./ctx";
 import { kindOf, ui, device, inApp, keep, read } from "./device";
@@ -7,7 +10,7 @@ import { across, labelAt, markDist, measure, moveLabel, pickPoint, plain, anchor
 import { around, areaAt, find as findSpots, frameOf, positions, spots, type Spot } from "./draw/find";
 import { fileUrl, loadSheets, nearby, type Box, type FileInfo, type Sheet, type View } from "./draw/sheet";
 import type { Key } from "./i18n";
-import { when } from "./logic";
+import { shortNames, when } from "./logic";
 
 /** What a point can snap to, as it is switched on and off: a snap of its own, or (aids, dims) the lines it goes for. */
 const SNAPS = { end: ["end"], mid: ["mid"], center: ["center"], quadrant: ["quadrant"], intersection: ["intersection"], across: ["perpendicular", "tangent"], nearest: ["nearest"], aids: [], dims: [] } satisfies Record<string, SnapKind[]>;
@@ -50,7 +53,7 @@ export const unsaved = () => [...kept.values()].some((l) => l.length);
 
 /** One drawing file. swipe: the next or the previous drawing, when the whole sheet is in sight; pos: a position to show when it is opened. */
 export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: { pos?: string; ord: number; files: FileInfo[]; name: string; setName: (n: string) => void; busy: boolean; swipe: (k: 1 | -1) => void; extra?: ReactNode }) {
-  const { t, can } = useDetel(), key = `${ord}|${name}`;
+  const { t, can, full, setFull, tools, setTools } = useDetel(), key = `${ord}|${name}`;
   const [sheets, setSheets] = useState<Sheet[] | null>(null), [bad, setBad] = useState(""), [page, setPage] = useState(0);
   const [saved, setSaved] = useState<Mark[]>([]), [own, setOwn0] = useState<Mark[]>(() => kept.get(key) ?? []), [sel, setSel] = useState<number | null>(null);
   const setOwn = useCallback((f: Mark[] | ((l: Mark[]) => Mark[])) => setOwn0((l) => { const n = typeof f === "function" ? f(l) : f; if (n.length) kept.set(key, n); else kept.delete(key); return n; }), [key]);
@@ -105,11 +108,20 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
   }, [ord, name, kind]);   // eslint-disable-line
 
   // ---- the picture ----
-  const fit = useCallback(() => {
-    if (!sheet || !size.w) return;
-    const s = Math.min((size.w - 16) / sheet.w, (size.h - 16) / sheet.h);
-    setV({ s, ox: (size.w - sheet.w * s) / 2, oy: (size.h + sheet.h * s) / 2 });
-  }, [sheet, size]);
+  const fitted = useCallback((z: { w: number; h: number }): View | null => {
+    if (!sheet || !z.w) return null;
+    const s = Math.min((z.w - 16) / sheet.w, (z.h - 16) / sheet.h);
+    return { s, ox: (z.w - sheet.w * s) / 2, oy: (z.h + sheet.h * s) / 2 };
+  }, [sheet]);
+  const fit = useCallback(() => { const f = fitted(size); if (f) setV(f); }, [fitted, size]);
+  // the room changed (whole screen, the list hidden, the tablet turned): a sheet that was whole in sight stays whole, a part of it stays where it was
+  const room = useRef(size);
+  useEffect(() => {
+    const was = room.current; room.current = size;
+    if (was === size || !was.w || !size.w) return;
+    const f = fitted(was);
+    setV((o) => (!o || !f ? o : Math.abs(o.s / f.s - 1) < 0.01 && Math.abs(o.ox - f.ox) < 3 && Math.abs(o.oy - f.oy) < 3 ? fitted(size) : { ...o, ox: o.ox + (size.w - was.w) / 2, oy: o.oy + (size.h - was.h) / 2 }));
+  }, [size]);   // eslint-disable-line
   useEffect(() => { const b = box.current!; const r = new ResizeObserver(() => setSize({ w: b.clientWidth, h: b.clientHeight })); r.observe(b); return () => r.disconnect(); }, []);
   useEffect(() => { if (!v) fit(); }, [v, fit]);
   const shown = useRef<{ whole?: { c: HTMLCanvasElement; s: number }; part?: { c: HTMLCanvasElement; v: View } }>({}), dpr = Math.min(2, window.devicePixelRatio || 1), [drawn, setDrawn] = useState(0);
@@ -388,7 +400,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
     else return;
     e.preventDefault(); e.stopPropagation();
   };
-  const back = () => { if (snapping) setSnapping(false); else if (form) { setForm(null); reset(); } else if (picks.length) reset(); else if (tool !== "hand") choose("hand"); else if (sel !== null) setSel(null); };
+  const back = () => { if (snapping) setSnapping(false); else if (form) { setForm(null); reset(); } else if (picks.length) reset(); else if (tool !== "hand") choose("hand"); else if (sel !== null) setSel(null); else if (full) setFull(false); };
   useEffect(() => {
     if (busy) return;
     window.addEventListener("keydown", onKey);
@@ -409,20 +421,35 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
   const edge = v && { minX: -20, minY: -20, maxX: size.w + 20, maxY: size.h + 20 };
   const endless = (a: Pt, b: Pt) => { const p = px(a), q = px(b), l = edge && dist(p, q) > 0.01 ? clipLine(p, unit(sub(q, p)), edge) : null; return l && <line x1={l[0].x} y1={l[0].y} x2={l[1].x} y2={l[1].y} />; };
 
+  // on the whole screen the tabs go into the free room of the top row, where there is any
+  const [slot, setSlot] = useState<Element | null>(null), wide = full && size.w >= 1100 * ui.t;
+  useLayoutEffect(() => setSlot(wide ? document.querySelector("#head .gap") : null), [wide]);
+  const turnTo = (i: number) => { setPage(i); setV(null); setSel(null); setHits([]); setArea(null); reset(); };
+  const idle = tool === "hand" && !chosen && !own.length && !form, tight = full && !idle && size.w < 1500 * ui.t;   // little room: while measuring, only the zoom stays at the bottom left
+  // files and their sheets, one tap away, or in a menu: a setting of the device
+  const short = shortNames(files.map((f) => f.name));
+  const tabs = device.tabs && (files.length > 1 || (sheets?.length ?? 0) > 1) && <div className="tabs" ref={(b) => { for (const x of b?.querySelectorAll<HTMLElement>("[aria-pressed=true]") ?? []) { const p = x.offsetLeft - b!.offsetLeft; if (p < b!.scrollLeft || p + x.offsetWidth > b!.scrollLeft + b!.clientWidth) b!.scrollLeft = p - 20; } }}>
+    {files.length > 1 && files.map((f, i) => <button key={f.name} aria-pressed={f.name === name} aria-label={f.name} title={f.name} onClick={() => { if (f.name !== name) setName(f.name); }}>{short[i]}{f.marks ? <i>{f.marks}</i> : null}</button>)}
+    {files.length > 1 && sheets && sheets.length > 1 && <hr />}
+    {sheets && sheets.length > 1 && sheets.map((x, i) => <button key={`p${i}`} className="p" aria-pressed={i === page} aria-label={t("sheetN", { n: x.name })} onClick={() => { if (i !== page) turnTo(i); }}>{x.name}</button>)}
+  </div>;
+
   return (
-    <section className="view" aria-label={name}>
+    <section className={`view${tight ? " tight" : ""}`} aria-label={name}>
+      {tabs && slot ? createPortal(tabs, slot) : tabs}
       <header>
-        {files.length > 1 && <select aria-label={t("file")} value={name} onChange={(e) => setName(e.target.value)}>{files.map((f) => <option key={f.name} value={f.name}>{f.name}{f.marks ? ` (${t("nMarks", { n: f.marks })})` : ""}</option>)}</select>}
-        {sheets && sheets.length > 1 && <select className="pg_" aria-label={t("sheet")} value={page} onChange={(e) => { setPage(+e.target.value); setV(null); setSel(null); setHits([]); setArea(null); reset(); }}>{sheets.map((x, i) => <option key={i} value={i}>{t("sheetN", { n: x.name })}</option>)}</select>}
+        {!device.tabs && files.length > 1 && <select aria-label={t("file")} value={name} onChange={(e) => setName(e.target.value)}>{files.map((f) => <option key={f.name} value={f.name}>{f.name}{f.marks ? ` (${t("nMarks", { n: f.marks })})` : ""}</option>)}</select>}
+        {!device.tabs && sheets && sheets.length > 1 && <select className="pg_" aria-label={t("sheet")} value={page} onChange={(e) => turnTo(+e.target.value)}>{sheets.map((x, i) => <option key={i} value={i}>{t("sheetN", { n: x.name })}</option>)}</select>}
         {sheet && <span className="sc">{t("t.scale")}: {scales.length ? scales.slice(0, 4).join(", ") : t("notSet")}</span>}
         <span className="sp" />
-        {sheet && sheets!.some((x) => x.texts.length > 0) && <button aria-pressed={bar} aria-label={t("find.open")} onClick={() => { setBar(!bar); if (bar) { setHits([]); setSeek(""); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.500a6.500 6.500 0 1013 0a6.500 6.500 0 10-13 0M15.300 15.300L21 21" /></svg></button>}
-        {sheet && sheet.areas.length > 1 && (area === null ? <button onClick={() => showArea(Math.max(0, areaAt(sheet, mm({ x: size.w / 2, y: size.h / 2 }), 9)))}>{t("oneView")}</button>
+        {sheet && sheets!.some((x) => x.texts.length > 0) && <button data-a="find" aria-pressed={bar} aria-label={t("find.open")} onClick={() => { setBar(!bar); if (bar) { setHits([]); setSeek(""); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.500a6.500 6.500 0 1013 0a6.500 6.500 0 10-13 0M15.300 15.300L21 21" /></svg></button>}
+        {sheet && sheet.areas.length > 1 && (area === null ? <button data-a="one" onClick={() => showArea(Math.max(0, areaAt(sheet, mm({ x: size.w / 2, y: size.h / 2 }), 9)))}>{t("oneView")}</button>
           : <span className="vw"><button aria-label={t("prevView")} onClick={() => showArea((area + sheet.areas.length - 1) % sheet.areas.length)}>‹</button><b>{t("viewN", { a: area + 1, b: sheet.areas.length })}</b><button aria-label={t("nextView")} onClick={() => showArea((area + 1) % sheet.areas.length)}>›</button></span>)}
         <button onClick={() => zoom({ x: size.w / 2, y: size.h / 2 }, 1 / 1.4)} aria-label={t("zoomOut")}>−</button><button onClick={() => zoom({ x: size.w / 2, y: size.h / 2 }, 1.4)} aria-label={t("zoomIn")}>+</button><button onClick={() => { setArea(null); fit(); }}>{t("fit")}</button>
-        {!inApp && <a href={fileUrl(ord, name, true)} download>{t("download")}</a>}
+        {!inApp && <a href={fileUrl(ord, name, true)} download data-a="down">{t("download")}</a>}
+        <FullButton />
       </header>
-      <nav aria-label={t("tools")}>{extra}{TOOLS.map((x) => <button key={x} aria-pressed={tool === x} disabled={!sheet} onClick={() => choose(x)}><svg viewBox="0 0 24 24" aria-hidden="true">{ICON[x]}</svg>{t(`t.${x}`)}</button>)}</nav>
+      <nav aria-label={t("tools")}>{full && !tools ? <button onClick={() => setTools(true)}>{tool === "hand" ? <Icon n="tool" /> : <svg viewBox="0 0 24 24" aria-hidden="true">{ICON[tool]}</svg>}{t(tool === "hand" ? "tools" : `t.${tool}`)}</button> : <>{extra}{TOOLS.map((x) => <button key={x} aria-pressed={tool === x} disabled={!sheet} onClick={() => choose(x)}><svg viewBox="0 0 24 24" aria-hidden="true">{ICON[x]}</svg>{t(`t.${x}`)}</button>)}{full && <><hr /><button onClick={() => setTools(false)}><Icon n="go" />{t("fold")}</button></>}</>}</nav>
       <div ref={box} className={`sheet${tool === "hand" ? "" : " cross"}`} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => { if (!down.current.size) setHit(null); }} onContextMenu={(e) => e.preventDefault()}>
         <canvas ref={canvas} />
         {v && sheet && <svg className="over" width={size.w} height={size.h}>
@@ -453,7 +480,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
       {snapping && tool !== "hand" && tool !== "del" && <div className="ask snp" role="group" aria-label={t("snap.title")}><b>{t("snap.title")}</b>
         <div>{(Object.keys(SNAPS) as Snaps[]).map((x) => <button key={x} aria-pressed={!off.includes(x)} onClick={() => turn(x)}><i aria-hidden="true">{off.includes(x) ? "" : "✓"}</i>{t(`snap.${x}`)}</button>)}</div>
         <button className="btn" onClick={() => setSnapping(false)}>{t("snap.close")}</button></div>}
-      <footer>
+      <footer className={!idle ? undefined : msg ? "idle says" : "idle"} key={full && idle ? msg : ""}>
         <p role="status">{chosen && tool === "del" ? t("del.sure") : chosen ? (chosen.id > 0 ? t("markBy", { n: chosen.by, d: when(chosen.at_ ?? "") }) : t("markOwn")) : msg || (sheet ? t(tool === "hand" ? "t.handHint" : `t.${tool}Hint`) : "")}</p>
         {chosen?.t === "note" && chosen.id < 0 && <button className="btn" onClick={() => { setText(chosen.text); setForm({ kind: "note", at: chosen.at, id: chosen.id }); }}>{t("editText")}</button>}
         {chosen && tool !== "del" && (chosen.id < 0 || can) && <button className="btn" onClick={() => void remove()}>{t("delete")}</button>}

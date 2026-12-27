@@ -100,6 +100,20 @@ Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih o
 * **En pogled** (ali dvojni dotik na pogled) pokaže samo en pogled, ostalo zatemni. Puščici gresta na naslednjega, **Cel list** nazaj.
 * Deluje, kadar so v datoteki prava besedila (DWG, DXF, večina PDF). Na skenu ne.
 
+### Cel zaslon
+
+Gumb z dvema puščicama narazen (nad risbo desno, pri 3D in tabli med gumbi za povečavo) da risbi, modelu ali tabli **cel zaslon**. Seznam, stroji in vrstice se skrijejo,
+potrebno pa ostane na robu: puščici za prejšnjo in naslednjo risbo, **Slab kos**, **Upognjeno** ali **Začni rez**, povečava in **Orodja**. Orodja odpreš z dotikom, **Skrij** jih pospravi.
+
+* Nazaj greš z gumbom levo zgoraj ali s tipko Esc.
+* Cel zaslon ostane, ko greš na naslednjo risbo, in tudi po ponovnem zagonu. Velja za to napravo.
+* V brskalniku se skrijejo tudi njegove vrstice. Po ponovnem zagonu jih brskalnik spet pokaže, dokler ne tapneš gumba še enkrat.
+
+### Datoteke in listi
+
+Kadar ima risba več datotek ali več listov, jih izbereš v spustnem meniju nad risbo. Hitreje gre z **zavihki**: *Nastavitve → Ta naprava → Datoteke in listi risbe → Zavihki*.
+Potem je vsaka datoteka in vsak list en dotik stran. Kar je vsem imenom skupno (številka risbe), na zavihkih ne piše.
+
 ### Merjenje
 
 | Orodje | |
