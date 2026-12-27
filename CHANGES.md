@@ -2,7 +2,7 @@
 
 ## Next build
 
-Nothing yet.
+- A test harness for the whole app, and instructions for the agent that runs it: `python3 tests/all.py`, [tests/README.md](tests/README.md), [tests/AGENT.md](tests/AGENT.md). Nothing in DETEL itself changed.
 
 ## DETEL 0.3.3 · 2026-12-27
 
