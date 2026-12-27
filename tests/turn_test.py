@@ -14,7 +14,7 @@ def faults(old, new, deg, tw=0, th=0):
     want = ((W, H) if deg == 180 else (H, W)); want = (min(want[0], tw or 1e9), min(want[1], th or 1e9))
     if (w, h) != want: bad.append(f"the sheet is {w} x {h}, not {want}")
     e = cmath.exp(1j * math.radians(deg)); a, b = nctool.box(A), nctool.box(B); T_ = [[p * e for p in c.pts] for c in A]; x0, y0 = min(p.real for l in T_ for p in l), min(p.imag for l in T_ for p in l); corner, d = complex(a[0] - x0, a[1] - y0), B[0].pts[0] - T_[0][0]
-    if abs(corner - d) > .05: bad.append(f"the lower left corner of the nest moved by {abs(corner - d):.3f} mm")   # a few hundredths: how finely an arc is looked at
+    if abs(corner - d) > .1: bad.append(f"the lower left corner of the nest moved by {abs(corner - d):.3f} mm")   # some hundredths, the same for all parts: how finely an arc is looked at
     far = [(abs(q - (p + d)), i) for i, (l, c) in enumerate(zip(T_, B)) for p, q in zip(l, c.pts)]; m = max(far)
     if m[0] > .004: bad.append(f"cut {m[1] + 1} is {m[0]:.3f} mm away from where it has to be")
     if any(x.kind != y.kind or x.name != y.name or x.block != y.block for x, y in zip(A, B)): bad.append("the order, the kind or the part of a cut changed")

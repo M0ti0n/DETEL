@@ -2,7 +2,16 @@
 
 ## Next build
 
-- A test harness for the whole app, and instructions for the agent that runs it: `python3 tests/all.py`, [tests/README.md](tests/README.md), [tests/AGENT.md](tests/AGENT.md). Nothing in DETEL itself changed.
+- A test harness for the whole app, and instructions for the agent that runs it: `python3 tests/all.py`, [tests/README.md](tests/README.md), [tests/AGENT.md](tests/AGENT.md). What it found is corrected here.
+- **3D: right measures seen straight on.** Edges that lie exactly behind each other: the one in front is taken. Before, the one behind could be, and 30 mm between a hole and an edge became 31.05
+- **Turning refuses a placement with a variable** (`X#5+250`), as GNEZDO does. Before, X was written twice in that line
+- A program with tens of thousands of lines no longer freezes the page: it is read beside it, and faster
+- GNEZDO counts as told only when GNEZDO itself has answered, not a web page or an empty answer at its address
+- *Prava mera* also takes `850 mm`, and says why it does not take something
+- *Koda* no longer lies over the zoom buttons; on an upright tablet it is below the sheet. The sheet lies free below the buttons, however many rows they take
+- On a tablet with little height the tools are in two columns, so that *Briši* is always there and nothing moves
+- *Ni povezave s strežnikom* is in the top bar, and messages lie above the buttons, not on them
+- Long machine names and drawing numbers stay in their buttons; *Povečava* stops where there would be no room left for the drawing; better contrast in the dark; on a phone the zoom buttons lie below the sheet
 
 ## DETEL 0.3.3 · 2026-12-27
 

@@ -66,7 +66,7 @@ Kadar kos ali majhno gnezdo ne gre na ostanek, kot je narisano, ga lahko zavrti�
 ### Ko se stroj ustavi
 
 Odpri **Program NC**, izberi **Po rezih** in drsnik postavi na zadnji narejeni rez. Spodaj piše, kje nadaljevati (števca ali blok programa). **Zapiši: izrezano do tu** to shrani za
-druge. **Koda** pokaže program z označeno vrstico. Podatek pred nadaljevanjem vedno primerjaj s krmilnikom.
+druge. **Koda** pokaže program z označeno vrstico, ob tabli ali pod njo. Podatek pred nadaljevanjem vedno primerjaj s krmilnikom.
 
 ## Krivljenje
 
@@ -124,7 +124,7 @@ Potem je vsaka datoteka in vsak list en dotik stran. Kar je vsem imenom skupno (
 | **Lok** | izberi lok, na primer rob ukrivljene pločevine: dolžina po loku, spodaj še polmer in kot. Za cel krog napiše obseg |
 | **Kot** | izberi dve črti |
 | **Pomožna črta**, **Opomba** | črta čez cel list, besedilo s puščico |
-| **Merilo** | izberi dve točki znane mere in vpiši pravo vrednost |
+| **Merilo** | izberi dve točki znane mere in vpiši pravo vrednost v milimetrih |
 | **Briši** | tapni mero, črto ali opombo, da jo izbrišeš. Pri shranjeni tapni dvakrat, ker izgine vsem. **Razveljavi** vrne zadnjo neshranjeno |
 
 * **Lovljenje** (spodaj, ko je orodje izbrano): vklopi ali izklopi, na kaj se točka lovi: konci, sredine, središča, presečišča, na črto, pomožne črte in kotirne črte.
@@ -151,7 +151,7 @@ Meni odpre gumb **DETEL** levo zgoraj.
 
 * **Ta naprava:** kateri stroj je ob tej tablici, ali sme potrjevati samo na njem, velikost zaslona in gumbov, način dela in videz.
   * **Velikost zaslona:** na velikem zaslonu so gumbi in besedilo sami od sebe manjši, da ostane več prostora za risbo. Če niso pravi, izberi, koliko palcev meri zaslon po diagonali.
-  * **Povečava** vse skupaj poveča ali pomanjša, če želiš drugače.
+  * **Povečava** vse skupaj poveča ali pomanjša, če želiš drugače. Povečuje, dokler ostane dovolj prostora za risbo.
 * **Zgodovina:** kdo je kaj naredil.
 
 ### Samo za skrbnika

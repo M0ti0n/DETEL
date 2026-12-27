@@ -49,6 +49,8 @@ const TOOLS: Tool[] = ["hand", "dim", "lin", "round", "arc", "ang", "aid", "note
 
 /** what is drawn and not saved yet, for each file: it is still there when the drawing is opened again */
 const kept = new Map<string, Mark[]>();
+/** A size as typed: 850, 12,5 or 850 mm. Anything else is no size (Number() would take 1e999 and 0x10). */
+const sizeOf = (s: string) => { const m = /^(\d{1,6}(?:[.,]\d+)?)\s*(?:mm)?$/i.exec(s.trim()); return m ? +m[1].replace(",", ".") : 0; };
 export const unsaved = () => [...kept.values()].some((l) => l.length);
 
 /** One drawing file. swipe: the next or the previous drawing, when the whole sheet is in sight; pos: a position to show when it is opened. */
@@ -58,7 +60,8 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
   const [saved, setSaved] = useState<Mark[]>([]), [own, setOwn0] = useState<Mark[]>(() => kept.get(key) ?? []), [sel, setSel] = useState<number | null>(null);
   const setOwn = useCallback((f: Mark[] | ((l: Mark[]) => Mark[])) => setOwn0((l) => { const n = typeof f === "function" ? f(l) : f; if (n.length) kept.set(key, n); else kept.delete(key); return n; }), [key]);
   const [tool, setTool] = useState<Tool>("hand"), [picks, setPicks] = useState<Hit[]>([]), [hit, setHit] = useState<Hit | null>(null), [lens, setLens] = useState<Pt | null>(null);
-  const [msg, setMsg] = useState(""), [form, setForm] = useState<{ kind: "note"; at: Pt; id?: number } | { kind: "scale"; mm: number; at: Pt } | null>(null), [text, setText] = useState("");
+  const [msg, setMsg] = useState(""), [form, setForm] = useState<{ kind: "note"; at: Pt; id?: number } | { kind: "scale"; mm: number; at: Pt } | null>(null), [text, setText] = useState(""), [wrong, setWrong] = useState(false);
+  useEffect(() => setWrong(false), [form]);
   const [v, setV] = useState<View | null>(null), [size, setSize] = useState({ w: 0, h: 0 }), [penSeen, setPenSeen] = useState(false);
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), glass = useRef<HTMLCanvasElement>(null), next = useRef(-1 - (kept.get(key)?.length ?? 0) - Math.max(0, ...(kept.get(key) ?? []).map((m) => -m.id)));
   const sheet = sheets?.[page], info = files.find((f) => f.name === name);
@@ -425,7 +428,8 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
   const [slot, setSlot] = useState<Element | null>(null), wide = full && size.w >= 1100 * ui.t;
   useLayoutEffect(() => setSlot(wide ? document.querySelector("#head .gap") : null), [wide]);
   const turnTo = (i: number) => { setPage(i); setV(null); setSel(null); setHits([]); setArea(null); reset(); };
-  const idle = tool === "hand" && !chosen && !own.length && !form, tight = full && !idle && size.w < 1500 * ui.t;   // little room: while measuring, only the zoom stays at the bottom left
+  const idle = tool === "hand" && !chosen && !own.length && !form, rowsOf = TOOLS.length + (extra ? 1 : 0), two = !full && size.w > 0 && size.h < (rowsOf * (device.tabs ? 42 : 47) + (extra ? 24 : 12)) * ui.u,   // not high enough for all tools in one column: two
+    tight = full && !idle && size.w < 1500 * ui.t;   // little room: while measuring, only the zoom stays at the bottom left
   // files and their sheets, one tap away, or in a menu: a setting of the device
   const short = shortNames(files.map((f) => f.name));
   const tabs = device.tabs && (files.length > 1 || (sheets?.length ?? 0) > 1) && <div className="tabs" ref={(b) => { for (const x of b?.querySelectorAll<HTMLElement>("[aria-pressed=true]") ?? []) { const p = x.offsetLeft - b!.offsetLeft; if (p < b!.scrollLeft || p + x.offsetWidth > b!.scrollLeft + b!.clientWidth) b!.scrollLeft = p - 20; } }}>
@@ -435,7 +439,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
   </div>;
 
   return (
-    <section className={`view${tight ? " tight" : ""}`} aria-label={name}>
+    <section className={`view${tight ? " tight" : ""}${two ? " cols2" : ""}`} aria-label={name}>
       {tabs && slot ? createPortal(tabs, slot) : tabs}
       <header>
         {!device.tabs && files.length > 1 && <select aria-label={t("file")} value={name} onChange={(e) => setName(e.target.value)}>{files.map((f) => <option key={f.name} value={f.name}>{f.name}{f.marks ? ` (${t("nMarks", { n: f.marks })})` : ""}</option>)}</select>}
@@ -471,10 +475,10 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
       </div>}
       {form && <form className="ask" onSubmit={(e) => {
         e.preventDefault();
-        if (form.kind === "scale") { const n = Number(text.trim().replace(",", ".")); if (n > 0) setScale(n); }
+        if (form.kind === "scale") { const n = sizeOf(text); if (n) setScale(n); else setWrong(true); }
         else if (form.kind === "note" && text.trim()) { const x = text.trim(); if (form.id) change(form.id, (m) => (m.t === "note" ? { ...m, text: x } : null)); else setSel(put({ t: "note", at: form.at, to: add(form.at, { x: 60 / v!.s, y: 50 / v!.s }), text: x })); setForm(null); reset(); choose("hand"); }
       }}>
-        <><label>{t(form.kind === "scale" ? "realSize" : "t.note")}<input autoFocus inputMode={form.kind === "scale" ? "decimal" : "text"} maxLength={form.kind === "scale" ? 12 : 200} value={text} onChange={(e) => setText(e.target.value)} /></label>
+        <><label>{t(form.kind === "scale" ? "realSize" : "t.note")}<input autoFocus inputMode={form.kind === "scale" ? "decimal" : "text"} maxLength={form.kind === "scale" ? 12 : 200} value={text} aria-invalid={form.kind === "scale" && wrong} onChange={(e) => { setText(e.target.value); setWrong(false); }} />{form.kind === "scale" && wrong && <small className="bad" role="alert">{t("realSizeBad")}</small>}</label>
             <div className="row"><button className="btn main">{t("ok")}</button><button type="button" className="btn" onClick={() => { setForm(null); reset(); }}>{t("cancel")}</button></div></>
       </form>}
       {snapping && tool !== "hand" && tool !== "del" && <div className="ask snp" role="group" aria-label={t("snap.title")}><b>{t("snap.title")}</b>

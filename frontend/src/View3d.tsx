@@ -74,7 +74,7 @@ export function View3d({ ord, files, own, close, hasDrawing, openDrawing, childr
   useEffect(() => { const b = box.current!, r = new ResizeObserver(() => { setSize({ w: b.clientWidth, h: b.clientHeight }); fitNow.current = true; }); r.observe(b); return () => r.disconnect(); }, []);
 
   // ---- the picture ----
-  const W = size.w, H = size.h, side = W <= 620 ? 0 : full && tools ? 22 * ui.u + 92 * ui.t : 62 * ui.u, over = full ? 76 * ui.u : 72, low = full ? 90 * ui.u : 28, midY = H / 2 + (over - low) / 2;   // what floats over the picture
+  const W = size.w, H = size.h, side = full && tools && W > 620 ? 22 * ui.u + 92 * ui.t : 62 * ui.u, over = full ? (files.length > 1 || only !== null || own ? 80 * ui.u + 52 * ui.t : 76 * ui.u) : 72 * ui.u, low = full ? 90 * ui.u : 28, midY = H / 2 + (over - low) / 2;   // what floats over the picture
   const off = useCallback((q: Item): V3 => (apart && sc?.whole ? mul(sub(q.c, sc.c), 0.7) : [0, 0, 0]), [apart, sc]);
   const view = useMemo(() => {
     if (!sc || !W || !H) return null;
@@ -130,31 +130,40 @@ export function View3d({ ord, files, own, close, hasDrawing, openDrawing, childr
     if (!z || !sc || !view) return null;
     const deep = (x: number, y: number) => { const c = Math.floor(x * z.k), r = Math.floor(y * z.k); return c < 0 || r < 0 || c >= z.w || r >= z.h ? Infinity : z.z[r * z.w + c]; };
     if (tool === "meas") {
-      let best: [number, number] | null = null, bd = reach, hole: { r: number; q: number; e: number } | null = null;
+      let hole: { r: number; q: number; e: number; z: number } | null = null;
+      // seen straight on, the front and the back edge of a plate lie on the same spot: of those as near to the finger, the one in front
+      const near: { q: number; e: number; d: number; z: number }[] = [];
       const eps = Math.max(sc.size * 2e-5, 0.02, 0.3 / view.s), under0 = deep(q[0], q[1]);
       const circle = (qi: number, ei: number): Pick3 => { const it = sc.items[qi], e = it.edges[ei].e, a = e.arc!, l = e.ring ?? [ei]; return { q: qi, id: `e${l[0]}`, m: { kind: "circle", c: place(it.m, a.c), z: dirOf(it.m, a.z), r: a.r, full: !!e.ring }, pts: l.map((i) => it.edges[i].pts) }; };
       sc.items.forEach((it, qi) => { const o = off(it); it.edges.forEach((e, ei) => {
-        let a: V3 | null = null;
-        for (const v of e.pts) {
+        let a: V3 | null = null, bd = reach, bz = 0, hit = false;
+        // an edge that runs straight away from the eye is only a point: its corners belong to the edges beside it
+        const ends = [e.pts[0], e.pts[e.pts.length - 1]].map((v) => view.pr(v, o)), deepOnly = !e.e.arc && far([ends[0][0], ends[0][1]], [ends[1][0], ends[1][1]]) < 3;
+        if (!deepOnly) for (const v of e.pts) {
           const b = view.pr(v, o);
           if (a) {
             const dx = b[0] - a[0], dy = b[1] - a[1], u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), x = a[0] + dx * u, y = a[1] + dy * u, d = far(q, [x, y]);
-            if (d < bd && a[2] + (b[2] - a[2]) * u <= Math.max(...[[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].map(([i, j]) => deep(x + i, y + j))) + sc.size * 0.004) { bd = d; best = [qi, ei]; }
+            const zu = a[2] + (b[2] - a[2]) * u;
+            if (d < bd && zu <= Math.max(...[[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].map(([i, j]) => deep(x + i, y + j))) + sc.size * 0.004) { bd = d; bz = zu; hit = true; }
           }
           a = b;
         }
+        if (hit) near.push({ q: qi, e: ei, d: bd, z: bz });
         // inside of a whole circle, looking through it: the hole
         const ring = e.e.ring, arc = e.e.arc;
-        if (!ring || !arc || ring[0] !== ei || (hole && hole.r <= arc.r)) return;
-        const c = view.pr(place(it.m, arc.c), o), z0 = dirOf(it.m, arc.z), nx = view.cy * z0[0] - view.sy * z0[1], y1 = view.sy * z0[0] + view.cy * z0[1], ny = -(view.sp * y1 + view.cp * z0[2]), nz = view.cp * y1 - view.sp * z0[2];
+        if (!ring || !arc || ring[0] !== ei) return;
+        const c = view.pr(place(it.m, arc.c), o);
+        if (hole && (hole.r < arc.r - 1e-6 || (hole.r <= arc.r + 1e-6 && hole.z <= c[2]))) return;   // the smallest, and of its two ends the one in front
+        const z0 = dirOf(it.m, arc.z), nx = view.cy * z0[0] - view.sy * z0[1], y1 = view.sy * z0[0] + view.cy * z0[1], ny = -(view.sp * y1 + view.cp * z0[2]), nz = view.cp * y1 - view.sp * z0[2];
         if (far(q, [c[0], c[1]]) > arc.r * view.s || Math.abs(nz) < 0.05) return;
         let odd = false;
         for (const j of ring) { const l = it.edges[j].pts.map((v) => view.pr(v, o)); for (let k = 1; k < l.length; k++) { const [xi, yi] = l[k], [xj, yj] = l[k - 1]; if (yi > q[1] !== yj > q[1] && q[0] < ((xj - xi) * (q[1] - yi)) / (yj - yi) + xi) odd = !odd; } }
         if (!odd) return;
         const plane = c[2] - ((q[0] - c[0]) * nx + (q[1] - c[1]) * ny) / view.s / nz;
-        if (under0 > plane + Math.max(eps * 2, arc.r * 0.02) && e.pts.some((v) => { const p = view.pr(v, o); return seenAt(z, p[0], p[1], p[2], eps); })) hole = { r: arc.r, q: qi, e: ei };
+        if (under0 > plane + Math.max(eps * 2, arc.r * 0.02) && e.pts.some((v) => { const p = view.pr(v, o); return seenAt(z, p[0], p[1], p[2], eps); })) hole = { r: arc.r, q: qi, e: ei, z: c[2] };
       }); });
-      if (best) { const [qi, ei] = best as [number, number], it = sc.items[qi], e = it.edges[ei];
+      const least = Math.min(...near.map((x) => x.d)), best = near.filter((x) => x.d <= least + 1.5).sort((a, b) => a.z - b.z || a.d - b.d)[0];
+      if (best) { const { q: qi, e: ei } = best, it = sc.items[qi], e = it.edges[ei];
         const A = e.pts[0], B = e.pts[e.pts.length - 1], o = off(it), arc = e.e.arc;
         // near an end of the edge: the corner itself; on a short edge only right at it
         if (!e.e.ring && len(sub(A, B)) > 1e-6) {

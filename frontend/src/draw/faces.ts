@@ -59,8 +59,12 @@ export function faces(lines: Line[]): Face[] {
   let bx = Infinity, bY = Infinity, ex = -Infinity, ey = -Infinity;
   for (let i = 0; i < S.length; i += 2) { bx = Math.min(bx, S[i]); ex = Math.max(ex, S[i]); bY = Math.min(bY, S[i + 1]); ey = Math.max(ey, S[i + 1]); }
   const cs = Math.max(1, (Math.max(ex - bx, ey - bY) + 2 * EPS) / Math.max(8, Math.min(400, Math.floor(Math.sqrt(ns))))), nx = Math.floor((ex - bx + 2 * EPS) / cs) + 1, ny = Math.floor((ey - bY + 2 * EPS) / cs) + 1;
-  const cells = Array.from({ length: nx * ny }, (): number[] => []), split = Array.from({ length: ns }, (): number[] => []);
-  const span = (i: number) => { const k = 4 * i, f = (a: number, b: number, o: number, m: number): [number, number] => [Math.max(0, Math.floor((Math.min(a, b) - o) / cs)), Math.min(m - 1, Math.floor((Math.max(a, b) + 2 * EPS - o) / cs))]; return [f(S[k], S[k + 2], bx, nx), f(S[k + 1], S[k + 3], bY, ny)] as const; };
+  // the cells a piece passes, in 1/512 of a cell: where many short pieces lie close together (a filled pattern, an engraving) a cell is divided again
+  const FINE = 9, q = cs / 2 ** FINE, R = new Int32Array(4 * ns), split = Array.from({ length: ns }, (): number[] => []);   // from x, to x, from y, to y
+  for (let i = 0; i < ns; i++) for (const o of [0, 1]) {
+    const a = S[4 * i + o], b = S[4 * i + 2 + o], z = o ? bY : bx, most = ((o ? ny : nx) << FINE) - 1;
+    R[4 * i + 2 * o] = Math.max(0, Math.floor((Math.min(a, b) - z) / q)); R[4 * i + 2 * o + 1] = Math.min(most, Math.floor((Math.max(a, b) + 2 * EPS - z) / q));
+  }
   const on = (i: number, x: number, y: number) => {
     const k = 4 * i, rx = S[k + 2] - S[k], ry = S[k + 3] - S[k + 1], l = Math.hypot(rx, ry), t = ((x - S[k]) * rx + (y - S[k + 1]) * ry) / (l * l);
     if (t * l > EPS && (1 - t) * l > EPS && Math.hypot(S[k] + t * rx - x, S[k + 1] + t * ry - y) < EPS) split[i].push(t);
@@ -74,11 +78,28 @@ export function faces(lines: Line[]): Face[] {
     const qx = S[b] - S[a], qy = S[b + 1] - S[a + 1], t = (qx * sy - qy * sx) / den, u = (qx * ry - qy * rx) / den;
     if (t * lr > EPS && (1 - t) * lr > EPS && u * ls > EPS && (1 - u) * ls > EPS) { split[i].push(t); split[j].push(u); }
   };
-  const mark = new Int32Array(ns).fill(-1);
-  for (let i = 0; i < ns; i++) {
-    const [[x0, x1], [y0, y1]] = span(i);
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = cells[y * nx + x]; for (const j of c) if (mark[j] !== i) { mark[j] = i; pair(j, i); } c.push(i); }
-  }
+  // two pieces that meet in several cells are compared in one only: the one where what they share begins
+  const both = (i: number, j: number, cx: number, cy: number, sh: number) => {
+    const a = 4 * i, b = 4 * j, x = Math.max(R[a], R[b]), y = Math.max(R[a + 2], R[b + 2]);
+    if (x <= Math.min(R[a + 1], R[b + 1]) && y <= Math.min(R[a + 3], R[b + 3]) && x >> sh === cx && y >> sh === cy) pair(j, i);
+  };
+  const within = (l: number[], cx: number, cy: number, sh: number) => {
+    const down = sh - 3;
+    if (l.length > 60 && down >= 0) {
+      const sub = Array.from({ length: 64 }, (): number[] => []);
+      let n = 0;
+      for (const i of l) {
+        const k = 4 * i, x0 = Math.max(cx << 3, R[k] >> down), x1 = Math.min((cx << 3) + 7, R[k + 1] >> down), y0 = Math.max(cy << 3, R[k + 2] >> down), y1 = Math.min((cy << 3) + 7, R[k + 3] >> down);
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { sub[(y & 7) * 8 + (x & 7)].push(i); n++; }
+      }
+      // only where it helps: long pieces beside each other are in all of them
+      if (n < l.length * 24) { sub.forEach((m, k) => { if (m.length > 1) within(m, (cx << 3) + (k & 7), (cy << 3) + (k >> 3), down); }); return; }
+    }
+    for (let a = 1; a < l.length; a++) for (let b = 0; b < a; b++) both(l[a], l[b], cx, cy, sh);
+  };
+  const cells = new Map<number, number[]>();
+  for (let i = 0; i < ns; i++) for (let y = R[4 * i + 2] >> FINE; y <= R[4 * i + 3] >> FINE; y++) for (let x = R[4 * i] >> FINE; x <= R[4 * i + 1] >> FINE; x++) { const c = cells.get(y * nx + x); if (c) c.push(i); else cells.set(y * nx + x, [i]); }
+  for (const [c, l] of cells) if (l.length > 1) within(l, c % nx, Math.floor(c / nx), FINE);
 
   // ---- 3. cut at those points, the ends that meet joined into one ----
   const V: P2[] = [], near = new Map<number, number[]>(), cell = (x: number, y: number) => x * 67108864 + y;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Piece, type Program, type Sheet, type Turned } from "./api";
 import { errorText, useDetel, type Choice } from "./ctx";
 import { device, inApp, setDevice } from "./device";
-import { tableOf, type Placed, type Table } from "./draw/nest";
+import { ncOf, tableOf, type Placed, type Table } from "./draw/nest";
 import type { Cut as NcCut } from "./draw/nc";
 import { Icon } from "./icons";
 import { clockOf, colorOf, count, keyOf, label, matText, num, partName, pcs, queue, scrapOf, span, when } from "./logic";
@@ -23,15 +23,16 @@ function useTable(s: Sheet | undefined, turned: Turned | undefined): { table: Ta
     if (!s) return;
     const had = cache.get(k);
     if (had) { setR({ k, table: had, bad: "" }); return; }
-    let off = false;
+    let off = false, stop = () => {};
     setR({ k, table: null, bad: "" });
-    api<Program>("GET", `/program?machine=${s.m}&file=${encodeURIComponent(s.file)}${turned ? `&deg=${turned.deg}` : ""}`).then((p) => {
+    api<Program>("GET", `/program?machine=${s.m}&file=${encodeURIComponent(s.file)}${turned ? `&deg=${turned.deg}` : ""}`).then(async (p) => {
       if (off) return;
-      const table = tableOf(p);
+      const r = ncOf(p.text, p.nest ?? undefined); stop = r.stop;
+      const table = tableOf(p, await r.nc);
       cache.set(k, table); if (cache.size > 12) cache.delete(cache.keys().next().value!);
-      setR({ k, table, bad: "" });
+      if (!off) setR({ k, table, bad: "" });
     }).catch((e: unknown) => { if (!off) setR({ k, table: null, bad: errorText(e) }); });
-    return () => { off = true; };
+    return () => { off = true; stop(); };
   }, [k]);   // eslint-disable-line
   return r.k === k ? r : { table: null, bad: "" };
 }
@@ -50,6 +51,9 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
   // the program as it is, or turned
   const [degs, setDegs] = useState<Record<string, number>>({}), turned = src === "nc" && !s?.gone ? s?.turns.find((x) => x.deg === degs[k]) : undefined, { table, bad } = useTable(s, turned);
   const [steps, setSteps] = useState<Record<string, number>>({}), [code, setCode] = useState(false), [play, setPlay] = useState(false), [lock, setLock] = useState(false);
+  // the sheet is fitted below these buttons, however many rows they take, and beside the program
+  const over = useRef<HTMLDivElement>(null), [rows, setRows] = useState(0);
+  useEffect(() => { const b = over.current; if (!b) return; const r = new ResizeObserver(() => setRows(b.offsetHeight)); r.observe(b); return () => r.disconnect(); }, [!s]);
   const n = table?.nc.cuts.length ?? 0, step = Math.min(steps[k] ?? s?.step ?? 0, table ? n : Infinity), may = can && !(device.lock && device.home && s && device.home !== s.m);
   // the slider goes from part to part; from cut to cut when chosen, or when the sheet was left in the middle of a part
   const starts = table?.nc.starts ?? [], [byCut, setByCut] = useState<{ k: string; on: boolean } | null>(null), fine = byCut?.k === k ? byCut.on : step > 0 && step < n && !starts.includes(step);
@@ -180,11 +184,11 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
           : <>{s.state === "run" ? <button className="btn go" disabled={lock} onClick={() => void cut()}><Icon n="ok" />{t("isCut")}</button> : <button className="btn go start" disabled={lock} onClick={() => void start()}><Icon n="play" />{t(s.runS > 0 || s.step !== null ? "goOn" : "begin")}</button>}<button className="btn sq" aria-label={t("more")} onClick={more}><Icon n="more" /></button></>)}
       </header>
       {src === "rep" && table ? <section id="stage"><Report s={s} T={table} see={see} /></section>
-        : <Stage id={k + (src === "nc" ? `n${turned?.deg ?? ""}` : "")} w={table ? (src === "nc" ? table.nc.w : table.w) : 0} h={table ? (src === "nc" ? table.nc.h : table.h) : 0} paint={paint} tap={tap}>
+        : <Stage id={k + (src === "nc" ? `n${turned?.deg ?? ""}` : "")} w={table ? (src === "nc" ? table.nc.w : table.w) : 0} h={table ? (src === "nc" ? table.nc.h : table.h) : 0} paint={paint} tap={tap} rows={rows} code={src === "nc" && code && !!nc}>
           {bad && <p className="empty over">{bad}</p>}{!table && !bad && <p className="empty over">{t("readingProgram")}</p>}
           {src === "nc" && code && nc && <Code lines={nc.lines} at={c ? c.line : nc.lines.length - 1} />}
         </Stage>}
-      <div id="src">
+      <div id="src" ref={over}>
         <div className="seg" role="group" aria-label={t("show")}>{(["nest", "nc", "rep"] as const).map((x) => <button key={x} aria-pressed={src === x} onClick={() => set({ src: x })}>{t(`src.${x}`)}</button>)}</div>
         {src !== "rep" && table && table.placed.some((x) => x.name) && <button className="btn" aria-pressed={names} onClick={() => { setDevice({ names: !names }); setNames(!names); }}><Icon n="tag" />{t("names")}</button>}
         {src === "nc" && nc && <button className="btn" aria-pressed={code} onClick={() => setCode(!code)}><Icon n="code" />{t("code")}</button>}

@@ -63,7 +63,7 @@ public static partial class Turn
             var u = s.AsSpan(i);
             if (u.StartsWith("IF[", StringComparison.OrdinalIgnoreCase) || u.StartsWith("IF [", StringComparison.OrdinalIgnoreCase) || u.StartsWith("GOTO", StringComparison.OrdinalIgnoreCase) || u.StartsWith("WHILE", StringComparison.OrdinalIgnoreCase)) return null;
             var at = i++;
-            if (i < s.Length && s[i] is '#' or '[') { while (i < s.Length && !char.IsWhiteSpace(s[i]) && !Letter(s[i])) i++; continue; }
+            if (i < s.Length && s[i] is '#' or '[') { if (strict) return null; while (i < s.Length && !char.IsWhiteSpace(s[i]) && !Letter(s[i])) i++; continue; }
             var from = i;
             while (from < s.Length && s[from] == ' ' && !strict) from++;
             var to = from;
@@ -216,6 +216,8 @@ public static partial class Turn
 
     [GeneratedRegex(@"(#708=|#709=|#515=)([-+]?[\d.]+)")] private static partial Regex Size();
     [GeneratedRegex(@"(?<=[XY])\d[\d.]*")] private static partial Regex AfterXy();
+    /// <summary>A move of the main program whose X or Y is a variable, not a call with values (G65).</summary>
+    [GeneratedRegex(@"^(?!.*(?:G65|M98|G920|\bIF\b))[^(;=]*(?<![A-Z])[XY]\s*[-+]?[#\[]", RegexOptions.IgnoreCase)] private static partial Regex MovesBy();
     /// <summary>A header line with the size of the sheet, for the turned one; null: any other line.</summary>
     private static string? Header(string s, double was, double w, double h)
     {
@@ -257,7 +259,7 @@ public static partial class Turn
                 else o.Append(Put(s, word, "XYR", $"X{F(-place.Y + sx)} Y{F(place.X + sy)} R{F(((place.R + 90) % 360 + 360) % 360)}"));
             }
             else if (word is { Count: > 0 } && main && progs == 1 && (Get(word, 'X') ?? Get(word, 'Y')) is not null && !Has(word, 'G', 920) && !Has(word, 'G', 65) && Get(word, 'P') is null) throw new Refused("turnMoves");
-            else if (place is not null) throw new Refused("turnMoves");   // a placement with variables: not known where it goes
+            else if (place is not null || word is null && main && progs == 1 && MovesBy().IsMatch(s)) throw new Refused("turnMoves");   // a placement or a move with variables: not known where it goes
             else o.Append(s);
             o.Append(end);
         }

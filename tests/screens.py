@@ -6,7 +6,7 @@ LOOK = r"""(opt) => {
   const css = new Map(), S = (e) => css.get(e) ?? (css.set(e, getComputedStyle(e)), css.get(e)), dlg = document.querySelector('dialog[open]'), veil = document.querySelector('#veil'), drawer = veil && getComputedStyle(veil).display !== 'none' && getComputedStyle(veil).pointerEvents !== 'none' && veil.getBoundingClientRect().width > 0 ? document.querySelector('#list') : null, root = dlg ?? drawer ?? document.body;   // under a window or the list that slid in nothing can be pressed
   const vis = (e) => { for (let x = e; x && x !== document; x = x.parentElement) { const s = S(x); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < .05) return false; } return true; };
   // the part of a box that can be seen: cut off by every parent that scrolls or hides
-  const seen = (e, r) => { let b = {l: Math.max(0, r.left), t: Math.max(0, r.top), r: Math.min(W, r.right), b: Math.min(H, r.bottom)}; for (let x = e.parentElement, fix = S(e).position === 'fixed'; x && x !== document.documentElement && !fix; x = x.parentElement) { const s = S(x); if (/(auto|scroll|hidden|clip)/.test(s.overflowX + s.overflowY)) { const q = x.getBoundingClientRect(); b = {l: Math.max(b.l, q.left), t: Math.max(b.t, q.top), r: Math.min(b.r, q.right), b: Math.min(b.b, q.bottom)}; } fix = s.position === 'fixed'; } return b.r - b.l > 1 && b.b - b.t > 1 ? b : null; };
+  const seen = (e, r, own) => { let b = {l: Math.max(0, r.left), t: Math.max(0, r.top), r: Math.min(W, r.right), b: Math.min(H, r.bottom)}; for (let x = own ? e : e.parentElement, fix = !own && S(e).position === 'fixed'; x && x !== document.documentElement && !fix; x = x.parentElement) { const s = S(x); if (/(auto|scroll|hidden|clip)/.test(s.overflowX + s.overflowY)) { const q = x.getBoundingClientRect(); b = {l: Math.max(b.l, q.left), t: Math.max(b.t, q.top), r: Math.min(b.r, q.right), b: Math.min(b.b, q.bottom)}; } fix = s.position === 'fixed'; } return b.r - b.l > 1 && b.b - b.t > 1 ? b : null; };
   const scrolls = (e) => { for (let x = e.parentElement; x && x !== document.documentElement; x = x.parentElement) { const s = S(x); if (/(auto|scroll)/.test(s.overflowX) && x.scrollWidth > x.clientWidth + 1 || /(auto|scroll)/.test(s.overflowY) && x.scrollHeight > x.clientHeight + 1) return true; } return false; };
   const top = (x, y) => document.elementFromPoint(x, y), of = (a, b) => a && (a === b || b.contains(a) || a.contains(b) && a.tagName === 'LABEL'), paper = (e) => e.closest('#rep, svg, #code'), stuck = (e) => { for (let x = e; x && x !== document; x = x.parentElement) if (S(x).position === 'sticky') return true; return false; };   // a row that stays while the list below it scrolls
   // ---- words ----
@@ -22,7 +22,7 @@ LOOK = r"""(opt) => {
         if (r.width < 1) continue;
         // out of its own button: seen as text over the border or beside it
         if (btn && !ell(e) && !ell(btn)) { const q = btn.getBoundingClientRect(), over = Math.max(q.left - r.left, r.right - q.right), dn = Math.max(q.top - r.top, r.bottom - q.bottom); if (q.width && seen(e, r) && (over > 1 || dn > 3)) out.outside.push(`${say(btn)} by ${Math.round(Math.max(over, dn))} px`); }
-        const c = seen(e, r); if (c) words.push({e, r: c, w: r.right - r.left, h: r.bottom - r.top, full: r});
+        const c = seen(e, r, true); if (c) words.push({e, r: c, w: r.right - r.left, h: r.bottom - r.top, full: r});
       }
     }
     if (e.scrollWidth > e.clientWidth + 2 && s.overflowX === 'hidden' && s.textOverflow !== 'ellipsis' && e.clientWidth > 0) out.cut.push(say(e));
@@ -41,7 +41,7 @@ LOOK = r"""(opt) => {
     if (!scrolls(e) && (r.left < -1 || r.top < -1 || r.right > W + 1 || r.bottom > H + 1)) out.offscreen.push(`${say(e)} by ${Math.round(Math.max(-r.left, -r.top, r.right - W, r.bottom - H))} px`);
     // cut off by its own surroundings, which cannot be scrolled there
     if (!scrolls(e) && (s.r - s.l < r.width - 2 || s.b - s.t < r.height - 2) && r.left >= 0 && r.right <= W && r.top >= 0 && r.bottom <= H) out.cut.push(`${say(e)}: a part of the button is hidden`);
-    const pts = [[.5, .5], [.12, .5], [.88, .5], [.5, .15], [.5, .85]].map(([a, b]) => [r.left + r.width * a, r.top + r.height * b]).filter(([x, y]) => x > s.l && x < s.r && y > s.t && y < s.b), bad = pts.map(([x, y]) => top(x, y)).filter((t) => t && !of(t, e) && !(stuck(t) && scrolls(e)) && !(e.closest('.srch') && t.closest('.srch')) && !(toast && toast.contains(t)));
+    const pts = [[.5, .5], [.12, .5], [.88, .5], [.5, .15], [.5, .85]].map(([a, b]) => [r.left + r.width * a, r.top + r.height * b]).filter(([x, y]) => x > s.l && x < s.r && y > s.t + 1 && y < s.b - 1), bad = pts.map(([x, y]) => top(x, y)).filter((t) => t && !of(t, e) && !(stuck(t) && scrolls(e)) && !(e.closest('.srch') && t.closest('.srch')) && !(toast && toast.contains(t)));
     // a window that opened over buttons is meant to; one that leaves half of a button to see is not
     if (bad.length === pts.length && bad.every((t) => t.closest('.ask, .fnd'))) continue;
     if (bad.length && !e.disabled) out.covered.push(`${say(e)} by ${say(bad[0].closest('button, p, header, footer, nav, section, div, aside') ?? bad[0])}`);

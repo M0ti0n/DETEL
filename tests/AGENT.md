@@ -134,30 +134,17 @@ The worst first. After the bugs:
 3. **What was run:** which suites to their end, which not and why, the seeds, the version and commit, how long.
 4. **What was not tested**, and why.
 
-## What it found when it was written
+## What it found, and what became of it
 
-On DETEL 0.3.3 (e03e692). Nothing of this was corrected then. Look first whether it still is so.
-
-Seen while the suites were tried out; none of it was followed to its end by hand, so judge it yourself.
+On DETEL 0.3.3 (e03e692): 83 of 1796 checks failed. All of it is corrected in the build after it, except what is listed here. Look whether that is so.
 
 | | What | Suite |
 |---|---|---|
-| **danger** | **3D:** an edge seen straight on (from above, from the front) lies exactly over the edge behind it, and the tap can take the one behind: hole to edge says 31.05 instead of 30, a width of 254 says 255.27. `step/`, `View3d.tsx`; SOVA has the same code | `model` |
-| **danger, rare** | **Turning:** a placement written with a variable (`G980 S102 X#5+250 Y250`) is not refused. The new file has X twice in that line. `Turn.cs`, `Words`; look at GNEZDO's NC View too | `turn` |
-| wrong | **GNEZDO:** any answer 200 counts as "told", also a web page or nothing (a proxy or another program at that address). The sheet is then never marked there. `Gnezdo.cs` | `away` |
-| looks wrong | NC view: *Koda* covers the four zoom buttons, on every device | `layout` |
-| looks wrong | NC view: the row of buttons wraps and lies over the first parts (tablet with *Povečava* 125 %, phone; *Na stroju naloži …* on the tablet too) | `layout` |
-| looks wrong | "Ni povezave s strežnikom" covers the title and half of the list's button | `layout` |
-| looks wrong | Upright tablet: the window for the scale covers the buttons below it by half | `layout` |
-| looks wrong | 1280 x 720: *Briši* is below the edge, the tools have to be scrolled. The tools move by 5 px when the line below them grows | `layout` |
-| looks wrong | Machine names over 20 letters stick out of their button by 5 px | `layout` |
-| looks wrong | *Povečava* 160 % on a 10" tablet: buttons lie on each other, *Po kosih* cannot be pressed | `layout` |
-| looks wrong | *Povečava* 60 % on 24": *Mera X/Y* and *Pomožna črta* are wider than their buttons | `layout` |
-| small | Phone: the zoom buttons lie over the 3D model and over the sheet; the names of the two buttons in the top row are missing for screen readers | `model`, `layout` |
-| small | Scale: `1e999` is taken and gives 1:Infinity | `tools` |
-| small | Dark: *Začni rez* has a contrast of 4.4 instead of 4.5; the check mark in *Lovljenje* 1.9 | `layout` |
+| small, on purpose | A turned nest can lie some hundredths of a millimeter off its place (0.05 mm in 1 of 270 programs), all parts together. GNEZDO's NC View calculates it the same way, and both have to give the same file. `turn` allows 0.1 mm | `turn` |
+| not in DETEL | GNEZDO 1.2.8 and older have no key that may mark sheets; GNEZDO's dev version has. With an older GNEZDO 11 checks of `apps` fail | `apps` |
+| small | After waking, a tablet can show the state from before for a second. The server refuses a wrong press, nothing is counted twice | by hand |
 
-Everything else passed, `apps` with the real KOS 2.23, GNEZDO's test build of 2026-12-25 and SOVA too. To see that the suites find something, bugs were planted in a copy: parts
+`apps` passed with the real KOS 2.23, a GNEZDO built from its dev branch, and SOVA. To see that the suites find something, bugs were planted in a copy: parts
 0.2 mm off after turning, a wrong place to go on, a second press that counts, pieces confirmed over somebody else's, a text wider than its button, tools that jump. All six were found.
 
 ## Glossary

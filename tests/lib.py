@@ -50,6 +50,9 @@ class User:
         try:
             with s.op.open(r, timeout=timeout) as a: return a.status, a.read()
         except urllib.error.HTTPError as e: return e.code, e.read()
+        except urllib.error.URLError as e:   # the server hangs up in the middle of something far too big
+            if isinstance(e.reason, (BrokenPipeError, ConnectionResetError)): return 413, b""
+            raise
     def __call__(s, m, p, _body=None, **d):
         c, t = s.raw(m, p, json.dumps(d if _body is None else _body).encode() if m in ("POST", "PUT") else None)
         try: return c, json.loads(t) if t else None

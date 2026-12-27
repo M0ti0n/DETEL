@@ -94,17 +94,20 @@ public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live li
             try
             {
                 using var j = JsonDocument.Parse(text);
-                if (j.RootElement.ValueKind != JsonValueKind.Object) return (res.StatusCode, null, null);
+                if (j.RootElement.ValueKind != JsonValueKind.Object) return (Said(res.StatusCode), null, null);
                 if (path == "/api/v1") return (res.StatusCode, j.RootElement.TryGetProperty("readOnly", out var ro) ? ro.ValueKind == JsonValueKind.False ? "marks" : "reads" : null, null);
                 return (res.StatusCode, j.RootElement.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? Texts.Plain(m) : res.StatusCode == HttpStatusCode.BadRequest ? text[..Math.Min(text.Length, 300)] : null,
                     j.RootElement.TryGetProperty("seconds", out var n) && n.ValueKind == JsonValueKind.Number && n.TryGetInt32(out var sec) && sec > 0 ? sec : null);
             }
-            catch (JsonException) { return (res.StatusCode, null, null); }
+            catch (JsonException) { return (Said(res.StatusCode), null, null); }
         }
         catch (HttpRequestException e) when (e.HttpRequestError == HttpRequestError.SecureConnectionError) { log.LogWarning(e, "The certificate of GNEZDO at {Url} is not accepted", url); throw new Refused("gnezdoCertificate", new { url }); }
         catch (HttpRequestException) { throw new Refused("gnezdoAway", new { url }); }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested) { throw new Refused("gnezdoAway", new { url }); }
     }
+
+    /// <summary>"All right" without GNEZDO's own answer comes from something else (a sign-in page, a proxy): nothing was marked, so it is asked again.</summary>
+    private static HttpStatusCode Said(HttpStatusCode code) => (int)code is >= 200 and < 300 ? HttpStatusCode.BadGateway : code;
 
     public record GnezdoSet(string? Url, string? Key);
 

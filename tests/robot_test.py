@@ -34,7 +34,9 @@ with sync_playwright() as p:
                             elif F: F.drag((x, y), (r["x"] + r["width"] * R.random(), r["y"] + r["height"] * R.random()), 4, 3)
                             else: g.mouse.move(x, y); g.mouse.down(); g.mouse.move(r["x"] + r["width"] * R.random(), y, steps=3); g.mouse.up()
                             continue
-                    box = "dialog[open]" if g.locator("dialog[open]").count() else "body"; l = g.locator(f"{box} button:visible, {box} select:visible, {box} input:visible, {box} [role=checkbox]:visible").element_handles()
+                    if g.locator("#veil").is_visible(): g.wait_for_timeout(250)   # it slides in
+                    box = "dialog[open]" if g.locator("dialog[open]").count() else "#list" if g.locator("#veil").is_visible() else "body"   # under a window, or the list that slid in, nothing can be pressed
+                    l = g.locator(f"{box} button:visible, {box} select:visible, {box} input:visible, {box} [role=checkbox]:visible").element_handles()
                     if not l: check(f"{W}: after {n} presses there is something to press", False, " > ".join(path[-8:])); g.reload(); continue
                     e = R.choice(l); name = (e.get_attribute("aria-label") or e.inner_text() or e.get_attribute("placeholder") or "").strip()[:50].replace("\n", " "); tag = e.evaluate("x => x.tagName + ':' + (x.type || '') + (x.disabled ? ':off' : '')")
                     if tag.endswith(":off") or STOP.search(name) or "file" in tag: continue
@@ -47,7 +49,7 @@ with sync_playwright() as p:
                     if R.random() < .1: g.keyboard.press(R.choice(["Escape", "Tab", "Enter", "ArrowDown", "Control+z", "Delete"])); path.append("a key")
                     if R.random() < .02: g.reload(); g.locator("#rail, .signin").first.wait_for(); path.append("(loaded again)")
                 except Error as x:
-                    if "covered" in str(x) or "intercepts" in str(x): found["covered"].setdefault(f"{path[-1]}: {re.search(r'<[^>]*> ?[^ ]* ?(from [^ ]+ )?', str(x)[str(x).find('- <'):])[0][:120] if '- <' in str(x) else ''}", " > ".join(path[-3:]))
+                    if ("covered" in str(x) or "intercepts" in str(x)) and "<dialog open" not in str(x) and 'id="veil"' not in str(x): found["covered"].setdefault(f"{path[-1]}: {re.search(r'<[^>]*> ?[^ ]* ?(from [^ ]+ )?', str(x)[str(x).find('- <'):])[0][:120] if '- <' in str(x) else ''}", " > ".join(path[-3:]))
                     g.keyboard.press("Escape")
                 if len(d.errors) > e0: d.errors[e0] += f" [after: {' > '.join(path[-6:])}]"; e0 = len(d.errors)
                 if n % 6 == 0:
@@ -65,5 +67,6 @@ with sync_playwright() as p:
         d.close()
     b.close()
 with section("what was pressed left no nonsense behind"):
+    users(); op = User("Operater 1", "abc")   # an admin who changes somebody's rights signs him out
     s = op.st; check("never two sheets on one machine, never more cut than wanted", all(sum(x["state"] == "run" for x in s["sheets"] if x["m"] == m) <= 1 for m in (z.L, z.P)) and all(0 <= x["done"] <= x["times"] for x in s["sheets"])); same("the original programs are untouched", [f.name for f in z.laser.glob("5?_1.CNC") if f.read_bytes().decode() != nctool.laser("x", random.Random(int(f.name[1]) + 20), most=4)[0]], [])
 finish()

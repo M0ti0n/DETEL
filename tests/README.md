@@ -65,6 +65,8 @@ The other suites use a made-up KOS and GNEZDO (`Kos` and `Gnezdo` in `lib.py`). 
 python3 tests/all.py --app DIR --kos ../kosovnice --gnezdo /tmp/gnezdo/program --sova /tmp/sova/program apps
 ```
 
+GNEZDO has to be one that can give a key "May mark sheets as cut": its dev version (1.2.8 and older cannot, and 11 checks fail).
+
 - **KOS:** its source folder, with its `requirements.txt` installed
 - **GNEZDO:** the `program` folder out of `gnezdo-server-linux.tar.gz` from its releases. It has to be one that knows being cut and cut (the test build does)
 - **SOVA:** the `program` folder out of `sova-server-linux.tar.gz`

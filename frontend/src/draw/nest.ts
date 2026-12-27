@@ -41,8 +41,17 @@ const fromNc = (p: NcPart): Placed => {
   return { name: p.name, order: null, d, at, box: p.box, w: X - x, h: Y - y, area: areaOf(p.out) - p.holes.reduce((s, q) => s + areaOf(q), 0), path: put(d, at), nc: p };
 };
 
-export function tableOf(p: Program): Table {
-  const l = p.nest, nc = readNc(p.text, l ?? undefined);
+/** Longer programs [characters] are read beside the page; the usual ones at once, which is quicker. */
+const LONG = 300_000;
+/** stop: called when another sheet was chosen meanwhile */
+export function ncOf(text: string, size?: { w: number; h: number }): { nc: Promise<Nc>; stop: () => void } {
+  if (text.length < LONG) return { nc: Promise.resolve().then(() => readNc(text, size)), stop: () => {} };
+  const w = new Worker(new URL("./ncworker.ts", import.meta.url), { type: "module" });
+  return { nc: new Promise<Nc>((ok, no) => { w.onmessage = (e: MessageEvent<Nc>) => { w.terminate(); ok(e.data); }; w.onerror = (e) => { w.terminate(); no(new Error(e.message)); }; w.postMessage({ text, size: size && { w: size.w, h: size.h } }); }), stop: () => w.terminate() };
+}
+
+export function tableOf(p: Program, nc: Nc): Table {
+  const l = p.nest;
   if (!l?.at.length) return { nc, placed: nc.parts.map(fromNc), w: nc.w, h: nc.h, same: null, found: nc.parts.length };
   const placed = fromLayout(l), free = new Set(nc.parts);
   for (const q of placed) {

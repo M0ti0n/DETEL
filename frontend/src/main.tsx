@@ -172,9 +172,9 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
   const nos = sheet ? [...new Set(sheet.parts.filter((x) => ix.find(x.name, x.order)).map((x) => partName(x.name).no))] : [];
   return (
     <div id="app" className={`${setTab ? "setup" : ""}${slim ? " slim" : ""}${drawer ? " open" : ""}${canvas ? ` full${tools ? " tools" : ""}` : ""}`}>
-      <header id="top"><button id="brand" aria-haspopup="dialog" onClick={brand}><Bird /><b className="nm">DETEL</b></button><span className="sp" />{!can && <span className="note">{t("viewOnlyNote")}</span>}<button id="who" aria-haspopup="dialog" onClick={who}><Icon n="person" /><span>{me.name}</span></button></header>
-      {lost && <p className="band">{t("offline")}</p>}
-      <nav id="rail" aria-label={t("machinesNav")}>{s.machines.map((x) => { const n = x.kind === "bend" ? 0 : queue(s, x.id).reduce((a, j) => a + j.sheets.length, 0); return <button key={x.id} aria-pressed={!setTab && x.id === m?.id} onClick={() => goTo(x.id)}><Icon n={KIND_ICON[x.kind]} /><span>{x.name}</span>{n > 0 && <b aria-label={t("waitN", { n })}>{n}</b>}</button>; })}</nav>
+      <header id="top"><button id="brand" aria-haspopup="dialog" aria-label="DETEL" onClick={brand}><Bird /><b className="nm">DETEL</b></button><span className="sp">{lost && <span className="band">{t("offline")}</span>}</span>{!can && <span className="note">{t("viewOnlyNote")}</span>}<button id="who" aria-haspopup="dialog" aria-label={me.name} title={me.name} onClick={who}><Icon n="person" /><span>{me.name}</span></button></header>
+      {lost && canvas && <p className="band">{t("offline")}</p>}
+      <nav id="rail" aria-label={t("machinesNav")}>{s.machines.map((x) => { const n = x.kind === "bend" ? 0 : queue(s, x.id).reduce((a, j) => a + j.sheets.length, 0); return <button key={x.id} title={x.name} aria-pressed={!setTab && x.id === m?.id} onClick={() => goTo(x.id)}><Icon n={KIND_ICON[x.kind]} /><span>{x.name}</span>{n > 0 && <b aria-label={t("waitN", { n })}>{n}</b>}</button>; })}</nav>
       {setTab ? <Settings version={version} tab={setTab} setTab={setSetTab} reload={reloadUser} back={() => setSetTab(null)} /> : !m ? <main id="view"><section id="stage"><div id="no3"><h2>{t("noMachines")}</h2>{admin && <button className="btn main" onClick={() => setSetTab("machines")}>{t("machines")}</button>}</div></section></main> : (
         <>
           <aside id="list" aria-label={t("list")}><Search m={m} ui={ui} set={set} />

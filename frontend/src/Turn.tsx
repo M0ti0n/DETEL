@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, type Sheet } from "./api";
 import { errorText, useDetel } from "./ctx";
-import { readNc, type Nc } from "./draw/nc";
+import type { Nc } from "./draw/nc";
+import { ncOf } from "./draw/nest";
 import { Icon } from "./icons";
 import { label, num } from "./logic";
 import { useColor } from "./Stage";
@@ -10,9 +11,9 @@ import { useColor } from "./Stage";
 export function TurnDialog({ s, rest, done }: { s: Sheet; rest: boolean; done: (deg: number) => void }) {
   const { t, close, ask, say, fail, reload } = useDetel(), [deg, setDeg] = useState(90), [r, setR] = useState<{ deg: number; nc?: Nc; bad?: string } | null>(null), [busy, setBusy] = useState(false);
   useEffect(() => {
-    let off = false;
-    api<{ text: string }>("GET", `/turn?machine=${s.m}&file=${encodeURIComponent(s.file)}&deg=${deg}`).then((x) => { if (!off) setR({ deg, nc: readNc(x.text) }); }).catch((e: unknown) => { if (!off) setR({ deg, bad: errorText(e) }); });
-    return () => { off = true; };
+    let off = false, stop = () => {};
+    api<{ text: string }>("GET", `/turn?machine=${s.m}&file=${encodeURIComponent(s.file)}&deg=${deg}`).then(async (x) => { if (off) return; const r = ncOf(x.text); stop = r.stop; const nc = await r.nc; if (!off) setR({ deg, nc }); }).catch((e: unknown) => { if (!off) setR({ deg, bad: errorText(e) }); });
+    return () => { off = true; stop(); };
   }, [deg, s.m, s.file, s.at]);
   const save = (replace: boolean) => {
     setBusy(true);

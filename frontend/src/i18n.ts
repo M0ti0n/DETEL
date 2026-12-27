@@ -445,6 +445,7 @@ const sl = {
   scaleFirst: "Ta risba nima podatka o merilu. Izberi dve točki znane mere, nato vpiši pravo vrednost.",
   scaleSet: "Merilo je {s}. Zdaj lahko meriš.",
   realSize: "Prava mera [mm]",
+  realSizeBad: "Vpiši dolžino v milimetrih, npr. 850 ali 12,5.",
   scanNote: "Sken: mere so približne. Velja mera, zapisana na risbi.",
   marksSaved: "Shranjeno. Vidijo vsi.",
   markBy: "{n}, {d}",

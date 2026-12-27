@@ -16,7 +16,7 @@ export const device = { input: one(INPUTS, read("detel.input", "auto")), size: o
 /** screens to choose from [inches]; 0: by itself */
 export const SCREENS = [0, 8, 10, 12, 14, 15.6, 17, 19, 22, 24, 27, 32];
 /** What sizes are multiplied with on this screen: u buttons, t text. */
-export const ui = { u: 1, t: 1 };
+export const ui = { u: 1, t: 1, /** nothing gets bigger any more: there would be no room for the drawing */ most: false };
 /**
  * A browser knows how many pixels a screen has, not how big it is. styles.css fits a 10.1" tablet of 1280 x 800 (a pixel is 0.17 mm); on 24" with 1920 x 1080 it is
  * 0.28 mm, so everything would be 1.6 times as big. Bigger screens are used from farther away, so sizes follow only in part. By itself: a screen
@@ -25,7 +25,8 @@ export const ui = { u: 1, t: 1 };
 function measure() {
   const w = window.screen.width, h = window.screen.height, base = Math.hypot(1280, 800) / 10.1, per = device.screen ? Math.hypot(w, h) / device.screen : Math.max(w, h) >= 1600 ? Math.hypot(1920, 1080) / 24 : base;
   const r = per / base, near = Math.abs(r - 1) < 0.06, k = device.zoom / 100, in_ = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-  ui.u = (near ? 1 : in_(r ** 0.75, 0.6, 1.5)) * k; ui.t = (near ? 1 : in_(r ** 0.42, 0.75, 1.3)) * k;
+  const u = near ? 1 : in_(r ** 0.75, 0.6, 1.5), most = Math.max(1, h / 600 / u), by = Math.min(k, most);
+  ui.most = k >= most; ui.u = u * by; ui.t = (near ? 1 : in_(r ** 0.42, 0.75, 1.3)) * by;
   const s = document.documentElement.style;
   s.setProperty("--u", `${+ui.u.toFixed(3)}px`); s.setProperty("--t", `${+ui.t.toFixed(3)}px`);
 }
