@@ -7,8 +7,8 @@ here) and [docs/PLAN.md](../docs/PLAN.md) (what was decided, and why) before you
 
 ## Rules
 
-1. **Do not change the app.** Report only. The owner decides what is fixed. You may correct mistakes in `tests/`; list these apart from the bugs of the app. Never
-   weaken a check only to make it pass.
+1. **Do not change the app.** Report only. The owner decides what is fixed. Do not change the tests either: when a check itself is wrong,
+   say so in the report, apart from the bugs of the app.
 2. **Never test on a server people use**, and never with a real key. Everything here starts its own.
 3. **The repository is public.** Nothing real goes into it or into the report: no company or person, no real program, order or drawing, no address, no key.
 4. Do not make a build, a release or a tag, and do not push without being asked.
@@ -51,7 +51,7 @@ with sync_playwright() as p:
 
 **6. With the real apps:** the suite `apps` (see [README.md](README.md)).
 
-**7. Look for what the suites do not cover**, and add it to the report, or as a new check.
+**7. Look for what the suites do not cover**, and add it to the report.
 
 **8. Write the report.**
 
@@ -130,7 +130,7 @@ Also in: <SOVA or GNEZDO, when the code is shared: see CLAUDE.md>
 The worst first. After the bugs:
 
 1. **Hard to use, but not broken:** where the new person hesitated, with the picture and one idea.
-2. **Mistakes in the tests** that you corrected.
+2. **Mistakes in the tests:** which check, and why it is wrong.
 3. **What was run:** which suites to their end, which not and why, the seeds, the version and commit, how long.
 4. **What was not tested**, and why.
 
