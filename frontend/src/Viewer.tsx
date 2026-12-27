@@ -401,7 +401,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
     e.preventDefault(); e.stopPropagation();
   };
   const back = () => { if (snapping) setSnapping(false); else if (form) { setForm(null); reset(); } else if (picks.length) reset(); else if (tool !== "hand") choose("hand"); else if (sel !== null) setSel(null); else if (full) setFull(false); };
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (busy) return;
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

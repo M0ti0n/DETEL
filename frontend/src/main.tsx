@@ -1,4 +1,4 @@
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { api, ApiError, type Order, type Plate, type State, type User } from "./api";
 import { C, errorText, useDetel, type Choice, type Ctx } from "./ctx";
@@ -158,7 +158,8 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
   const next = () => { if (!sheet || ui.q) return; const l = queue(s, m.id).flatMap((j) => j.sheets), i = l.findIndex((x) => x.file === sheet.file), n = l[i + 1] ?? l[i - 1]; if (n) set({ file: n.file, pick: null, glow: null }); };
 
   const canvas = full && !setTab && !!m;
-  useEffect(() => {
+  // listening from the moment it is seen, as in Viewer: otherwise a key right after opening is lost
+  useLayoutEffect(() => {
     if (!canvas || busy) return;
     const f = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".view")) setFull(false); };   // in a drawing it first ends what was begun there
     window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f);
