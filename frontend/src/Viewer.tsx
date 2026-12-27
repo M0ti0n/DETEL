@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { errorText, useDetel } from "./ctx";
-import { kindOf, device, inApp, keep, read } from "./device";
+import { kindOf, ui, device, inApp, keep, read } from "./device";
 import { add, clipLine, dist, findSnap, foot, mul, orthoSnap, pickEntity, sub, unit, on as onRound, axisAt, type Aid, type Pick, type Pt, type SnapKind } from "./draw/geo";
 import { across, labelAt, markDist, measure, moveLabel, pickPoint, plain, anchor, scaleAt, scaleText, valueText, viewAt, type Mark, type MarkData, type Tool } from "./draw/marks";
 import { around, areaAt, find as findSpots, frameOf, positions, spots, type Spot } from "./draw/find";
@@ -17,6 +17,8 @@ const snapsOff = (): Snaps[] => read("detel.snapoff", "dims").split(",").filter(
 const REACH = { mouse: 11, pen: 13, touch: 26 };
 const HOLD = 220, LOUPE = 150, ZOOM = 3;
 type Kind = keyof typeof REACH;
+/** a finger covers fewer pixels on a big screen */
+const reach = (k: Kind) => REACH[k] * Math.max(0.6, Math.min(1.2, ui.u));
 interface Hit { p: Pt; snap: SnapKind | null; pick: Pick }
 type Gesture =
   | { g: "pan"; from?: Pt; t?: number }
@@ -154,7 +156,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
 
   /** What is under a screen point, for the tool in use. */
   const find = (q: Pt, k: Kind, use: Tool, from?: Pt): Hit | null => {
-    const p = mm(q), tol = REACH[k] / v!.s, ents = near(p, tol);
+    const p = mm(q), tol = reach(k) / v!.s, ents = near(p, tol);
     const line = () => {   // the nearest line, arc or circle; or an aid line
       let best: Pick | null = null, d = tol;
       for (const e of ents) {
@@ -251,7 +253,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
   /** What was deleted last, for the undo button; saved: tapped once, the second tap deletes it for everyone. */
   const gone = useRef<{ m: Mark }[]>([]), sure = useRef<number | null>(null);
   const erase = async (q: Pt, k: Kind) => {
-    const p = mm(q), near = marks.map((m) => ({ m, d: markDist(m, p) * v!.s })).filter((x) => x.d <= REACH[k]).sort((a, b) => a.d - b.d)[0]?.m, m = markAt(q, k) ?? near;
+    const p = mm(q), near = marks.map((m) => ({ m, d: markDist(m, p) * v!.s })).filter((x) => x.d <= reach(k)).sort((a, b) => a.d - b.d)[0]?.m, m = markAt(q, k) ?? near;
     if (!m) { sure.current = null; setSel(null); say("del.none"); return; }
     if (m.id < 0) { gone.current.push({ m }); setOwn((x) => x.filter((o) => o.id !== m.id)); setSel(null); say("del.done"); return; }
     if (!can) { say("del.notYours"); return; }
@@ -292,7 +294,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
   const handles = (m: Mark): Pt[] => (m.id > 0 ? [] : m.t === "aid" ? [m.a, m.b] : m.t === "note" ? [m.at] : m.t === "scale" ? [] : m.picks.map(pickPoint));
   /** the mark under a screen point */
   const markAt = (q: Pt, k: Kind) => {
-    const r = REACH[k] + 5;
+    const r = reach(k) + 5;
     return [...marks].reverse().find((m) => {
       const l = labelAt(m);
       if (l) { const w = px(l), half = m.t === "note" ? Math.min(110, 12 + m.text.length * 4) : 34; if (Math.abs(q.x - w.x) < half && Math.abs(q.y - w.y) < r) return true; }
@@ -328,7 +330,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
     if (tool === "hand") {
       const m = chosen;
       if (m && m.id < 0) {
-        const i = handles(m).findIndex((p) => dist(px(p), q) < REACH[k] + 3);
+        const i = handles(m).findIndex((p) => dist(px(p), q) < reach(k) + 3);
         if (i >= 0) grab = { id: m.id, i };
         else if (markAt(q, k)?.id === m.id && labelAt(m) && dist(px(labelAt(m)!), q) < 110) { ges.current = { g: "label", id: m.id }; return; }
       }

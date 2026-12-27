@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useDetel } from "./ctx";
-import { kindOf } from "./device";
+import { kindOf, ui } from "./device";
 import { Icon } from "./icons";
 
 /** s: pixels for 1 mm; x, y: where the sheet's corner is on the screen */
@@ -22,7 +22,7 @@ export function useColor() {
 export function Stage({ id, w, h, paint, tap, children }: { id: string; w: number; h: number; paint: (g: CanvasRenderingContext2D, v: At) => void; tap: (mm: P) => void; children?: ReactNode }) {
   const { t } = useDetel(), box = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), [size, setSize] = useState({ w: 0, h: 0 }), [v, setV] = useState<At | null>(null);
   const down = useRef(new Map<number, P>()), ges = useRef<{ g: "tap" | "pan" | "two"; at: P; d?: number } | null>(null);
-  const side = size.w > 620 ? 62 : 0, top = 62;
+  const side = size.w > 620 ? 62 * ui.u : 0, top = 62 * ui.u;
   const fitted = useCallback((): At | null => { if (!size.w || !w || !h) return null; const s = Math.min((size.w - 20 - side) / w, (size.h - 20 - top) / h); return { s, x: (size.w - side - w * s) / 2, y: top + (size.h - top - h * s) / 2 }; }, [size, w, h, side]);
   useEffect(() => { const b = box.current!, r = new ResizeObserver(() => setSize({ w: b.clientWidth, h: b.clientHeight })); r.observe(b); return () => r.disconnect(); }, []);
   useEffect(() => setV(fitted()), [id, fitted]);

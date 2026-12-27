@@ -47,6 +47,8 @@
 - **Not in it:** printing (never), opening STEP files from the tablet, downloads, camera, notifications, remote control, the Play Store. DETEL hides the buttons for them there.
 - **An old web view has to do.** A tablet with Android 14 can come with one from 2023 (Chrome 113) and never get a newer one. DETEL has a fallback for its colors
   (`vite.config.ts`) and for the PDF reader (`draw/old.ts`). When something newer is used in the web app, it needs one too.
+- **Sizes:** `styles.css` is written for a 10" tablet. `frontend/real-size.ts` turns its sizes into ones that follow the screen: buttons and gaps (`--u`) shrink more than text (`--t`).
+  Write plain pixels there; widths that hold text are recognized by being 74 or more.
 - **It does not target Android 17 yet** (`targetSdk` 36): from there Android would ask the user whether the app may reach the local network.
 
 ## Open questions

@@ -2,6 +2,9 @@
 
 ## Next build
 
+- **Sizes follow the screen.** On a 24" screen buttons are now about two thirds of their size on a 10" tablet and text four fifths, so that much more of the drawing is seen.
+  DETEL recognizes a big screen by its resolution; in *Nastavitve → Ta naprava* its inches can be chosen, and a zoom. A 10" tablet stays as it was
+- With little room, titles get shorter and buttons go to a second line, instead of words broken in two
 - Drawings: **Mera X/Y** measures along X or Y only, as DIMLINEAR in AutoCAD: two points, then the place of the dimension (above or below: X, beside: Y).
   **Mera** stays the shortest distance
 - Drawings: **Lovljenje** chooses what a point snaps to: ends, middles, centers, crossings, onto a line, aid lines, dimension lines. Dimension lines are off at first.

@@ -135,7 +135,9 @@ Gumb **3D** odpre model STEP iz mape naročila. Z enim prstom vrtiš, z dvema pr
 
 Meni odpre gumb **DETEL** levo zgoraj.
 
-* **Ta naprava:** kateri stroj je ob tej tablici, ali sme potrjevati samo na njem, velikost gumbov, način dela in videz.
+* **Ta naprava:** kateri stroj je ob tej tablici, ali sme potrjevati samo na njem, velikost zaslona in gumbov, način dela in videz.
+  * **Velikost zaslona:** na velikem zaslonu so gumbi in besedilo sami od sebe manjši, da ostane več prostora za risbo. Če niso pravi, izberi, koliko palcev meri zaslon po diagonali.
+  * **Povečava** vse skupaj poveča ali pomanjša, če želiš drugače.
 * **Zgodovina:** kdo je kaj naredil.
 
 ### Samo za skrbnika

@@ -1,6 +1,7 @@
 @import "./fonts/fonts.css";
 /* the look of the approved prototype; below it the drawing viewer SOVA has */
-:root{color-scheme:light dark;--ink:light-dark(#1b2a30,#e6ecee);--ink2:light-dark(#4f6168,#a9b8be);--line:light-dark(#d0dbdb,#3a474d);--floor:light-dark(#e3eae9,#141b1f);--plate:light-dark(#fff,#1e272c);--soft:light-dark(#f1f5f5,#273238);--top:light-dark(#7a1c40,#5e1431);--topd:light-dark(#5f1230,#430c22);--acc:light-dark(#7a1c40,#ff9dbd);--acct:light-dark(#f8e4eb,#46202f);--ok:light-dark(#2d6f1b,#8bd070);--okt:light-dark(#e2f2da,#22381b);--bad:light-dark(#b02a1a,#ff8c7d);--badt:light-dark(#fce5e1,#43201b);--warn:light-dark(#7a5600,#f3c74d);--warnt:light-dark(#fff1c4,#3d3110);--steel:light-dark(#c9d3d6,#39464c);--go:light-dark(#2d6f1b,#3b8526);--start:light-dark(#8a5a00,#a56d05);--cond:"Barlow Semi Condensed",Barlow,sans-serif}
+/* sizes are for a 10" tablet; real-size.ts makes them fit other screens */
+:root{--u:1px;--t:1px;color-scheme:light dark;--ink:light-dark(#1b2a30,#e6ecee);--ink2:light-dark(#4f6168,#a9b8be);--line:light-dark(#d0dbdb,#3a474d);--floor:light-dark(#e3eae9,#141b1f);--plate:light-dark(#fff,#1e272c);--soft:light-dark(#f1f5f5,#273238);--top:light-dark(#7a1c40,#5e1431);--topd:light-dark(#5f1230,#430c22);--acc:light-dark(#7a1c40,#ff9dbd);--acct:light-dark(#f8e4eb,#46202f);--ok:light-dark(#2d6f1b,#8bd070);--okt:light-dark(#e2f2da,#22381b);--bad:light-dark(#b02a1a,#ff8c7d);--badt:light-dark(#fce5e1,#43201b);--warn:light-dark(#7a5600,#f3c74d);--warnt:light-dark(#fff1c4,#3d3110);--steel:light-dark(#c9d3d6,#39464c);--go:light-dark(#2d6f1b,#3b8526);--start:light-dark(#8a5a00,#a56d05);--cond:"Barlow Semi Condensed",Barlow,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html,body,#root{height:100%}
 body{margin:0;background:var(--floor);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-serif;overflow:hidden}
@@ -74,7 +75,7 @@ dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .b
 .bad{color:var(--bad)}.good{color:var(--ok)}
 .band{padding:9px 16px;background:var(--warnt);color:var(--warn);font-weight:600;text-align:center;grid-column:1/-1}#app>.band{position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:9;border-radius:10px;box-shadow:0 4px 18px #0003}
 .signin{min-height:100%;display:grid;place-items:center;padding:20px}.signin form{width:min(370px,100%);display:grid;gap:14px;padding:28px;background:var(--plate);border:1px solid var(--line);border-radius:14px;justify-items:start}.signin h1{font-size:30px;letter-spacing:.08em}.signin img{border-radius:18px;border:1px solid var(--line)}.signin :is(label,p){width:100%;font-weight:600}.signin p{font-weight:400}.signin input{width:100%;height:52px;margin-top:4px;border:1.5px solid var(--line);border-radius:10px;background:var(--plate);padding:0 13px;font-weight:400}.signin .btn{width:100%}
-#top img{flex:none;border-radius:9px}
+#top img{flex:none;width:42px;height:42px;border-radius:9px}
 #view{overflow:hidden}#view>#src{grid-area:stage;position:relative;left:auto;top:auto;margin:9px 0 0 10px;align-self:start;justify-self:start;z-index:2}
 #stage>.empty.over{position:absolute;inset:74px 12px auto;margin:auto;max-width:560px;padding:18px;border-radius:12px;background:var(--plate);color:var(--ink)}#stage>.empty:not(.over){padding-top:18vh}
 #src select{height:49px;max-width:min(420px,60vw);border:1.5px solid var(--line);border-radius:10px;background:var(--plate);padding:0 12px}
@@ -95,7 +96,7 @@ dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .b
 
 /* ---- the drawing viewer ---- */
 .view{grid-column:1/-1;grid-row:2/-1;min-height:0;display:grid;grid-template:auto minmax(0,1fr) auto/92px minmax(0,1fr);background:var(--plate);position:relative;overflow:hidden}
-.view header{grid-column:1/3;display:flex;align-items:center;gap:8px;min-height:48px;padding:5px 10px;border-bottom:1px solid var(--line)}.view header select{width:auto;max-width:38vw;height:38px}.view header .sp{flex:1}.view header .sc{white-space:nowrap;font-size:14px;color:var(--ink2)}
+.view header{grid-column:1/3;display:flex;align-items:center;gap:8px;min-height:48px;padding:5px 10px;border-bottom:1px solid var(--line)}.view header select{width:auto;max-width:38vw;height:38px}.view header .sp{flex:1}.view header .sc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--ink2)}
 .view header button,.view header a{min-width:42px;min-height:38px;padding:0 12px;border-radius:7px;border:1.5px solid var(--line);font-weight:600;color:var(--ink);text-align:center;text-decoration:none;line-height:35px}.view header button:hover,.view header a:hover{background:var(--soft)}
 .view nav{display:flex;flex-direction:column;gap:3px;padding:6px;overflow-y:auto;border-inline-end:1px solid var(--line)}.view nav button{display:grid;place-items:center;align-content:center;gap:1px;flex:0 1 62px;min-height:44px;border-radius:9px;font:600 13px/1.1 var(--cond);text-align:center;color:var(--ink2)}.view nav button:hover{background:var(--soft)}.view nav button[aria-pressed=true]{background:var(--acct);color:var(--acc)}
 .view nav svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -135,3 +136,9 @@ dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .b
 #turn .seg{width:100%}#turn .seg button{flex:1}#turn .pv{height:min(300px,38vh);margin:12px 0;display:grid;place-items:center}#turn canvas{width:100%;height:100%}#turn .btn{white-space:normal;overflow-wrap:anywhere}
 .keybox{display:flex;gap:8px;align-items:flex-end}.keybox label{flex:1;min-width:0}.keybox .btn{flex:none}
 .band.new{position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:9;margin:0;display:flex;align-items:center;gap:14px;border-radius:10px;box-shadow:0 4px 18px #0003}
+.stepz{display:flex;align-items:center;gap:10px}.stepz output{min-width:74px;text-align:center;font-weight:600}.opt select{justify-self:start;min-width:160px;height:48px;border:1.5px solid var(--line);border-radius:10px;background:var(--plate);padding:0 12px}
+/* little room, or everything enlarged: a second line instead of words broken in two */
+#head,.view header{flex-wrap:wrap}#head .btn,.view header button,.view header a,#foot .btn,.view footer .btn,#head>.sm{white-space:nowrap}
+#head .btn.go{margin-inline-start:auto}
+@media(min-width:621px){#head .t{flex:1 1 88px}}
+@media(min-width:761px){.view header select{flex:1 1 120px;max-width:fit-content}}

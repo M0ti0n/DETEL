@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, type Ev, type Kind, type MachineSet, type Role, type User } from "./api";
 import { errorText, useDetel } from "./ctx";
-import { device, inApp, INPUTS, setDevice, SIZES } from "./device";
+import { device, inApp, INPUTS, SCREENS, setDevice, SIZES, ui } from "./device";
 import { eventText } from "./events";
 import { Bird, Icon, KIND_ICON } from "./icons";
 import { isKey, type Key } from "./i18n";
@@ -202,6 +202,8 @@ function Device() {
       <Seg label={t("home")} hint={t("homeHint")} value={String(d.home)} options={[["0", t("none")], ...s.machines.map((m): [string, string] => [String(m.id), m.name])]} set={(v) => set({ home: +v, ...(v === "0" ? { lock: false } : {}) })} />
       {d.home > 0 && <Seg label={t("lock")} hint={t("lockHint")} value={d.lock ? "1" : ""} options={[["", t("lockNo")], ["1", t("lockYes")]]} set={(v) => set({ lock: !!v })} />}
       <Seg label={t("input")} hint={t(`inT.${d.input}`)} value={d.input} options={INPUTS.map((k) => [k, t(`in.${k}`)])} set={(input) => set({ input })} />
+      <div className="opt"><label htmlFor="screen"><b>{t("screen")}</b><small>{t("screenHint")}</small></label><select id="screen" value={d.screen} onChange={(e) => set({ screen: +e.target.value })}>{SCREENS.map((x) => <option key={x} value={x}>{x ? `${String(x).replace(".", ",")}"` : t("in.auto")}</option>)}</select></div>
+      <div className="opt"><div><b>{t("zoomUi")}</b><small>{t("zoomNow", { u: Math.round(ui.u * 100), t: Math.round(ui.t * 100) })}</small></div><div className="stepz"><button className="btn sq" aria-label={t("smallerUi")} disabled={d.zoom <= 60} onClick={() => set({ zoom: d.zoom - 10 })}>−</button><output>{d.zoom} %</output><button className="btn sq" aria-label={t("biggerUi")} disabled={d.zoom >= 160} onClick={() => set({ zoom: d.zoom + 10 })}>+</button></div></div>
       <Seg label={t("buttons")} value={d.size} options={SIZES.map((k) => [k, t(`sz.${k}`)])} set={(size) => set({ size })} />
       <Seg label={t("theme")} hint={t("themeHint")} value={theme} options={(["light", "dark", "auto"] as const).map((k) => [k, t(`th.${k}`)])} set={setTheme} />
     </>

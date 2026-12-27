@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "./api";
 import { errorText, useDetel } from "./ctx";
-import { kindOf } from "./device";
+import { kindOf, ui } from "./device";
 import { fileUrl, type FileInfo } from "./draw/sheet";
 import { Icon } from "./icons";
 import { bendsN, num, partName, pcs } from "./logic";
@@ -73,7 +73,7 @@ export function View3d({ ord, files, own, close, hasDrawing, openDrawing, childr
   useEffect(() => { const b = box.current!, r = new ResizeObserver(() => { setSize({ w: b.clientWidth, h: b.clientHeight }); fitNow.current = true; }); r.observe(b); return () => r.disconnect(); }, []);
 
   // ---- the picture ----
-  const W = size.w, H = size.h, side = W > 620 ? 62 : 0;
+  const W = size.w, H = size.h, side = W > 620 ? 62 * ui.u : 0;
   const off = useCallback((q: Item): V3 => (apart && sc?.whole ? mul(sub(q.c, sc.c), 0.7) : [0, 0, 0]), [apart, sc]);
   const view = useMemo(() => {
     if (!sc || !W || !H) return null;
