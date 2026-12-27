@@ -2,6 +2,10 @@
 
 ## Next build
 
+Nothing yet.
+
+## DETEL 0.3.3 · 2026-12-27
+
 - **The whole screen for the drawing**, the 3D model or the sheet: a new button hides everything else. What an operator needs floats over it: the drawing before and after, confirming,
   zoom, and the tools, which fold into one button. It stays on from drawing to drawing and after a restart
 - **Files and sheets of a drawing as tabs** instead of in a menu: *Nastavitve → Ta naprava → Datoteke in listi risbe*
