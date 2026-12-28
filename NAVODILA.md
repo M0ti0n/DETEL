@@ -145,6 +145,18 @@ Gumb **3D** odpre model STEP iz mape naročila. Z enim prstom vrtiš, z dvema pr
 * Sestav lahko **razstaviš**, izbereš del, pogledaš samo njega ali odpreš njegovo risbo.
 * Če modela v mapi ni, lahko odpreš datoteko STEP s tablice.
 
+## Iskanje po strežniku (SOKOL)
+
+Ko je SOKOL povezan, je njegov gumb levo pod stroji. Išče po vseh mapah na strežniku z datotekami, tudi po starih naročilih. Kaže risbe **DWG**, **DXF** in **PDF**.
+
+1. Vpiši številko, ime ali mapo, lahko več besed skupaj. `16061002` najde tudi `1606-10-02`. Dokler ne vpišeš ničesar, so tu zadnje spremenjene risbe.
+2. Datoteko **pridrži s prstom** ali jo klikni z **desnim gumbom**. Pokaže se, kje je. Deluje tudi navaden dotik.
+3. Izberi **Odpri**. Risba se odpre na enakem mestu in z enakimi orodji za merjenje kot pri krivljenju. Puščici ob imenu gresta na naslednjo najdeno risbo.
+
+* Taka risba ne spada k nobeni nalogi, zato tu ni gumbov **Upognjeno** in **Slab kos**, mere pa se ne shranijo. Ko DETEL zapreš, jih ni več.
+* **Pazi, katera risba je prava:** v starih mapah so tudi stare različice. Mapa in datum pišeta pod imenom.
+* Svetlejše datoteke DETEL najde, odpreti pa jih ne more, ker te mape ne vidi. Skrbnik jo lahko poveže.
+
 ## Nastavitve
 
 Meni odpre gumb **DETEL** levo zgoraj.
@@ -164,6 +176,8 @@ Meni odpre gumb **DETEL** levo zgoraj.
   * **KOS:** naslov in ključ, ki ga narediš v KOS.
   * **GNEZDO:** naslov in ključ. V GNEZDU ga narediš pod *Settings → Administration → Status API keys*, s kljukico *May mark sheets as cut*.
     Pri vsakem stroju lahko izklopiš *Po izteku časa je tabla izrezana*.
+  * **SOKOL:** samo naslov, ključa ni. Risbe iz mape z naročili se odprejo takoj. Za druge mape vpiši, kje so na strežniku DETLA; prej jih je treba priklopiti
+    ([navodila za namestitev](INSTALLATION%20GUIDE/README.md#5-povezave)).
   * **Dostop za SOVO in AI:** ključ, s katerim SOVA ali AI agent bere slabe kose, table in krivljenje. Pokaže se samo enkrat. Spremeniti z njim ni mogoče ničesar.
     AI agentu lahko naročiš na primer: »Naredi poročilo o slabih kosih zadnjega tedna.«
 * **Administracija:** uporabniki in varnostna kopija.
@@ -196,5 +210,6 @@ Na tablici ob stroju se DETEL lahko odpre sam, čez cel zaslon, takoj ko tablico
 | Ni pozicij *Za krivljenje* | Table morajo biti potrjene kot izrezane. Vse ostalo je pod *Vse* |
 | Tabla v GNEZDU ni označena | Nastavitve → Povezave → GNEZDO: tam piše, kaj čaka in katerih programov GNEZDO ne pozna |
 | Zavrtenega programa ni mogoče shraniti | Mapa laserja je povezana samo za branje. Skrbnik znova zažene `detel-mapa.sh laser` in dovoli shranjevanje |
+| SOKOL risbo najde, *Odpri* pa ne dela | DETEL te mape ne vidi: *Nastavitve → Povezave → SOKOL* |
 | Risbe ni | V mapi `RISBE` naročila mora biti datoteka, ki se začne s številko risbe |
 | Ni povezave s strežnikom | DETEL poskuša sam. Kar je potrjeno, je shranjeno |

@@ -31,11 +31,13 @@ public static class Program
         b.Services.AddSingleton<Gnezdo>();
         b.Services.AddHostedService(s => s.GetRequiredService<Gnezdo>());
         b.Services.AddSingleton<Share>();
+        b.Services.AddSingleton<Sokol>();
         // KOS answers as HTTP/1.0 and hangs up after every answer without saying so: a reused connection fails about one call
         // in five, so each call gets a connection of its own. It is on the company network: never through a proxy.
         b.Services.AddHttpClient("kos", h => h.Timeout = TimeSpan.FromSeconds(30))
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.Zero, UseProxy = false, AllowAutoRedirect = false });
         b.Services.AddHttpClient("gnezdo", h => h.Timeout = TimeSpan.FromSeconds(20)).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false });
+        b.Services.AddHttpClient("sokol", h => h.Timeout = TimeSpan.FromSeconds(8)).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(4) });
         b.Services.AddResponseCompression(o => { o.EnableForHttps = true; o.MimeTypes = ["application/json", "text/html", "text/css", "text/javascript", "image/svg+xml", "model/step", "text/plain"]; });
         b.WebHost.ConfigureKestrel(k => { k.AddServerHeader = false; k.Limits.MaxRequestBodySize = 1024 * 1024; });
         b.AddDetelAuth(b.Configuration["Detel:DataDir"] is { Length: > 0 } d ? d : Path.Combine(AppContext.BaseDirectory, "data"));
@@ -92,6 +94,7 @@ public static class Program
         Gnezdo.MapGnezdo(app);
         Share.MapShare(app);
         Drawings.MapDrawings(app);
+        Sokol.MapSokol(app);
         Admin.MapAdmin(app);
         // a call with something other than JSON ends here too: a form of another site, for example
         app.Map("/api/{**rest}", (HttpContext x) => { throw x.Request.ContentType is not null && !x.Request.HasJsonContentType() ? new Refused("badRequest", null, 415) : new Refused("notFound", null, 404); });

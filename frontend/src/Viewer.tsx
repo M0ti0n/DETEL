@@ -8,7 +8,7 @@ import { kindOf, ui, device, inApp, keep, read } from "./device";
 import { add, clipLine, dist, findSnap, foot, mul, orthoSnap, pickEntity, sub, unit, on as onRound, axisAt, type Aid, type Pick, type Pt, type SnapKind } from "./draw/geo";
 import { across, labelAt, markDist, measure, moveLabel, pickPoint, plain, anchor, scaleAt, scaleText, valueText, viewAt, type Mark, type MarkData, type Tool } from "./draw/marks";
 import { around, areaAt, find as findSpots, frameOf, positions, spots, type Spot } from "./draw/find";
-import { fileUrl, loadSheets, nearby, type Box, type FileInfo, type Sheet, type View } from "./draw/sheet";
+import { fileUrl, loadSheets, nearby, type Box, type FileInfo, type From, type Sheet, type View } from "./draw/sheet";
 import type { Key } from "./i18n";
 import { shortNames, when } from "./logic";
 
@@ -51,11 +51,11 @@ const TOOLS: Tool[] = ["hand", "dim", "lin", "round", "arc", "ang", "aid", "note
 const kept = new Map<string, Mark[]>();
 /** A size as typed: 850, 12,5 or 850 mm. Anything else is no size (Number() would take 1e999 and 0x10). */
 const sizeOf = (s: string) => { const m = /^(\d{1,6}(?:[.,]\d+)?)\s*(?:mm)?$/i.exec(s.trim()); return m ? +m[1].replace(",", ".") : 0; };
-export const unsaved = () => [...kept.values()].some((l) => l.length);
+export const unsaved = () => [...kept].some(([k, l]) => l.length && !k.startsWith("sokol/"));
 
 /** One drawing file. swipe: the next or the previous drawing, when the whole sheet is in sight; pos: a position to show when it is opened. */
-export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: { pos?: string; ord: number; files: FileInfo[]; name: string; setName: (n: string) => void; busy: boolean; swipe: (k: 1 | -1) => void; extra?: ReactNode }) {
-  const { t, can, full, setFull, tools, setTools } = useDetel(), key = `${ord}|${name}`;
+export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: { pos?: string; ord: From; files: FileInfo[]; name: string; setName: (n: string) => void; busy: boolean; swipe: (k: 1 | -1) => void; extra?: ReactNode }) {
+  const { t, can, full, setFull, tools, setTools } = useDetel(), found = typeof ord === "string", key = `${found ? "sokol/" : ""}${ord}|${name}`;   // found by SOKOL: not of an order, so nothing is saved with it
   const [sheets, setSheets] = useState<Sheet[] | null>(null), [bad, setBad] = useState(""), [page, setPage] = useState(0);
   const [saved, setSaved] = useState<Mark[]>([]), [own, setOwn0] = useState<Mark[]>(() => kept.get(key) ?? []), [sel, setSel] = useState<number | null>(null);
   const setOwn = useCallback((f: Mark[] | ((l: Mark[]) => Mark[])) => setOwn0((l) => { const n = typeof f === "function" ? f(l) : f; if (n.length) kept.set(key, n); else kept.delete(key); return n; }), [key]);
@@ -94,7 +94,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
   const say = (k: Key, a?: Record<string, unknown>) => setMsg(t(k, a));
 
   // ---- the file ----
-  const readMarks = useCallback(() => api<Mark[]>("GET", `/orders/${ord}/marks?name=${encodeURIComponent(name)}`).then(setSaved).catch((e: unknown) => setMsg(errorText(e))), [ord, name]);
+  const readMarks = useCallback(() => typeof ord === "string" ? Promise.resolve() : api<Mark[]>("GET", `/orders/${ord}/marks?name=${encodeURIComponent(name)}`).then(setSaved).catch((e: unknown) => setMsg(errorText(e))), [ord, name]);
   const kind = info?.kind;
   useEffect(() => {
     if (!info) return;
@@ -492,7 +492,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
         {picks.length > 0 && <button className="btn" onClick={reset}>{t("cancel")}</button>}
         {tool !== "hand" && <button className="btn" onClick={() => choose("hand")}>{t("finish")}</button>}
         <button className="btn" disabled={!own.length && !picks.length && !(tool === "del" && gone.current.length)} onClick={undo}>{t("undo")}</button>
-        {can && <button className="btn main" disabled={!own.length} onClick={() => void save()}>{t("save")}{own.length > 0 && ` (${own.length})`}</button>}
+        {can && !found && <button className="btn main" disabled={!own.length} onClick={() => void save()}>{t("save")}{own.length > 0 && ` (${own.length})`}</button>}
       </footer>
     </section>
   );

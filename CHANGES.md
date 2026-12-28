@@ -2,7 +2,13 @@
 
 ## Next build
 
+- **Search over the whole file server with SOKOL.** When an admin connects it (*Povezave → SOKOL*, only its address, no key), its icon is on the left below the machines. It finds DWG,
+  DXF and PDF by number, name or folder. A long press or a right click on a file, then *Odpri*, opens it in the same canvas, with the same measuring tools, as the drawings at the press
+  brake. It belongs to no job, so nothing can be confirmed there and its measures are not saved. Works with SOKOL 0.3.0 on Windows or Linux, also on another server
+- What DETEL can open is what its own server can read. The orders folder is found in SOKOL's list by itself; for the rest an admin connects the folder read-only and writes its path beside it
 - The text on the buttons of a pop-up window is centered
+- A swipe sideways over the picture could be taken by the browser as "back" and leave DETEL. Not any more
+- A window that comes while a finger is still down no longer closes when the finger is lifted
 
 ## DETEL 0.3.5 · 2026-12-28
 

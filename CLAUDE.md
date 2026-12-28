@@ -1,7 +1,7 @@
 # DETEL: rules for working on this repository
 
 - Read `docs/PLAN.md` first. When a decision is made, move it out of "Open questions" and write it down there.
-- DETEL only reads from the machines' folders, KOS and the orders folder. One exception: a laser program turned by 90° is saved as a new file beside the
+- DETEL only reads from the machines' folders, KOS, the orders folder and the folders connected for SOKOL's search (`Sokol.cs`). One exception: a laser program turned by 90° is saved as a new file beside the
   original (`Turn.cs`), calculated on the server from the file there. Never overwrite, change or delete a program, and never add anything else that writes. GNEZDO is told one thing: which
   sheets are being cut or are cut (`Gnezdo.cs`), with a key made for that. Other apps and AI agents only read from DETEL (`Share.cs`).
 - `Turn.cs` and `draw/faces.ts` follow GNEZDO's NC View (`tools/ncview`: `ncrotate.c`, `ncfaces.c`). A fix in one goes into the other; the result must be the same

@@ -1,6 +1,6 @@
 """Shared by the suites: checks that go on after a failure, a client for DETEL, a KOS and a GNEZDO that can be told to misbehave, a cable that can be
 pulled out, and the tablets. A suite prints one line for each check, "ok  what" or "FAIL what | why"; all.py collects them."""
-import contextlib, http.cookiejar, json, os, random, re, select, socket, subprocess, sys, threading, time, traceback, urllib.error, urllib.parse, urllib.request
+import unicodedata, contextlib, http.cookiejar, json, os, random, re, select, socket, subprocess, sys, threading, time, traceback, urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -133,6 +133,28 @@ class Kos(_Http):
         return s
 def plate(pos, t="PL 5", qty=1, a=100, b=50, mat="S235JR"): return {"pos": str(pos), "type": "material", "kind": "B", "name": t, "mat": mat, "qty": float(qty), "length_mm": a, "width_mm": b}
 def sub(pos, id, no, qty=1, name="PODSESTAV"): return {"pos": str(pos), "type": "sub-assembly", "qty": float(qty), "drawing_no": no, "name": name, "artikel_id": id}
+
+class Sokol(_Http):
+    """SOKOL's search (its docs/SEARCH.md) as far as DETEL uses it, over real folders. roots: name -> (folder, share)"""
+    ENDS = {"cad": (".dwg", ".dxf"), "pdf": (".pdf",)}
+    def __init__(s, roots): super().__init__(); s.roots, s.asked, s.listing = roots, [], False; s.serve(s.answer)
+    def away(s): s.mode = "cut"; super().away()   # also for those whose connection is still open
+    def answer(s, m, path, h, b):
+        if m != "POST": return 405, {}
+        if path == "/api/state": return 200, {"change": 1, "listing": s.listing, "version": "0.3.0"}
+        if path != "/api/search" or h.get("Origin"): return 403 if h.get("Origin") else 404, {}
+        s.asked.append(b); bare = lambda x: "".join(ch for ch in unicodedata.normalize("NFD", x.lower()) if ch.isalnum()); plain = lambda x: "".join(ch for ch in unicodedata.normalize("NFD", x.lower()) if not unicodedata.combining(ch))
+        words = [a or c for a, c in re.findall(r'"([^"]*)"|(\S+)', b.get("q", ""))]; kind, hide = b.get("kind", ""), {"." + x.lstrip(".") for x in b.get("hide", [])}; l = []; hidden = 0
+        for i, (root, _) in enumerate(s.roots.values()):
+            for d, ds, fs in os.walk(root):
+                for n in ds + fs:
+                    full = os.path.join(d, n); p = os.path.relpath(full, root).replace(os.sep, "/"); isdir = n in ds; end = os.path.splitext(n)[1].lower()
+                    if (kind == "folder") != isdir and kind or kind in s.ENDS and end not in s.ENDS[kind]: continue
+                    if not all(plain(w) in plain(p) or any(ch.isdigit() for ch in w) and bare(w) and bare(w) in bare(p) for w in words): continue
+                    if end in hide and not isdir: hidden += 1; continue
+                    st = os.stat(full); rank = 0 if words and bare("".join(words)) in (bare(n), bare(os.path.splitext(n)[0])) else 1 if all(plain(w) in plain(n) or bare(w) in bare(n) for w in words) else 2
+                    l.append(((rank, not isdir, -st.st_mtime), {"f": i, "p": p, **({"d": True} if isdir else {"s": st.st_size, "t": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(st.st_mtime))})}))
+        l.sort(key=lambda x: x[0]); return 200, {"found": len(l), "hidden": hidden, "files": 1, "dirs": 1, "change": 1, "listing": s.listing, "ms": 1.0, "folders": [{"name": n, "share": sh} for n, (_, sh) in s.roots.items()], "items": [x for _, x in l[:b.get("limit", 200)]]}
 
 class Gnezdo(_Http):
     """GNEZDO's status API as far as DETEL uses it. known: the programs it sent to machines; state: what it was told last; log: all it was told"""

@@ -254,7 +254,7 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
             scrap = await c.Rows("SELECT id, machine_id, file, name, n, why, user_name, at FROM scrap WHERE closed_at IS NULL ORDER BY at DESC LIMIT 1000", r => new { id = r.GetInt64(0), m = r.GetInt64(1), file = r.GetString(2), name = r.GetString(3), n = r.GetInt32(4), why = r.GetString(5), by = r.GetString(6), at = r.GetDateTime(7) }),
             orders = await c.One<string>("SELECT count(*) || '-' || coalesce(extract(epoch FROM max(read_at))::text, '') || '-' || coalesce(sum(place), 0) FROM ord"),
             now = DateTime.UtcNow,
-            kos = await c.Setting("kos.url") is not null, drawings = await c.Setting("drawings.root") is not null,
+            kos = await c.Setting("kos.url") is not null, drawings = await c.Setting("drawings.root") is not null, sokol = await c.Setting("sokol.url") is not null,
         };
     }
 

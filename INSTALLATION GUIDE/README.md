@@ -85,6 +85,23 @@ Naročila se preberejo v ozadju. Pri velikih strojih prvič traja nekaj minut.
    najprej posodobi.
 2. V DETLU pod *Nastavitve → Povezave → GNEZDO* vpiši naslov GNEZDA in ključ ter klikni *Preveri in shrani*.
 
+**SOKOL** (neobvezno): iskanje risb po vsem strežniku z datotekami. SOKOL je lahko na drugem strežniku, tudi na Windows. Ključa ne potrebuje, iskanje pa mora biti v
+njegovi namestitvi vklopljeno (vrata 8098).
+
+1. V DETLU pod *Nastavitve → Povezave → SOKOL* vpiši naslov, na primer `http://192.168.1.10:8098`, in klikni *Preveri in shrani*. Levo pod stroji se pokaže SOKOL.
+2. Risbe iz mape z naročili se že odprejo. Da se odprejo tudi druge, na strežniku DETLA priklopi še mapo, ki jo pregleduje SOKOL. Ime (tu `skupno`) si izbereš sam:
+
+```
+sudo bash detel-mapa.sh skupno
+```
+
+Vpiši pot do mape v skupni rabi (piše v DETLU pri SOKOLU) in uporabnika, ki jo sme brati. Na vprašanje o shranjevanju pritisni samo Enter: ostane **samo za branje**.
+
+3. Pot, ki jo skripta izpiše, na primer `/mnt/detel/skupno`, vpiši v DETLU pri SOKOLU v polje te mape in shrani.
+
+Kar odpreš tu, lahko vidi vsak, ki se sme prijaviti v DETEL. DETEL pokaže samo DWG, DXF in PDF; če so med PDF tudi dokumenti, ki jih delavnica ne sme videti, daj
+uporabniku za to mapo pravico samo do map z risbami.
+
 **SOVA in AI agent** (neobvezno): bereta slabe kose, table in krivljenje. V DETLU pod *Nastavitve → Povezave → Dostop za SOVO in AI* naredi vsakemu svoj ključ. SOVA
 rabi naslov DETLA, AI agent pa naslov DETLA z `/mcp` na koncu.
 

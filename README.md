@@ -25,6 +25,7 @@ The user interface is in **Slovenian**. The user manual (Slovenian) is in [NAVOD
 - **Izrezano** confirms a sheet; **Slab kos** reports a part that has to be cut again. Every step can be undone, and the history says who did it.
 - **The press brake** follows the orders of KOS: order, sklop, drawing. Drawings are measured in the scale of each view, STEP models are turned, taken apart and measured.
 - **A laser program can be turned by 90°**, to fit a part or a small nest to a remnant. It is saved as a new file beside the original, when that folder allows it.
+- With SOKOL connected, finds drawings on the whole file server and opens them with the same measuring tools.
 - Otherwise DETEL writes nothing into the machines' folders, and never into KOS or the orders folder. GNEZDO is told which sheets are being cut and which are cut, when an admin connects it.
 
 ## Install

@@ -16,7 +16,7 @@ export function Settings({ version, tab: want, setTab, reload, back }: { version
   return (
     <section id="set" aria-label={t("settings")}>
       <nav aria-label={t("settings")}>{tabs.map(([k, sub]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{t(k)}<small>{t(sub, { v: version })}</small></button>)}<button data-close="" onClick={back}><b>{t("backToWork")}</b></button></nav>
-      <main>{tab === "administration" ? <><Users reload={reload} /><Backups /></> : tab === "machines" ? <><Machines /><section className="cardx"><DrawingsSet /></section></> : tab === "links" ? <><section className="cardx"><KosSet /></section><section className="cardx"><GnezdoSet /></section><section className="cardx"><Keys /></section></> : <section className="cardx">{tab === "personal" ? <Personal reload={reload} /> : tab === "thisDevice" ? <Device /> : tab === "history" ? <History />
+      <main>{tab === "administration" ? <><Users reload={reload} /><Backups /></> : tab === "machines" ? <><Machines /><section className="cardx"><DrawingsSet /></section></> : tab === "links" ? <><section className="cardx"><KosSet /></section><section className="cardx"><GnezdoSet /></section><section className="cardx"><SokolSet /></section><section className="cardx"><Keys /></section></> : <section className="cardx">{tab === "personal" ? <Personal reload={reload} /> : tab === "thisDevice" ? <Device /> : tab === "history" ? <History />
         : <><Bird size={72} /><h2>DETEL</h2><p>{t("version", { v: version })}</p><p>{t("aboutT")}</p></>}</section>}</main>
     </section>
   );
@@ -166,6 +166,27 @@ function GnezdoSet() {
       {r.url && (r.problem ? <p className="bad">{t(isKey(`e.${r.problem}`) ? `e.${r.problem}` as Key : "e.other", { url: r.url, status: r.problem })} {r.waiting > 0 && t("gnezdoWaits", { n: r.waiting })}</p> : <p className="sm">{t("gnezdoSent", { n: r.sent })} {r.waiting > 0 && t("gnezdoWaits", { n: r.waiting })}</p>)}
       {r.unknown.length > 0 && <p className="sm">{t("gnezdoUnknown", { l: r.unknown.map((x) => x.file).join(", ") })}</p>}
       <div className="row"><button className="btn main" disabled={busy}>{t("checkSave")}</button>{r.hasKey && <button type="button" className="btn bad" onClick={() => void save("", "", "gnezdoDisconnected")}>{t("kosDisconnect")}</button>}</div>
+    </form>
+  );
+}
+/** SOKOL finds files on the whole file server. It has no key; what DETEL can open is what this server has connected as well. */
+interface SokolFolder { name: string; share: string; path: string; orders: string | null }
+function SokolSet() {
+  const { t, s, say, fail } = useDetel(), [url, setUrl] = useState(""), [paths, setPaths] = useState<Record<string, string>>({}), [busy, setBusy] = useState(false), [r, setR] = useState<{ url: string; problem: string | null; folders: SokolFolder[] } | null>(null);
+  const load = () => api<NonNullable<typeof r>>("GET", "/settings/sokol").then((x) => { setR(x); setUrl(x.url); setPaths(Object.fromEntries(x.folders.map((f) => [f.name, f.path]))); }).catch(fail);
+  useEffect(() => { void load(); }, [s.drawings]);   // eslint-disable-line
+  const save = async (u: string, msg: Key) => { setBusy(true); try { await api("PUT", "/settings/sokol", { url: u, folders: paths }); await load(); say(t(msg)); } catch (e) { fail(e); } setBusy(false); };
+  if (!r) return null;
+  return (
+    <form className="frm" onSubmit={(e) => { e.preventDefault(); void save(url, "sokolOk"); }}>
+      <h2>SOKOL</h2>
+      <p>{t("sokolHint")}</p>
+      <label>{t("sokolAddress")}<input value={url} required placeholder="http://streznik:8098" onChange={(e) => setUrl(e.target.value)} /></label>
+      {r.problem && <p className="bad">{t(isKey(`e.${r.problem}`) ? `e.${r.problem}` as Key : "e.other", { url: r.url, status: r.problem })}</p>}
+      {r.folders.map((f) => <label key={f.name}>{t("sokolFolderL", { n: f.name })}<input value={paths[f.name] ?? ""} placeholder={f.orders === null ? `/mnt/detel/${f.name}` : ""} onChange={(e) => setPaths({ ...paths, [f.name]: e.target.value })} />
+        <small>{f.share && `${f.share} · `}{t(f.path ? "sokolAll" : f.orders !== null ? "sokolOrders" : "sokolNone")}</small></label>)}
+      {r.folders.length > 0 && <p className="sm">{t("sokolMore")}</p>}
+      <div className="row"><button className="btn main" disabled={busy}>{t("checkSave")}</button>{r.url && <button type="button" className="btn bad" onClick={() => void save("", "sokolDisconnected")}>{t("kosDisconnect")}</button>}</div>
     </form>
   );
 }

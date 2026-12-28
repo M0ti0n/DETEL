@@ -19,7 +19,7 @@ export interface Plate {
   key: string; order: string; ord: number | null; no: string; name: string; sklop: string; pos: string; position: string; t: number; mat: string; l: number; w: number;
   all: number; cut: number; bent: number; ready: number; flat: boolean; by: string | null; at: string | null; sheets: string[];
 }
-export interface State { machines: Machine[]; sheets: Sheet[]; queue: { m: number; job: string; sort: number }[]; scrap: Scrap[]; orders: string; now: string; kos: boolean; drawings: boolean }
+export interface State { machines: Machine[]; sheets: Sheet[]; queue: { m: number; job: string; sort: number }[]; scrap: Scrap[]; orders: string; now: string; kos: boolean; drawings: boolean; sokol: boolean }
 export interface Drawing { no: string; name: string; qty: number; parent: string; sheet: boolean }
 /** sklopi null: not read from KOS yet */
 export interface Order { id: number; number: string; name: string; customer: string; url: string; sklopi: { name: string; drawings: Drawing[] }[] | null }

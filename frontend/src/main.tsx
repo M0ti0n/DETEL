@@ -12,6 +12,7 @@ import { OrderList, Search, SheetList, shownDrawings, useSheets } from "./List";
 import { Index, num, partName, pcs, queue, serverTime, type Mode } from "./logic";
 import { ScrapDialog } from "./Scrap";
 import { Settings, type SetTab } from "./Settings";
+import { SOKOL, SokolList, SokolView, type SokolUi } from "./Sokol";
 import { unsaved } from "./Viewer";
 import "./styles.css";
 
@@ -63,7 +64,7 @@ function SignIn({ fresh, done }: { fresh: boolean; done: () => Promise<void> }) 
 function App(p: { me: User; version: string; theme: string; setTheme: (v: string) => void; reloadUser: () => Promise<void> }) {
   const { me, reloadUser } = p, can = me.role !== "viewer";
   const [s, setS] = useState<State | null>(null), [orders, setOrders] = useState<Order[]>([]), [lost, setLost] = useState(false);
-  const [toast, setToast] = useState<{ text: string; ev?: number } | null>(null), th = useRef(0), seq = useRef(0), [dlg, setDlg] = useState<ReactNode>(null), dref = useRef<HTMLDialogElement>(null);
+  const [toast, setToast] = useState<{ text: string; ev?: number } | null>(null), th = useRef(0), seq = useRef(0), [dlg, setDlg] = useState<ReactNode>(null), dref = useRef<HTMLDialogElement>(null), began = useRef<EventTarget | null>(null);
   const say = useCallback((text: string, ev?: number) => { setToast({ text, ev }); clearTimeout(th.current); th.current = window.setTimeout(() => setToast(null), ev ? 8000 : 5000); }, []);
   const fail = useCallback((e: unknown) => { if (e instanceof ApiError && e.status === 401) void reloadUser(); else say(errorText(e)); }, [say, reloadUser]);
   const reload = useCallback(async () => {
@@ -93,7 +94,7 @@ function App(p: { me: User; version: string; theme: string; setTheme: (v: string
   const ix = useMemo(() => new Index(orders), [orders]);
 
   const close = useCallback(() => setDlg(null), []), open = useCallback((n: ReactNode) => setDlg(n), []);
-  useEffect(() => { const d = dref.current; if (dlg && d && !d.open) d.showModal(); if (!dlg && d?.open) d.close(); }, [dlg]);
+  useEffect(() => { const d = dref.current; if (dlg && d && !d.open) { began.current = null; d.showModal(); } if (!dlg && d?.open) d.close(); }, [dlg]);
   const ask = useCallback((title: string, text: string, l: Choice[]) => setDlg(<><h2>{title}</h2>{text && <p>{text}</p>}{l.map((c, i) => <button key={i} className={`btn ${c.cls ?? "l"}`} disabled={c.off} onClick={() => { setDlg(null); c.run(); }}>{c.icon && <Icon n={c.icon} />}{c.t}</button>)}<button className="btn" onClick={() => setDlg(null)}>{t("cancel")}</button></>), []);
   const act = useCallback(async (name: string, params: Record<string, unknown>, done: string) => {
     try { const r = await api<{ id: number }>("POST", "/do", { act: name, ...params }); say(done, r.id); await reload(); return true; } catch (e) { fail(e); await reload(); return false; }
@@ -116,7 +117,9 @@ function App(p: { me: User; version: string; theme: string; setTheme: (v: string
     <C.Provider value={ctx}>
       <Work orders={orders} version={p.version} reloadUser={reloadUser} lost={lost} busy={!!dlg} />
       {newer && !lost && <p className="band new">{t("newer")}<button className="btn" onClick={() => location.reload()}>{t("newerLoad")}</button></p>}
-      <dialog ref={dref} onClose={() => { if (!dref.current?.open) close(); }} onClick={(e) => { if (e.target === dref.current) close(); }}>{dlg}</dialog>
+      <dialog ref={dref} onClose={() => { if (!dref.current?.open) close(); }} onPointerDownCapture={(e) => { began.current = e.target; }}
+        // a finger that was already down when the window came (a long press) is lifted over it: that is no press of anything in it
+        onClickCapture={(e) => { if (e.detail > 0 && !began.current) { e.preventDefault(); e.stopPropagation(); } }} onClick={(e) => { if (e.target === dref.current && began.current === dref.current) close(); }}>{dlg}</dialog>
       {toast && <div id="toast" role="status"><span>{toast.text}</span>{toast.ev && <button onClick={() => void undo()}>{t("undo")}</button>}</div>}
     </C.Provider>
   );
@@ -129,7 +132,9 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
   const blank = (id: number): Ui => ({ ...START, ...(s.machines.find((x) => x.id === id)?.kind === "bend" ? { mode: "all", ord: +read("detel.order", "0") || null } : {}) });
   const ui = m ? uis[m.id] ?? blank(m.id) : START, setOf = (id: number, u: Partial<Ui>) => setUis((x) => ({ ...x, [id]: { ...(x[id] ?? blank(id)), ...u } })), set = (u: Partial<Ui>) => setOf(m.id, u);
   useEffect(() => { const f = () => setNarrow(innerWidth <= 940); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
-  const goTo = (id: number, u: Partial<Ui> = {}) => { setMid(id); keep("detel.machine", String(id)); setOf(id, u); setSetTab(null); };
+  // the search over the whole file server: beside the machines, once an admin has connected it
+  const [sokol0, setSokol] = useState(false), sokol = sokol0 && s.sokol, [su, setSu0] = useState<SokolUi>(SOKOL), setSu = (u: Partial<SokolUi>) => setSu0((x) => ({ ...x, ...u }));
+  const goTo = (id: number, u: Partial<Ui> = {}) => { setSokol(false); setMid(id); keep("detel.machine", String(id)); setOf(id, u); setSetTab(null); };
 
   // ---- the press brake's order: the one that was open, else the newest that has drawings ----
   const order = bend ? orders.find((o) => o.id === ui.ord) ?? orders.find((o) => o.sklopi?.length) ?? orders[0] : undefined;
@@ -157,7 +162,7 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
   const openDrawing = (o: Order, n: string) => { set({ ord: o.id, no: n }); setDrawer(false); };
   const next = () => { if (!sheet || ui.q) return; const l = queue(s, m.id).flatMap((j) => j.sheets), i = l.findIndex((x) => x.file === sheet.file), n = l[i + 1] ?? l[i - 1]; if (n) set({ file: n.file, pick: null, glow: null }); };
 
-  const canvas = full && !setTab && !!m;
+  const canvas = full && !setTab && (!!m || sokol);
   // listening from the moment it is seen, as in Viewer: otherwise a key right after opening is lost
   useLayoutEffect(() => {
     if (!canvas || busy) return;
@@ -174,8 +179,13 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
     <div id="app" className={`${setTab ? "setup" : ""}${slim ? " slim" : ""}${drawer ? " open" : ""}${canvas ? ` full${tools ? " tools" : ""}` : ""}`}>
       <header id="top"><button id="brand" aria-haspopup="dialog" aria-label="DETEL" onClick={brand}><Bird /><b className="nm">DETEL</b></button><span className="sp">{lost && <span className="band">{t("offline")}</span>}</span>{!can && <span className="note">{t("viewOnlyNote")}</span>}<button id="who" aria-haspopup="dialog" aria-label={me.name} title={me.name} onClick={who}><Icon n="person" /><span>{me.name}</span></button></header>
       {lost && canvas && <p className="band">{t("offline")}</p>}
-      <nav id="rail" aria-label={t("machinesNav")}>{s.machines.map((x) => { const n = x.kind === "bend" ? 0 : queue(s, x.id).reduce((a, j) => a + j.sheets.length, 0); return <button key={x.id} title={x.name} aria-pressed={!setTab && x.id === m?.id} onClick={() => goTo(x.id)}><Icon n={KIND_ICON[x.kind]} /><span>{x.name}</span>{n > 0 && <b aria-label={t("waitN", { n })}>{n}</b>}</button>; })}</nav>
-      {setTab ? <Settings version={version} tab={setTab} setTab={setSetTab} reload={reloadUser} back={() => setSetTab(null)} /> : !m ? <main id="view"><section id="stage"><div id="no3"><h2>{t("noMachines")}</h2>{admin && <button className="btn main" onClick={() => setSetTab("machines")}>{t("machines")}</button>}</div></section></main> : (
+      <nav id="rail" aria-label={t("machinesNav")}>{s.machines.map((x) => { const n = x.kind === "bend" ? 0 : queue(s, x.id).reduce((a, j) => a + j.sheets.length, 0); return <button key={x.id} title={x.name} aria-pressed={!setTab && !sokol && x.id === m?.id} onClick={() => goTo(x.id)}><Icon n={KIND_ICON[x.kind]} /><span>{x.name}</span>{n > 0 && <b aria-label={t("waitN", { n })}>{n}</b>}</button>; })}{s.sokol && <><hr /><button id="sokol" title="SOKOL" aria-pressed={!setTab && sokol} onClick={() => { setSokol(true); setSetTab(null); if (narrow && !su.at) setDrawer(true); }}><img src="/sokol.png" alt="" /><span>SOKOL</span></button></>}</nav>
+      {setTab ? <Settings version={version} tab={setTab} setTab={setSetTab} reload={reloadUser} back={() => setSetTab(null)} /> : sokol ? (
+        <>
+          <aside id="list" aria-label={t("list")}><SokolList ui={su} set={setSu} opened={() => setDrawer(false)} /></aside>
+          <div id="veil" onClick={() => setDrawer(false)} />
+          <main id="view" className="dw"><SokolView ui={su} set={setSu} menu={menu} busy={busy} /></main>
+        </>) : !m ? <main id="view"><section id="stage"><div id="no3"><h2>{t("noMachines")}</h2>{admin && <button className="btn main" onClick={() => setSetTab("machines")}>{t("machines")}</button>}</div></section></main> : (
         <>
           <aside id="list" aria-label={t("list")}><Search m={m} ui={ui} set={set} />
             {over ? <BendList m={m} plates={plates} ui={ui} set={set} openPlate={openPlate} /> : bend ? <OrderList plates={plates} orders={orders} ui={{ ...ui, ord: order?.id ?? null, no: no ?? "" }} set={set} openDrawing={openDrawing} files={files.files} chooseOrder={(id) => set({ ord: id, no: "", mode: ui.mode === "order" ? "all" : ui.mode })} />

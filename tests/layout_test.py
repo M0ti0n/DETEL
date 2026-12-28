@@ -79,6 +79,8 @@ def go(b, dev, sfx="", keep=None, theme="light", long=False, user="Operater 1", 
         d.press(g.locator("#tools").get_by_role("button", name=T["drawing"], exact=True)) if g.locator("#tools").get_by_role("button", name=T["drawing"], exact=True).count() else None; lst(); step("thickness", lambda: (d.press(d.btn("sort.t")), d.settle(300), d.press(d.btn("bt.all"))))
         if user != "Zaslon": step("thickness-chosen", lambda: d.press(g.get_by_role("button", name=re.compile("^" + re.escape(T["chooseAllOf"].split("{")[0]))).first)); step("bent-more", lambda: d.press(g.locator("#list .bar .btn").last)); shut()
         step("material", lambda: d.press(d.btn("sort.mat"))); d.press(d.btn("sort.order")); hide()
+    with section(f"{W}: SOKOL", lambda: g):
+        home(LA); step("sokol", lambda: (d.press(g.locator("#sokol")), g.locator("#list .fil").first.wait_for())); step("sokol-found", lambda: (g.get_by_role("searchbox").fill("1606-10-01"), d.settle(700))); step("sokol-menu", lambda: d.press(g.locator("#list .fil", has_text=".dxf").first)); step("sokol-open", lambda: (d.press(d.btn("openIt", d.dlg)), g.locator(".view .over").wait_for(), d.settle(400))); lst(); step("sokol-none", lambda: (g.get_by_role("searchbox").fill("ni take risbe"), g.locator("#list .empty").wait_for(), d.settle(500))); hide()
     if quick: pass
     else:
         with section(f"{W}: the whole screen", lambda: g):
@@ -108,6 +110,7 @@ FITTED = ("nc", "nc-turned", "nest", "plasma", "3d", "full-nc", "full-nest", "fu
 S1, PL, KR, LA, USER = "21_1", "Plazma", "Krivljenje", "Laser", "Operater 1"
 z = Shop(kos=shop(False)); os.chmod(z.laser, 0o777); op, L = z.op, z.L; z.gz.seconds = 7200
 for i in range(3): z.put(f"4{i}_1.CNC", nctool.laser(f"4{i}_1", random.Random(i + 3), W=2000, H=2000, most=3, fill=.6)[0])
+z.sokol = Sokol({"disk": (str(z.orders), r"\\streznik\Skupno")}); assert z.a("PUT", "/api/settings/sokol", url=z.sokol.url)[0] == 204
 z.look(); assert op("POST", "/api/turn", machine=L, file="40_1.CNC", deg=90, replace=False)[0] == 200
 op.must("sheet.part", machine=L, file="41_1.CNC", step=3, steps=9); op.must("sheet.hold", machine=L, file="41_1.CNC", why="Čaka na dodatne dele"); op.must("sheet.cut", machine=z.P, file="0149P1.NCP", done=0); z.put("43_1.CNC", nctool.laser("43_1", random.Random(9), most=2)[0]); z.look(); op.must("sheet.cut", machine=L, file="43_1.CNC", done=0); op.must("scrap.add", machine=L, file="21_1.CNC", part="1606-10-01_P1_2kos", n=2, why="Zvito od toplote"); op.must("sheet.run", machine=L, file="21_2.CNC"); until(lambda: op.sheet("21_2.CNC")["needs"], 20)
 with sync_playwright() as p:

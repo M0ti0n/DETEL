@@ -30,6 +30,11 @@
 - **Positions on a drawing** are found by their texts: a number alone in a circle (balloon), or a title such as "Poz. 2". The end of the balloon's line is where the part is.
 - **The views** to look at alone are the windows of the sheet, its blocks, or otherwise lines that lie together.
 - **Measuring** never guesses a scale: a view that does not say it asks for one known dimension.
+- **SOKOL** (search over the whole file server) has a button of its own below the machines, only once it is connected (the owner's decision). It shows DWG, DXF and PDF, nothing else. A file is
+  opened from the window of a long press or a right click; a tap brings the same window, because nothing may need a right click. It opens in the same canvas as at the press brake, and the
+  list stays beside it. It is no drawing of a job: no *Upognjeno*, no *Slab kos*, no saved measures.
+- **SOKOL only tells names. DETEL opens the file from its own read-only connection**, as SOKOL runs on another server (Windows). Which part of its list is the orders folder DETEL finds by the
+  names of the newest order folders; when two places fit equally well (a copy) it does not guess. Other folders an admin writes beside SOKOL's.
 - The nest report has no cutting times: neither the program nor the job file has them.
 
 ### The Android app (`android/`)

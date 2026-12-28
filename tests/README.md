@@ -48,6 +48,7 @@ A full run takes about 45 minutes with two processors. Do not run it on the comp
 | `intended` | a shift as it should go, by people who know DETEL | `NAVODILA.md` |
 | `novice` | the same by people who do not: double presses, wrong buttons, two tablets, lost connection, typing nonsense | nothing counted twice, nothing lost, always a way back |
 | `layout` | 75 screens on 7 devices, in 9 settings, and with very long names: texts inside their buttons, nothing over anything, nothing cut off, nothing moves | rules in `screens.py`, and `layout.json`: where every button was the last time |
+| `sokol` | the search over the whole file server: finding, opening, what must not be given, long press, right click, tap | with `--sokol DIR` the real SOKOL answers instead of the made-up one |
 | `robot` | presses at random, also as a viewer and an admin | the same rules |
 | `away` | KOS, GNEZDO, drawings, the network, the database or DETEL itself go away in the middle | what was confirmed is there afterwards, once |
 | `speed` | 500 sheets, 40 orders, a program with 60,000 lines | limits a person at a machine accepts |

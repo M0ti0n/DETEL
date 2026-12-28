@@ -13,6 +13,7 @@ database "detel", KOS, GNEZDO, SOVA or a machine's folder. Needs PostgreSQL on t
   --jobs N         how many suites at once (default: half of the processors)
   --long           more random work
   --kos/--gnezdo/--sova DIR   the real apps, for the suite "apps" (tests/README.md says where to get them)
+  --sokol DIR      the real SOKOL, for the suite "sokol"
   --out DIR        the report goes there; two runs at once need two folders
   --accept         "layout" writes down where everything is now, as the place where it has to stay
 The report: tests/report/index.html, with pictures."""
@@ -32,6 +33,7 @@ SUITES = [
     ("intended", "intended_test.py", "A shift as it should go: laser, plasma, press brake, by people who know DETEL", 900),
     ("novice", "novice_test.py", "The same by people who do not: double taps, wrong buttons, lost connection, two tablets, going back", 1500),
     ("layout", "layout_test.py", "Every screen on seven devices: texts inside their buttons, nothing over anything, nothing moves", 2700),
+    ("sokol", "sokol_test.py", "The search over the whole file server: finding, opening, what must not be given; with --sokol the real SOKOL", 600),
     ("robot", "robot_test.py", "Presses at random on a phone, a tablet and a PC, and looks for faults a person would see", 1500),
     ("away", "away_test.py", "KOS, GNEZDO, the folders, the network or DETEL itself go away in the middle of work", 1200),
     ("speed", "speed_test.py", "A year of work: 500 sheets, 40 orders, a program with 60,000 lines", 900),
@@ -45,7 +47,7 @@ class Run:
     def go(s):
         t0 = time.time(); db = f"detel_test_{s.name}_{secrets.token_hex(3)}"; tmp = tempfile.mkdtemp(prefix=f"detel-{s.name}-"); os.chmod(tmp, 0o755); procs = []; shots = os.path.join(OUT, s.name); os.makedirs(shots, exist_ok=True); own = None
         env = {**os.environ, "DATA": os.path.join(tmp, "shop"), "SHOTS": shots, "DETEL_LOG": os.path.join(tmp, "detel.log"), "PYTHONUNBUFFERED": "1", "LONG": "1" if s.a.long else "", "CHROME": chrome(), "ACCEPT": "1" if s.a.accept else "", "TMP_SUITE": tmp, "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost"}
-        for k in ("kos", "gnezdo", "sova"): env["APP_" + k.upper()] = os.path.abspath(getattr(s.a, k)) if getattr(s.a, k) else ""
+        for k in ("kos", "gnezdo", "sova", "sokol"): env["APP_" + k.upper()] = os.path.abspath(getattr(s.a, k)) if getattr(s.a, k) else ""
         os.makedirs(env["DATA"])
         try:
             if s.name not in NOSERVER:
@@ -114,7 +116,7 @@ Copy programs or drawings into those folders to try your own. KOS and GNEZDO are
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("suites", nargs="*"); p.add_argument("--app"); p.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2)); p.add_argument("--out", help="where the report goes (default: tests/report)"); p.add_argument("--port", type=int, help="for --play")
     for x in ("build", "long", "list", "accept", "play"): p.add_argument("--" + x, action="store_true")
-    for x in ("kos", "gnezdo", "sova"): p.add_argument("--" + x)
+    for x in ("kos", "gnezdo", "sova", "sokol"): p.add_argument("--" + x)
     a = p.parse_args(); global OUT; OUT = os.path.abspath(a.out or OUT)
     if a.list: return print("\n".join(f"{n:9} {w}" for n, _, w, _ in SUITES))
     if bad := [x for x in a.suites if x not in [s[0] for s in SUITES]]: raise SystemExit(f"No such suite: {', '.join(bad)} (see --list)")
