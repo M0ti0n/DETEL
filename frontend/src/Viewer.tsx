@@ -1,4 +1,5 @@
 import { FullButton } from "./Stage";
+import { useOwnDrag } from "./hold";
 import { Icon } from "./icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -53,7 +54,7 @@ const kept = new Map<string, Mark[]>();
 const sizeOf = (s: string) => { const m = /^(\d{1,6}(?:[.,]\d+)?)\s*(?:mm)?$/i.exec(s.trim()); return m ? +m[1].replace(",", ".") : 0; };
 export const unsaved = () => [...kept].some(([k, l]) => l.length && !k.startsWith("sokol/"));
 
-/** One drawing file. swipe: the next or the previous drawing, when the whole sheet is in sight; pos: a position to show when it is opened. */
+/** One drawing file. swipe: the next or the previous drawing, when the whole sheet is in sight, but not on the whole screen: there only the arrows beside the name change the drawing; pos: a position to show when it is opened. */
 export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: { pos?: string; ord: From; files: FileInfo[]; name: string; setName: (n: string) => void; busy: boolean; swipe: (k: 1 | -1) => void; extra?: ReactNode }) {
   const { t, can, full, setFull, tools, setTools } = useDetel(), found = typeof ord === "string", key = `${found ? "sokol/" : ""}${ord}|${name}`;   // found by SOKOL: not of an order, so nothing is saved with it
   const [sheets, setSheets] = useState<Sheet[] | null>(null), [bad, setBad] = useState(""), [page, setPage] = useState(0);
@@ -378,7 +379,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
     setLens(null);
     if (e.type === "pointercancel" || !g || !sheet || !v) { setHit(null); return; }
     if (g.g === "aim") { const h = aim(q, k, g.grab); setLens(null); setHit(null); if (!g.grab) { if (h) place(h); else say("m.nothing"); } return; }
-    if (g.g === "pan" && g.from && tool === "hand" && down.current.size === 0) { const x = q.x - g.from.x, y = q.y - g.from.y; if (Math.abs(x) > 90 && Math.abs(x) > 2.5 * Math.abs(y) && e.timeStamp - g.t! < 700) { fit(); swipe(x < 0 ? 1 : -1); } return; }
+    if (g.g === "pan" && g.from && tool === "hand" && down.current.size === 0) { const x = q.x - g.from.x, y = q.y - g.from.y; if (!full && Math.abs(x) > 90 && Math.abs(x) > 2.5 * Math.abs(y) && e.timeStamp - g.t! < 700) { fit(); swipe(x < 0 ? 1 : -1); } return; }
     if (g.g !== "press") return;
     if (tool === "del") { void erase(q, k); return; }   // with a finger too, when a pen draws
     if (tool !== "hand" && !(k === "touch" && fingersMove)) { const h = target(q, k); setHit(null); if (h) place(h); else say(tool === "round" ? "m.round" : tool === "arc" ? "m.arc" : "m.lines"); return; }
@@ -389,6 +390,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
     setSel(m?.id ?? null);
   };
   const tapped = useRef<{ t: number; q: Pt } | null>(null);
+  useOwnDrag(box);
   useEffect(() => {
     const b = box.current!, wheel = (e: WheelEvent) => { e.preventDefault(); zoom(here(e), Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); };
     b.addEventListener("wheel", wheel, { passive: false });
@@ -424,27 +426,46 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
   const edge = v && { minX: -20, minY: -20, maxX: size.w + 20, maxY: size.h + 20 };
   const endless = (a: Pt, b: Pt) => { const p = px(a), q = px(b), l = edge && dist(p, q) > 0.01 ? clipLine(p, unit(sub(q, p)), edge) : null; return l && <line x1={l[0].x} y1={l[0].y} x2={l[1].x} y2={l[1].y} />; };
 
-  // on the whole screen the tabs go into the free room of the top row, where there is any
-  const [slot, setSlot] = useState<Element | null>(null), wide = full && size.w >= 1100 * ui.t;
-  useLayoutEffect(() => setSlot(wide ? document.querySelector("#head .gap") : null), [wide]);
+  // the files and sheets to choose from (tabs or menus) are beside the drawing's name when the top row has room, so that they take none from the drawing;
+  // otherwise beside the zoom buttons. Tabs get a row of their own only on a phone, or where neither has room
+  const short = useMemo(() => shortNames(files.map((f) => f.name)), [files]), pages = sheets && sheets.length > 1 ? sheets.map((x) => x.name) : [], names = (files.length > 1 ? short : []).concat(pages).join("|");
+  const [spot, setSpot] = useState<"head" | "one" | "bar" | "row">("bar"), row2 = useRef<HTMLElement>(null), alone = area !== null;
+  useLayoutEffect(() => {
+    const head = document.getElementById("head"), bar2 = row2.current;
+    if (!head || !bar2 || !names) return;
+    const text = (e: Element | null) => { if (!e) return 0; const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().width; };   // as long as it is, also when it is cut off
+    const kids = (e: Element, not: string) => [...e.children].filter((x) => !x.matches(not) && (x as HTMLElement).offsetWidth > 0).reduce((n, x) => n + (x as HTMLElement).offsetWidth + 8 * ui.u, 0);
+    const see = () => {
+      if (innerWidth <= 760) { setSpot(device.tabs ? "row" : "bar"); return; }
+      const c = getComputedStyle(head), W = head.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), title = Math.min(W * 0.4, Math.max(text(head.querySelector(".t h2")), text(head.querySelector(".t p"))) + (full ? 32 * ui.u : 4)), l = names.split("|");
+      const need = device.tabs ? Math.min(340 * ui.t, l.reduce((n, x) => n + 36 * ui.u + x.length * 8.5 * ui.t, 0)) : (+(files.length > 1) + +(pages.length > 0)) * 170 * ui.t;
+      if (W - title - kids(head, ".t,.gap") - 16 * ui.u >= need) setSpot("head");
+      else setSpot(!full && bar2.clientWidth - 20 * ui.u - kids(bar2, ".tabs,select,.sc,.sp") >= Math.min(need, 180 * ui.t) ? "one" : device.tabs ? "row" : "bar");   // one: all in one line, the scale gives way
+    };
+    see();
+    const r = new ResizeObserver(see); r.observe(head); r.observe(bar2); for (const x of head.children) r.observe(x);
+    return () => r.disconnect();
+  }, [names, full, alone, sheets]);   // eslint-disable-line
   const turnTo = (i: number) => { setPage(i); setV(null); setSel(null); setHits([]); setArea(null); reset(); };
-  const idle = tool === "hand" && !chosen && !own.length && !form, rowsOf = TOOLS.length + (extra ? 1 : 0), two = !full && size.w > 0 && size.h < (rowsOf * (device.tabs ? 42 : 47) + (extra ? 24 : 12)) * ui.u,   // not high enough for all tools in one column: two
+  const idle = tool === "hand" && !chosen && !own.length && !form, rowsOf = TOOLS.length + (extra ? 1 : 0), two = !full && size.w > 0 && size.h < (rowsOf * (names && device.tabs && spot === "row" ? 42 : 47) + (extra ? 24 : 12)) * ui.u,   // not high enough for all tools in one column: two
     tight = full && !idle && size.w < 1500 * ui.t;   // little room: while measuring, only the zoom stays at the bottom left
   // files and their sheets, one tap away, or in a menu: a setting of the device
-  const short = shortNames(files.map((f) => f.name));
-  const tabs = device.tabs && (files.length > 1 || (sheets?.length ?? 0) > 1) && <div className="tabs" ref={(b) => { for (const x of b?.querySelectorAll<HTMLElement>("[aria-pressed=true]") ?? []) { const p = x.offsetLeft - b!.offsetLeft; if (p < b!.scrollLeft || p + x.offsetWidth > b!.scrollLeft + b!.clientWidth) b!.scrollLeft = p - 20; } }}>
+  const slot = spot === "head" ? document.querySelector("#head>.gap") : null, tabs = device.tabs && names && <div className="tabs" ref={(b) => { for (const x of b?.querySelectorAll<HTMLElement>("[aria-pressed=true]") ?? []) { const p = x.offsetLeft - b!.offsetLeft; if (p < b!.scrollLeft || p + x.offsetWidth > b!.scrollLeft + b!.clientWidth) b!.scrollLeft = p - 20; } }}>
     {files.length > 1 && files.map((f, i) => <button key={f.name} aria-pressed={f.name === name} aria-label={f.name} title={f.name} onClick={() => { if (f.name !== name) setName(f.name); }}>{short[i]}{f.marks ? <i>{f.marks}</i> : null}</button>)}
     {files.length > 1 && sheets && sheets.length > 1 && <hr />}
     {sheets && sheets.length > 1 && sheets.map((x, i) => <button key={`p${i}`} className="p" aria-pressed={i === page} aria-label={t("sheetN", { n: x.name })} onClick={() => { if (i !== page) turnTo(i); }}>{x.name}</button>)}
   </div>;
+  const choice = tabs || (!device.tabs && <>
+        {files.length > 1 && <select aria-label={t("file")} value={name} onChange={(e) => setName(e.target.value)}>{files.map((f) => <option key={f.name} value={f.name}>{f.name}{f.marks ? ` (${t("nMarks", { n: f.marks })})` : ""}</option>)}</select>}
+        {sheets && sheets.length > 1 && <select className="pg_" aria-label={t("sheet")} value={page} onChange={(e) => turnTo(+e.target.value)}>{sheets.map((x, i) => <option key={i} value={i}>{t("sheetN", { n: x.name })}</option>)}</select>}
+  </>);
 
   return (
     <section className={`view${tight ? " tight" : ""}${two ? " cols2" : ""}`} aria-label={name}>
-      {tabs && slot ? createPortal(tabs, slot) : tabs}
-      <header>
-        {!device.tabs && files.length > 1 && <select aria-label={t("file")} value={name} onChange={(e) => setName(e.target.value)}>{files.map((f) => <option key={f.name} value={f.name}>{f.name}{f.marks ? ` (${t("nMarks", { n: f.marks })})` : ""}</option>)}</select>}
-        {!device.tabs && sheets && sheets.length > 1 && <select className="pg_" aria-label={t("sheet")} value={page} onChange={(e) => turnTo(+e.target.value)}>{sheets.map((x, i) => <option key={i} value={i}>{t("sheetN", { n: x.name })}</option>)}</select>}
-        {sheet && <span className="sc">{t("t.scale")}: {scales.length ? scales.slice(0, 4).join(", ") : t("notSet")}</span>}
+      {spot === "row" && tabs}
+      <header ref={row2} className={names && spot === "one" ? "one" : undefined}>
+        {slot ? createPortal(choice, slot) : spot === "row" && device.tabs ? null : choice}
+        {sheet && <span className="sc"><span>{t("t.scale")}: {scales.length ? scales.slice(0, 4).join(", ") : t("notSet")}</span></span>}
         <span className="sp" />
         {sheet && sheets!.some((x) => x.texts.length > 0) && <button data-a="find" aria-pressed={bar} aria-label={t("find.open")} onClick={() => { setBar(!bar); if (bar) { setHits([]); setSeek(""); } }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.500a6.500 6.500 0 1013 0a6.500 6.500 0 10-13 0M15.300 15.300L21 21" /></svg></button>}
         {sheet && sheet.areas.length > 1 && (area === null ? <button data-a="one" onClick={() => showArea(Math.max(0, areaAt(sheet, mm({ x: size.w / 2, y: size.h / 2 }), 9)))}>{t("oneView")}</button>

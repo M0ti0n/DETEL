@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "./api";
 import { errorText, useDetel } from "./ctx";
 import type { FileInfo } from "./draw/sheet";
+import { useHold } from "./hold";
 import { Icon } from "./icons";
 import { when } from "./logic";
 import { Viewer } from "./Viewer";
@@ -17,31 +18,22 @@ export const SOKOL: SokolUi = { q: "", kind: "", r: null, bad: "", at: null };
 const nameOf = (p: string) => p.slice(p.lastIndexOf("/") + 1), dirOf = (p: string) => p.slice(0, Math.max(0, p.lastIndexOf("/"))), same = (a: Found | null, b: Found) => a?.f === b.f && a.p === b.p;
 const place = (x: Found, many: boolean) => [many || !x.p.includes("/") ? x.f : "", ...dirOf(x.p).split("/")].filter(Boolean).join(" / ");
 const sizeText = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} kB` : `${(n / 1048576).toFixed(1).replace(".", ",")} MB`);
-const HOLD = 500;
 
 /** The left side: search over the whole file server. A file is opened from the window that a long press, a right click or a tap brings. */
 export function SokolList({ ui, set, opened }: { ui: SokolUi; set: (u: Partial<SokolUi>) => void; opened: () => void }) {
-  const { t, open, close } = useDetel(), [wake, setWake] = useState(0), held = useRef({ h: 0, x: 0, y: 0, done: false });
+  const { t, open, close } = useDetel(), [wake, setWake] = useState(0);
   useEffect(() => { const f = () => { if (!document.hidden) setWake((n) => n + 1); }; document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, []);
   useEffect(() => {
     let off = false;
     const h = setTimeout(() => { api<Answer>("POST", "/sokol/search", { q: ui.q, kind: ui.kind }).then((r) => { if (!off) set({ r, bad: "" }); }).catch((e: unknown) => { if (!off) set({ r: null, bad: errorText(e) }); }); }, ui.q ? 250 : 0);
     return () => { off = true; clearTimeout(h); };
   }, [ui.q, ui.kind, wake]);   // eslint-disable-line
-  useEffect(() => () => clearTimeout(held.current.h), []);
 
   const menu = (x: Found) => open(
     <><h2>{nameOf(x.p)}</h2><p className="path">{x.share ? `${x.share}\\${dirOf(x.p).replaceAll("/", "\\")}` : place(x, true)}</p><p className="sm">{when(x.at)} · {sizeText(x.size)}</p>
       {!x.can && <p>{t("sokolCannot")}</p>}
       <button className="btn main" disabled={!x.can} onClick={() => { close(); set({ at: x }); opened(); }}><Icon n="draw" />{t("openIt")}</button><button className="btn" onClick={close}>{t("cancel")}</button></>);
-  const press = (x: Found) => ({
-    onPointerDown: (e: PointerEvent) => { const c = held.current; clearTimeout(c.h); c.done = false; c.x = e.clientX; c.y = e.clientY; if (e.button === 0) c.h = window.setTimeout(() => { c.done = true; menu(x); }, HOLD); },
-    onPointerMove: (e: PointerEvent) => { const c = held.current; if (Math.hypot(e.clientX - c.x, e.clientY - c.y) > 12) clearTimeout(c.h); },   // the list is being moved
-    onPointerUp: () => clearTimeout(held.current.h), onPointerCancel: () => clearTimeout(held.current.h), onPointerLeave: () => clearTimeout(held.current.h),
-    // a right click; on Android also what a long press makes, about when the clock above does
-    onContextMenu: (e: MouseEvent) => { e.preventDefault(); const c = held.current; clearTimeout(c.h); if (!c.done) { c.done = true; menu(x); } },
-    onClick: () => { const c = held.current; clearTimeout(c.h); if (c.done) { c.done = false; return; } menu(x); },
-  });
+  const press = useHold(menu, menu);
   const r = ui.r;
   return (
     <>
@@ -52,7 +44,7 @@ export function SokolList({ ui, set, opened }: { ui: SokolUi; set: (u: Partial<S
       {r && <>
         {r.items.length > 0 && <p className="job">{t(ui.q.trim() ? "foundN" : "newestFiles", { n: r.found })}{r.found > r.items.length && ui.q.trim() && <span>{t("shownN", { n: r.items.length })}</span>}</p>}
         {r.listing && <p className="sm">{t("sokolListing")}</p>}
-        {r.items.map((x) => <button key={`${x.f}/${x.p}`} className={`dr fil${x.can ? "" : " far"}`} aria-haspopup="dialog" aria-current={same(ui.at, x)} {...press(x)}><b>{nameOf(x.p)}</b><span>{place(x, r.many)}<br />{when(x.at)}</span><em className="pill">{nameOf(x.p).split(".").pop()!.toUpperCase()}</em></button>)}
+        {r.items.map((x) => <button key={`${x.f}/${x.p}`} className={`dr fil hold${x.can ? "" : " far"}`} aria-haspopup="dialog" aria-current={same(ui.at, x)} {...press(x)}><b>{nameOf(x.p)}</b><span>{place(x, r.many)}<br />{when(x.at)}</span><em className="pill">{nameOf(x.p).split(".").pop()!.toUpperCase()}</em></button>)}
         {!r.items.length && <p className="empty">{t("noMatch")}</p>}
       </>}
     </>

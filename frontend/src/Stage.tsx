@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useDetel } from "./ctx";
 import { kindOf, ui } from "./device";
+import { useOwnDrag } from "./hold";
 import { Icon } from "./icons";
 
 /** s: pixels for 1 mm; x, y: where the sheet's corner is on the screen */
@@ -38,6 +39,7 @@ export function Stage({ id, w, h, paint, tap, rows, code, children }: { /** how 
   const zoom = (at: P, f: number, to = at) => setV((o) => { const l = fitted(); if (!o || !l) return o; const s = Math.max(l.s * 0.6, Math.min(o.s * f, l.s * 60)), k = s / o.s; return { s, x: to[0] - (at[0] - o.x) * k, y: to[1] - (at[1] - o.y) * k }; });
   const here = (e: { clientX: number; clientY: number }): P => { const r = box.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const mid = (): P => [(size.w - side) / 2, (size.h + top - foot) / 2];
+  useOwnDrag(cv);
   useEffect(() => {
     const b = cv.current!, wheel = (e: WheelEvent) => { e.preventDefault(); zoom(here(e), Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); };
     b.addEventListener("wheel", wheel, { passive: false });

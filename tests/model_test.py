@@ -59,6 +59,15 @@ with sync_playwright() as p:
         m.file("B palci.STEP"); m.view("top"); m.tool("t.dim"); m.tap(.4, 60, 254, 127); m.tap(253.6, 60, 254, 127); near("a file in inches is measured in millimeters", first(m.says), 254, .02)
     with section("an assembly", lambda: d.g):
         m.file("E sestav.step"); n = d.g.locator("#strip .pc").count(); check("its parts are listed", n > 3, n); r0 = d.g.evaluate(INK); d.press(d.btn("3.apart")); d.settle(600); check("taken apart the parts lie apart, and all is still in sight", d.g.locator("#stage canvas").screenshot() and d.g.evaluate(INK)["w"] > 50); d.shot("apart"); e = d.g.locator("#strip .pc").first; name = e.locator("b").inner_text(); d.press(e); check("one tapped in the list is chosen", name in m.says, (name, m.says)); d.press(d.btn("3.only")); d.settle(500); check("that part alone, with a way back", d.btn("3.back").count() == 1); d.press(d.btn("3.back")); d.settle(300); same("back to all", d.g.locator("#strip .pc").count(), n)
+    with section("a long press on a part in the list", lambda: d2.g):
+        for dev, full in (("tablet", False), ("tablet", True), ("pc", False)):
+            d2 = Tablet(b, dev); m2 = M(d2).open(); m2.file("E sestav.step"); W = f"{dev}{', the whole screen' if full else ''}"
+            if full: d2.press(d2.btn("full")); d2.settle(700)
+            e = d2.g.locator("#strip .pc").nth(1); name = e.locator("b").inner_text(); n = d2.g.locator("#strip .pc").count(); r = e.bounding_box(); x, y = r["x"] + 40, r["y"] + 20; F = Fingers(d2.g) if d2.d["touch"] else None
+            if F: F.down((x, y)); d2.dlg.wait_for(timeout=3000); d2.settle(200); F.up(); d2.settle(300)
+            else: e.click(button="right"); d2.dlg.wait_for()
+            check(f"{W}: its window, which stays when the finger is lifted", d2.dlg.count() == 1 and name in d2.dlg.inner_text(), name); full or d2.shot(f"{dev}-part-menu"); d2.press(d2.btn("3.only", d2.dlg)); d2.settle(700); check(f"{W}: Izoliraj shows only that part, with a way back", d2.btn("3.back").count() == 1 and d2.g.evaluate(INK)["w"] > 50); d2.shot(f"{dev}{'-full' if full else ''}-alone")
+            d2.press(d2.btn("3.back")); d2.settle(500); same(f"{W}: back to the whole assembly", d2.g.locator("#strip .pc").count(), n); d2.press(d2.g.locator("#strip .pc").nth(1)); d2.settle(200); check(f"{W}: a tap still only chooses it", d2.dlg.count() == 0 and d2.g.locator("#strip .pc[aria-pressed=true]").count() == 1); same(f"{W}: no error in the browser", d2.errors, []); d2.close()
     with section("broken files", lambda: d.g):
         for f in BROKEN: d.g.get_by_label(T["file"], exact=True).select_option(f); ok_ = until(lambda: (lambda t: t and T["reading3d"] not in t)(d.g.locator("#stage .empty").inner_text() if d.g.locator("#stage .empty").count() else ""), 20); check(f"{f}: says that it cannot be read", ok_, d.g.locator("#stage").inner_text()[:200])
         m.file("A plošča.step"); check("and a good one opens after them", d.text("3.thick", v="8") in m.strip); check("no error in the browser", not d.errors, d.errors[:3])

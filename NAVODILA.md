@@ -106,12 +106,13 @@ Gumb z dvema puščicama narazen (nad risbo desno, pri 3D in tabli med gumbi za 
 potrebno pa ostane na robu: puščici za prejšnjo in naslednjo risbo, **Slab kos**, **Upognjeno** ali **Začni rez**, povečava in **Orodja**. Orodja odpreš z dotikom, **Skrij** jih pospravi.
 
 * Nazaj greš z gumbom levo zgoraj ali s tipko Esc.
+* Na celem zaslonu risbo zamenjata samo puščici ob imenu. S prstom jo le premikaš, tudi če povlečeš do roba.
 * Cel zaslon ostane, ko greš na naslednjo risbo, in tudi po ponovnem zagonu. Velja za to napravo.
 * V brskalniku se skrijejo tudi njegove vrstice. Po ponovnem zagonu jih brskalnik spet pokaže, dokler ne tapneš gumba še enkrat.
 
 ### Datoteke in listi
 
-Kadar ima risba več datotek ali več listov, jih izbereš v spustnem meniju nad risbo. Hitreje gre z **zavihki**: *Nastavitve → Ta naprava → Datoteke in listi risbe → Zavihki*.
+Kadar ima risba več datotek ali več listov, jih izbereš v spustnem meniju nad risbo: ob njenem imenu ali, če tam ni prostora, ob lupi. Hitreje gre z **zavihki**: *Nastavitve → Ta naprava → Datoteke in listi risbe → Zavihki*.
 Potem je vsaka datoteka in vsak list en dotik stran. Kar je vsem imenom skupno (številka risbe), na zavihkih ne piše.
 
 ### Merjenje
@@ -142,7 +143,8 @@ Gumb **3D** odpre model STEP iz mape naročila. Z enim prstom vrtiš, z dvema pr
 
 * **Mera:** dotakni se dveh oglišč, robov, lukenj ali ploskev. Med luknjama meri od osi do osi, od luknje do roba pravokotno. Spodaj so še ΔX, ΔY in ΔZ.
 * Pri pločevini spodaj pišejo debelina in pregibi: kot, notranji polmer in dolžina. Pri ceveh, vijakih in profilih debeline ni.
-* Sestav lahko **razstaviš**, izbereš del, pogledaš samo njega ali odpreš njegovo risbo.
+* Sestav lahko **razstaviš**. Spodaj so našteti njegovi deli: dotik del izbere, **dolg pritisk** (ali desni klik) pa ponudi **Izoliraj**, ki pokaže samo ta del, in
+  **Odpri risbo**. **Nazaj na sklop** spet pokaže vse.
 * Če modela v mapi ni, lahko odpreš datoteko STEP s tablice.
 
 ## Iskanje po strežniku (SOKOL)

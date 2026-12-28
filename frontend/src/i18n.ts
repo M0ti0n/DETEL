@@ -173,7 +173,7 @@ const sl = {
   "v.top": "Od zgoraj",
   "v.bottom": "Od spodaj",
   "3.back": "Nazaj na sklop",
-  "3.only": "Samo ta del",
+  "3.only": "Izoliraj",
   "3.move": "Z enim prstom vrtiš, z dvema premikaš in povečaš.",
   "3.tap": "Dotakni se dela, da ga izbereš.",
   "3.thick": "Debelina {v} mm",

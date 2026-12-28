@@ -3,6 +3,7 @@ import { ApiError } from "./api";
 import { errorText, useDetel } from "./ctx";
 import { kindOf, ui } from "./device";
 import { fileUrl, type FileInfo } from "./draw/sheet";
+import { useHold, useOwnDrag } from "./hold";
 import { Icon } from "./icons";
 import { bendsN, num, partName, pcs } from "./logic";
 import { at as place, dirOf, HOME, type B3, type E3, type F3, type Mat } from "./step/bodies";
@@ -191,6 +192,7 @@ export function View3d({ ord, files, own, close, hasDrawing, openDrawing, childr
     if (tool === "meas") { if (p) setPicks((l) => { const i = l.findIndex((o) => o.q === p.q && o.id === p.id); return i >= 0 ? l.filter((_, n) => n !== i) : l.length === 2 ? [p] : [...l, p]; }); }
     else if (sc?.whole) setSel(p && sel !== p.q ? p.q : null);
   };
+  useOwnDrag(cv);
   useEffect(() => { const b = cv.current!, wheel = (e: WheelEvent) => { e.preventDefault(); zoom(here(e), Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }; b.addEventListener("wheel", wheel, { passive: false }); return () => b.removeEventListener("wheel", wheel); });
 
   // ---- what was measured ----
@@ -206,6 +208,11 @@ export function View3d({ ord, files, own, close, hasDrawing, openDrawing, childr
   const chosen = sc?.whole && sel !== null ? sc.items[sel] : null, one = sc && !sc.whole ? sc.items[0]?.b : null, isThin = one?.t;
   const groups = sc?.whole ? [...new Map(sc.items.map((q, i) => [q.g, i] as const).reverse())].reverse().map(([g, i]) => ({ g, i, b: sc.items[i].b, n: sc.items.filter((q) => q.g === g).length })) : [];
   const no = (b: B3) => partName(b.name).no, can = !!chosen && hasDrawing(no(chosen.b));
+  const alone = (g: number) => { fitNow.current = true; setTool("spin"); setPicks([]); setOnly(g); setSel(null); setApart(false); };
+  type Part = (typeof groups)[number];
+  const about = ({ b, n }: Part) => [pcs(n), ix.find(b.name, null)?.d.name, b.t ? `${num(b.t)} mm` : "", b.bends?.length ? bendsN(b.bends.length) : ""].filter(Boolean).join(" · ");
+  const part = useHold<Part>((x) => ask(x.b.name, about(x), [{ t: t("3.only"), icon: "cube", cls: "main", run: () => alone(x.g) }, ...(hasDrawing(no(x.b)) ? [{ t: t("openDrawing"), icon: "draw", run: () => openDrawing(no(x.b)) }] : [])]),
+    (x) => { setTool("spin"); setPicks([]); setSel(chosen?.g === x.g ? null : x.i); });
   return (
     <>
       <nav id="tools" aria-label={t("tools")}>{full && !tools ? <button onClick={() => setTools(true)}><Icon n={tool === "meas" ? "dim" : "tool"} />{t(tool === "meas" ? "t.dim" : "tools")}</button> : <>{children}{sc && <><button aria-pressed={tool === "spin"} onClick={() => { setTool("spin"); setPicks([]); }}><Icon n="spin" />{t("3.turn")}</button><button aria-pressed={tool === "meas"} onClick={() => setTool("meas")}><Icon n="dim" />{t("t.dim")}</button>
@@ -228,10 +235,10 @@ export function View3d({ ord, files, own, close, hasDrawing, openDrawing, childr
           {only !== null && bodies && <button className="btn" onClick={() => { fitNow.current = true; setOnly(null); setPicks([]); setSel(null); }}><Icon n="back" />{t("3.back")}</button>}</div>
         {(bad || !sc) && <p className="empty over">{bad || t("reading3d")}</p>}
       </section>
-      {sc && <div id="strip">{sc.whole ? groups.map(({ g, i, b, n }) => <button key={g} className="pc r" aria-pressed={chosen?.g === g} onClick={() => { setTool("spin"); setPicks([]); setSel(chosen?.g === g ? null : i); }}><b>{b.name}</b><span>{[pcs(n), ix.find(b.name, null)?.d.name, b.t ? `${num(b.t)} mm` : "", b.bends?.length ? bendsN(b.bends.length) : ""].filter(Boolean).join(" · ")}</span></button>)
+      {sc && <div id="strip">{sc.whole ? groups.map((x) => <button key={x.g} className="pc r hold" aria-pressed={chosen?.g === x.g} {...part(x)}><b>{x.b.name}</b><span>{about(x)}</span></button>)
         : one && <><div className="pc r"><b>{isThin ? t("3.thick", { v: num(one.t!) }) : one.name}</b><span>{isThin ? (one.bends ? (one.bends.length ? bendsN(one.bends.length) : t("3.noBends")) : t("3.bendsUnread")) : t("3.notSheet")}</span></div>{one.bends?.map((x, i) => <div key={i} className="pc r"><b>{i + 1}. {num(x.a)}° {t(x.up ? "3.up" : "3.down")}</b><span>{t("3.bend", { r: num(x.r), l: num(x.l, 0) })}</span></div>)}</>}</div>}
       <footer id="foot" className={tool !== "meas" && !chosen ? "idle" : undefined}>{tool === "meas" ? <><p role="status">{measured()}</p>{picks.length > 0 && <button className="btn" onClick={() => setPicks([])}>{t("clear")}</button>}</>
-        : chosen ? <><p><b>{chosen.b.name}</b> {ix.find(chosen.b.name, null)?.d.name}</p><button className="btn" onClick={() => { fitNow.current = true; setOnly(chosen.g); setSel(null); setApart(false); }}><Icon n="cube" />{t("3.only")}</button>{can && <button className="btn main" onClick={() => openDrawing(no(chosen.b))}><Icon n="draw" />{t("openDrawing")}</button>}</>
+        : chosen ? <><p><b>{chosen.b.name}</b> {ix.find(chosen.b.name, null)?.d.name}</p><button className="btn" onClick={() => alone(chosen.g)}><Icon n="cube" />{t("3.only")}</button>{can && <button className="btn main" onClick={() => openDrawing(no(chosen.b))}><Icon n="draw" />{t("openDrawing")}</button>}</>
           : <p className="sm">{t("3.move")} {sc?.whole && t("3.tap")}{!!model?.failed.length && ` ${t("3.failed", { n: model.failed.length })}`}</p>}</footer>
     </>
   );
