@@ -136,7 +136,7 @@ The worst first. After the bugs:
 
 ## What it found, and what became of it
 
-On DETEL 0.3.3 (e03e692): 83 of 1796 checks failed. All of it is corrected in the build after it, except what is listed here. Look whether that is so.
+On DETEL 0.3.3 (e03e692): 83 of 1796 checks failed. All of it is corrected in 0.3.4, except what is listed here. Look whether that is so.
 
 | | What | Suite |
 |---|---|---|
