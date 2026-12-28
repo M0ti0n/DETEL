@@ -1,5 +1,9 @@
 # Changes
 
+## Next build
+
+- **App icon in the top bar is 36 px** (was 42), the same size in all the apps of the family. The top bar keeps its height; `tests/layout.json` has the narrower brand button.
+
 ## DETEL 0.3.4 · 2026-12-28
 
 - A test harness for the whole app, and instructions for the agent that runs it: `python3 tests/all.py`, [tests/README.md](tests/README.md), [tests/AGENT.md](tests/AGENT.md). What it found is corrected here.
