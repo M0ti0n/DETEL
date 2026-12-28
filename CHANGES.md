@@ -2,7 +2,8 @@
 
 ## Next build
 
-- **App icon in the top bar is 36 px** (was 42), the same size in all the apps of the family. The top bar keeps its height; `tests/layout.json` has the narrower brand button.
+- **App icon in the top bar is 36 px** (was 42), the same size in all the apps of the family
+- **The top bar is 54 px high** (was 58), so the drawing and the sheet get 4 px more. Its buttons are as big as before
 
 ## DETEL 0.3.4 · 2026-12-28
 
