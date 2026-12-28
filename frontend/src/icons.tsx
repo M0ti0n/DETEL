@@ -54,4 +54,4 @@ const TOOL: Record<string, string> = {
 export const Icon = ({ n }: { n: string }) => <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d={D[n] ?? D.draw} />{TOOL[n] && <path className="t" d={TOOL[n]} />}</svg>;
 /** the picture of a kind of machine */
 export const KIND_ICON = { laser: "laser", plasma: "plasma", cnc: "gear", bend: "press" } as const;
-export const Bird = ({ size = 42 }: { size?: number }) => <img src="/detel-icon.svg" width={size} height={size} alt="" />;
+export const Bird = ({ size = 36 }: { size?: number }) => <img src="/detel-icon.svg" width={size} height={size} alt="" />;
