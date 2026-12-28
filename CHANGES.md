@@ -3,6 +3,7 @@
 ## Next build
 
 - A test harness for the whole app, and instructions for the agent that runs it: `python3 tests/all.py`, [tests/README.md](tests/README.md), [tests/AGENT.md](tests/AGENT.md). What it found is corrected here.
+- New pictures for *Laser* (cutting head with a thin beam), *Plazma* (torch with its arc) and *Krivljenje* (the knife over the sheet in the die)
 - **3D: right measures seen straight on.** Edges that lie exactly behind each other: the one in front is taken. Before, the one behind could be, and 30 mm between a hole and an edge became 31.05
 - **Turning refuses a placement with a variable** (`X#5+250`), as GNEZDO does. Before, X was written twice in that line
 - A program with tens of thousands of lines no longer freezes the page: it is read beside it, and faster

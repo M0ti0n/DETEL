@@ -348,7 +348,6 @@ const sl = {
   "e.badExt": "Končnice so lahko samo iz črk in številk.",
   "e.badStep": "V tej datoteki ni telesa, ki bi ga znal prebrati.",
   kosHint: "Od tu so naročila, sklopi, risbe in pločevine. V KOS (KOSOVNICE) odpri Administracija → AI dostop (MCP), ga vklopi in naredi ključ z imenom DETEL. DETEL iz KOS samo bere.",
-  torch: "Luč",
   people: "Ljudje",
   undo: "Razveljavi",
   settings: "Nastavitve",

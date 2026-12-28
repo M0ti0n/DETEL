@@ -1,14 +1,15 @@
 const D: Record<string, string> = {
-  cut: "M12 3v9M9 3h6M12 12l-4 8M12 12l4 8M4 20h16",
+  laser: "M12 10v7.500M3 17.500h6M15 17.500h6M12 20.500v1.500M8.500 20l-1.200 1.500M15.500 20l1.200 1.500",
   done: "M3 5h18v14H3zM8 12l3 3 5-6",
   draw: "M5 3h14v18H5zM8 7h8v5H8zM8 16h3M13 16h3",
   bend: "M4 6v8a4 4 0 004 4h12M4 6h3",
+  press: "M2.500 6.500l8.400 8.400a1.600 1.600 0 002.200 0l8.400-8.400M2.500 22v-8.300h1.700l7.800 7.500 7.800-7.500h1.700V22z",
   person: "M8 8a4 4 0 108 0a4 4 0 10-8 0M4 21a8 8 0 0116 0",
   go: "M9 5l7 7-7 7",
   fit: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
   back: "M15 5l-7 7 7 7",
   menu: "M4 7h16M4 12h16M4 17h16",
-  torch: "M9 3h6v5l-2 3h-2L9 8zM12 11v2M7 20l2.500-5 2.500 3 2.500-3 2.500 5M3 21h18",
+  plasma: "M2.500 20.500H7M17 20.500h4.500",
   gear: "M9 12a3 3 0 106 0a3 3 0 10-6 0M10.3 5.2L10.6 2.8L13.4 2.8L13.7 5.2L15.6 6.0L17.5 4.5L19.5 6.5L18.0 8.4L18.8 10.3L21.2 10.6L21.2 13.4L18.8 13.7L18.0 15.6L19.5 17.5L17.5 19.5L15.6 18.0L13.7 18.8L13.4 21.2L10.6 21.2L10.3 18.8L8.4 18.0L6.5 19.5L4.5 17.5L6.0 15.6L5.2 13.7L2.8 13.4L2.8 10.6L5.2 10.3L6.0 8.4L4.5 6.5L6.5 4.5L8.4 6.0Z",
   warn: "M12 4L2.500 20h19zM12 10v5M12 17.500v.01",
   folder: "M3 6h6l2 3h10v10H3z",
@@ -44,7 +45,13 @@ const D: Record<string, string> = {
   people: "M5.5 8a3.5 3.5 0 107 0a3.5 3.5 0 10-7 0M2 20a7 7 0 0114 0M16 5a3.5 3.5 0 010 6.5M18 14a7 7 0 014 6",
   print: "M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z",
 };
-export const Icon = ({ n }: { n: string }) => <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d={D[n] ?? D.draw} /></svg>;
+/** the tool of a machine, filled: the cutting head, the torch with its arc, the knife of the press brake */
+const TOOL: Record<string, string> = {
+  laser: "M8 1.800h8v4l-2.500 3.700h-3L8 5.800z",
+  plasma: "M8 1.800h8v3.500l-2 3.200h-4L8 5.300zM13.800 10l-6 6.700h3.700L10 22.200l6.500-7.700h-3.900z",
+  press: "M9.500 1.800h5v5L12 10.800 9.500 6.800z",
+};
+export const Icon = ({ n }: { n: string }) => <svg className="i" viewBox="0 0 24 24" aria-hidden="true"><path d={D[n] ?? D.draw} />{TOOL[n] && <path className="t" d={TOOL[n]} />}</svg>;
 /** the picture of a kind of machine */
-export const KIND_ICON = { laser: "cut", plasma: "torch", cnc: "gear", bend: "bend" } as const;
+export const KIND_ICON = { laser: "laser", plasma: "plasma", cnc: "gear", bend: "press" } as const;
 export const Bird = ({ size = 42 }: { size?: number }) => <img src="/detel-icon.svg" width={size} height={size} alt="" />;

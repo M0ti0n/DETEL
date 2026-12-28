@@ -37,7 +37,7 @@ export function SheetList({ m, ui, set, choose, goTo }: { m: Machine; ui: Ui; se
   const badOne = (id: number) => {
     const r = bad.find((x) => x.id === id)!, no = partName(r.name).no, on = s.sheets.find((x) => x.m === r.m && x.file === r.file);
     ask(`${no}, ${pcs(r.n)}`, `${r.why}. ${label(r.file)}. ${t("reportedBy", { n: r.by, d: when(r.at) })}`, [
-      ...(on ? [{ t: t("showSheet"), icon: "cut", run: () => choose(r.file, { pick: no, see: null }) }] : []), ...(ix.find(r.name, null) ? [{ t: t("openDrawing"), icon: "draw", run: () => choose(r.file, { pick: no, see: no }) }] : []),
+      ...(on ? [{ t: t("showSheet"), icon: KIND_ICON[m.kind], run: () => choose(r.file, { pick: no, see: null }) }] : []), ...(ix.find(r.name, null) ? [{ t: t("openDrawing"), icon: "draw", run: () => choose(r.file, { pick: no, see: no }) }] : []),
       ...(can ? [{ t: t("recut"), icon: "ok", run: () => void act("scrap.close", { id }, t("recutDone", { p: no })) }, { t: t("withdraw"), icon: "x", run: () => void act("scrap.delete", { id }, t("withdrawn")) }] : [])]);
   };
   const other = () => (["job", "part", "order"] as Mode[]).filter((k) => k !== ui.mode).map((k) => ({ k, n: groups({ s, ix, m: m.id, mode: k, q: ui.q, list: [...wait, ...done] }).length })).filter((x) => x.n);
