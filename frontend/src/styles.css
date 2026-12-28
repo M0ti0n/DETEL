@@ -71,7 +71,7 @@ dialog{border:0;border-radius:15px;padding:20px;width:min(480px,94vw);max-height
 .stp{display:flex;align-items:center;justify-content:center;gap:22px;margin:14px 0}dialog .stp .btn{width:72px;margin:0;font-size:30px}.stp output{font:600 44px var(--cond);min-width:70px;text-align:center}.why{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}dialog .why .btn{margin:0;font-size:16px;min-height:54px}
 .fb{display:grid;gap:7px;margin-top:12px}.fb .dr{margin:0;min-height:54px;grid-template-columns:auto minmax(0,1fr) auto}.fb .dr span{grid-row:auto}
 @media(max-width:520px){.mc{grid-template-columns:minmax(0,1fr)}}
-dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .btn{width:100%;margin-top:9px;min-height:60px;font-size:18px}dialog .btn.l{justify-content:flex-start}
+dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .btn{width:100%;margin-top:9px;min-height:60px;font-size:18px;text-align:center}
 .empty{padding:28px 10px;text-align:center;color:var(--ink2)}
 @media(max-width:940px){[data-a=back] span{display:none}#app{grid-template-columns:76px minmax(0,1fr);grid-template-areas:"top top" "rail view"}#list{position:fixed;left:0;top:54px;bottom:0;width:min(350px,88vw);z-index:6;transform:translateX(-102%);visibility:hidden;transition:transform .18s,visibility .18s;box-shadow:0 0 40px #0006}.open #list{transform:none;visibility:visible}.open #veil{display:block;position:fixed;inset:54px 0 0;background:#0006;z-index:5}#lst.see{display:none}}
 @media(min-width:941px){.slim#app{grid-template-columns:84px minmax(0,1fr);grid-template-areas:"top top" "rail view"}.slim #list{display:none}}

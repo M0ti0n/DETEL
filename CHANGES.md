@@ -1,5 +1,9 @@
 # Changes
 
+## Next build
+
+- The text on the buttons of a pop-up window is centered
+
 ## DETEL 0.3.5 · 2026-12-28
 
 - **App icon in the top bar is 36 px** (was 42), the same size in all the apps of the family
