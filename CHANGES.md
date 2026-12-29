@@ -1,16 +1,16 @@
 # Changes
 
-## Next build
+## DETEL 0.3.6 · 2026-12-29
 
 - **Search over the whole file server with SOKOL.** When an admin connects it (*Povezave → SOKOL*, only its address, no key), its icon is on the left below the machines. It finds DWG,
   DXF and PDF by number, name or folder. A long press or a right click on a file, then *Odpri*, opens it in the same canvas, with the same measuring tools, as the drawings at the press
-  brake. It belongs to no job, so nothing can be confirmed there and its measures are not saved. Works with SOKOL 0.3.0 on Windows or Linux, also on another server
+  brake. It belongs to no job, so nothing can be confirmed there and its measures are not saved. SOKOL may be on another server, also a Windows one. Tested with SOKOL 0.3.0 on Linux
 - What DETEL can open is what its own server can read. The orders folder is found in SOKOL's list by itself; for the rest an admin connects the folder read-only and writes its path beside it
 - On the whole screen a finger only moves the drawing, also when it is dragged to the edge. Only the arrows beside its name change to the next or the previous one
 - 3D: a long press (or a right click) on a part in the list below offers **Izoliraj**, which shows only that part, and *Odpri risbo*. The button for the chosen part has the same name
 - A button pressed right after a quick drag of the drawing, the sheet or the model did nothing the first time
 - **Tabs and menus with the files and sheets of a drawing** are beside its name when there is room (PC, 24" screen, the whole screen), otherwise beside the magnifying glass. Tabs no longer
-  take a row of their own from the drawing, except on a phone
+  take a row of their own from the drawing, except on a phone and over the whole screen of an upright tablet
 - The text on the buttons of a pop-up window is centered
 - A swipe sideways over the picture could be taken by the browser as "back" and leave DETEL. Not any more
 - A window that comes while a finger is still down no longer closes when the finger is lifted
