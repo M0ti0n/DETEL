@@ -41,7 +41,7 @@ export function SheetList({ m, ui, set, choose, goTo }: { m: Machine; ui: Ui; se
       ...(can ? [{ t: t("recut"), icon: "ok", run: () => void act("scrap.close", { id }, t("recutDone", { p: no })) }, { t: t("withdraw"), icon: "x", run: () => void act("scrap.delete", { id }, t("withdrawn")) }] : [])]);
   };
   const other = () => (["job", "part", "order"] as Mode[]).filter((k) => k !== ui.mode).map((k) => ({ k, n: groups({ s, ix, m: m.id, mode: k, q: ui.q, list: [...wait, ...done] }).length })).filter((x) => x.n);
-  const elsewhere = () => s.machines.filter((x) => x.id !== m.id && x.kind !== "bend" && groups({ s, ix, m: x.id, mode: ui.mode, q: ui.q, list: s.sheets.filter((y) => y.m === x.id) }).length);
+  const elsewhere = () => s.machines.filter((x) => x.see && x.id !== m.id && x.kind !== "bend" && groups({ s, ix, m: x.id, mode: ui.mode, q: ui.q, list: s.sheets.filter((y) => y.m === x.id) }).length);
   return (
     <>
       {!q && <div className="seg" role="group" aria-label={t("sheets")}><button aria-pressed={ui.tab === "wait"} onClick={() => set({ tab: "wait", pick: null, glow: null, see: null })}>{t("tab.wait", { n: wait.length })}</button><button aria-pressed={ui.tab === "done"} onClick={() => set({ tab: "done", pick: null, glow: null, see: null })}>{t("tab.done", { n: done.length })}</button><button aria-pressed={ui.tab === "bad"} onClick={() => set({ tab: "bad", pick: null, glow: null, see: null })}>{t("tab.bad", { n: bad.reduce((a, r) => a + r.n, 0) })}</button></div>}

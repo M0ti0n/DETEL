@@ -1,5 +1,10 @@
 # Changes
 
+## Next build
+
+- **Who sees a machine.** In *Stroji in mape*, at each machine: everyone, or only the chosen people. The others do not have its button on the left and cannot confirm anything on it.
+  What is cut there still counts at the press brake, and a bad part can still be reported. Admins always see all machines. Until something is chosen, everyone sees everything, as before
+
 ## DETEL 0.3.6 · 2026-12-29
 
 - **Search over the whole file server with SOKOL.** When an admin connects it (*Povezave → SOKOL*, only its address, no key), its icon is on the left below the machines. It finds DWG,

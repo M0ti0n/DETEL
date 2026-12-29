@@ -33,6 +33,7 @@ SUITES = [
     ("intended", "intended_test.py", "A shift as it should go: laser, plasma, press brake, by people who know DETEL", 900),
     ("novice", "novice_test.py", "The same by people who do not: double taps, wrong buttons, lost connection, two tablets, going back", 1500),
     ("layout", "layout_test.py", "Every screen on seven devices: texts inside their buttons, nothing over anything, nothing moves", 2700),
+    ("who", "who_test.py", "Who sees which machine: the setting, the buttons on the left, what the others may not do and what still counts", 300),
     ("sokol", "sokol_test.py", "The search over the whole file server: finding, opening, what must not be given; with --sokol the real SOKOL", 600),
     ("robot", "robot_test.py", "Presses at random on a phone, a tablet and a PC, and looks for faults a person would see", 1500),
     ("away", "away_test.py", "KOS, GNEZDO, the folders, the network or DETEL itself go away in the middle of work", 1200),

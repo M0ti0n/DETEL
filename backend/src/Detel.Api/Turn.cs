@@ -317,6 +317,7 @@ public static partial class Turn
         {
             if (!x.CanRun()) throw new Refused("viewOnly", null, 403);
             await using var c = await ds.OpenConnectionAsync(ct);
+            if (!(await Machines.One(c, s.Machine)).For(x.Who(), x.IsAdmin())) throw new Refused("notYourMachine", null, 403);
             await programs.Look(ct);   // the program as it is now, not as it was some seconds ago
             var (m, p, text) = await Program(c, programs, s.Machine, s.File, s.Deg, ct);
             if (await c.One<string>("SELECT state FROM sheet WHERE machine_id = $1 AND file = $2 AND hash = $3", m.Id, p.File, p.Hash) is "run" or "cut") throw new Refused("turnBegun");

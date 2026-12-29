@@ -23,7 +23,7 @@ export function Settings({ version, tab: want, setTab, reload, back }: { version
 }
 
 function Seg<V extends string>({ label, hint, value, options, set }: { label: string; hint?: string; value: V; options: [V, string][]; set: (v: V) => void }) {
-  return <div className="opt"><div><b>{label}</b>{hint && <small>{hint}</small>}</div><div className="seg" role="group" aria-label={label}>{options.map(([v, l]) => <button key={v} aria-pressed={v === value} onClick={() => set(v)}>{l}</button>)}</div></div>;
+  return <div className="opt"><div><b>{label}</b>{hint && <small>{hint}</small>}</div><div className="seg" role="group" aria-label={label}>{options.map(([v, l]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => set(v)}>{l}</button>)}</div></div>;
 }
 function Personal({ reload }: { reload: () => Promise<void> }) {
   const { t, me, say, fail } = useDetel(), [cur, setCur] = useState(""), [pw, setPw] = useState("");
@@ -220,7 +220,7 @@ function Device() {
     <>
       <h2>{t("thisDevice")}</h2>
       <p>{t("deviceHint")}</p>
-      <Seg label={t("home")} hint={t("homeHint")} value={String(d.home)} options={[["0", t("none")], ...s.machines.map((m): [string, string] => [String(m.id), m.name])]} set={(v) => set({ home: +v, ...(v === "0" ? { lock: false } : {}) })} />
+      <Seg label={t("home")} hint={t("homeHint")} value={String(d.home)} options={[["0", t("none")], ...s.machines.filter((m) => m.see || m.id === d.home).map((m): [string, string] => [String(m.id), m.name])]} set={(v) => set({ home: +v, ...(v === "0" ? { lock: false } : {}) })} />
       {d.home > 0 && <Seg label={t("lock")} hint={t("lockHint")} value={d.lock ? "1" : ""} options={[["", t("lockNo")], ["1", t("lockYes")]]} set={(v) => set({ lock: !!v })} />}
       <Seg label={t("input")} hint={t(`inT.${d.input}`)} value={d.input} options={INPUTS.map((k) => [k, t(`in.${k}`)])} set={(input) => set({ input })} />
       <div className="opt"><label htmlFor="screen"><b>{t("screen")}</b><small>{t("screenHint")}</small></label><select id="screen" value={d.screen} onChange={(e) => set({ screen: +e.target.value })}>{SCREENS.map((x) => <option key={x} value={x}>{x ? `${String(x).replace(".", ",")}"` : t("in.auto")}</option>)}</select></div>
@@ -236,28 +236,29 @@ const KINDS: Kind[] = ["laser", "plasma", "cnc", "bend"];
 type Found = { id: number; programs: number; jobs: number };
 /** The machines: the buttons on the left, each cutting machine with its own folder of programs. */
 function Machines() {
-  const { t, fail } = useDetel(), [list, setList] = useState<MachineSet[] | null>(null), [open, setOpen] = useState<number | null>(null);
+  const { t, fail } = useDetel(), [list, setList] = useState<MachineSet[] | null>(null), [open, setOpen] = useState<number | null>(null), [users, setUsers] = useState<User[]>([]);
   const load = () => api<MachineSet[]>("GET", "/machines").then(setList).catch(fail);
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); api<User[]>("GET", "/users").then(setUsers).catch(fail); }, []);   // eslint-disable-line
+  const who = (m: MachineSet) => users.filter((u) => u.role !== "admin" && m.people.includes(u.id)).map((u) => u.name).join(", ");
   const move = (i: number, by: number) => { const l = [...list!]; [l[i], l[i + by]] = [l[i + by], l[i]]; setList(l); api("PUT", "/machines/order", { ids: l.map((m) => m.id) }).catch(fail); };
   if (!list) return null;
   return (
     <section className="cardx">
       <h2>{t("machines")}</h2><p>{t("machinesHint")}</p>
       {list.map((m, i) => <div key={m.id} className="mc one">
-        <div className="mh"><Icon n={KIND_ICON[m.kind]} /><b>{m.name}</b><span className="sm">{t(`k.${m.kind}`)}{m.kind !== "bend" && ` · ${m.dir || t("noFolderSet")}`}</span>
+        <div className="mh"><Icon n={KIND_ICON[m.kind]} /><b>{m.name}</b><span className="sm">{t(`k.${m.kind}`)}{m.kind !== "bend" && ` · ${m.dir || t("noFolderSet")}`}{!m.everyone && ` · ${t("seenBy", { n: who(m) || t("adminsOnly") })}`}</span>
           <button className="btn sq s" disabled={!i} aria-label={t("earlier", { n: m.name })} onClick={() => move(i, -1)}><Icon n="up" /></button><button className="btn sq s" disabled={i === list.length - 1} aria-label={t("later", { n: m.name })} onClick={() => move(i, 1)}><Icon n="down" /></button>
           <button className="btn s" aria-expanded={open === m.id} aria-label={t("editX", { n: m.name })} onClick={() => setOpen(open === m.id ? null : m.id)}>{t("edit")}</button></div>
-        {open === m.id && <MachineForm m={m} done={() => { setOpen(null); void load(); }} />}
+        {open === m.id && <MachineForm m={m} users={users} done={() => { setOpen(null); void load(); }} />}
       </div>)}
-      {open === 0 ? <div className="mc one"><MachineForm done={() => { setOpen(null); void load(); }} /></div> : <button className="btn main" onClick={() => setOpen(0)}>+ {t("addMachine")}</button>}
+      {open === 0 ? <div className="mc one"><MachineForm users={users} done={() => { setOpen(null); void load(); }} /></div> : <button className="btn main" onClick={() => setOpen(0)}>+ {t("addMachine")}</button>}
     </section>
   );
 }
 
-function MachineForm({ m, done }: { m?: MachineSet; done: () => void }) {
-  const { t, ask, say, fail, open, close } = useDetel(), [v, setV] = useState({ name: m?.name ?? "", kind: m?.kind ?? ("laser" as Kind), dir: m?.dir ?? "", jobDir: m?.jobDir ?? "", ext: m?.ext ?? "nc cnc ncp", days: String(m?.days ?? 60), auto: m?.auto ?? true, tableW: String(m?.tableW ?? 3000), tableH: String(m?.tableH ?? 1500) }), [busy, setBusy] = useState(false);
-  const put = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p })), cuts = v.kind !== "bend";
+function MachineForm({ m, users, done }: { m?: MachineSet; users: User[]; done: () => void }) {
+  const { t, ask, say, fail, open, close } = useDetel(), [v, setV] = useState({ name: m?.name ?? "", kind: m?.kind ?? ("laser" as Kind), dir: m?.dir ?? "", jobDir: m?.jobDir ?? "", ext: m?.ext ?? "nc cnc ncp", days: String(m?.days ?? 60), auto: m?.auto ?? true, tableW: String(m?.tableW ?? 3000), tableH: String(m?.tableH ?? 1500), everyone: m?.everyone ?? true, people: m?.people ?? [] }), [busy, setBusy] = useState(false);
+  const put = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p })), cuts = v.kind !== "bend", some = users.filter((u) => u.role !== "admin");
   const save = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true);
     try { const r = await api<Found>(m ? "PUT" : "POST", `/machines${m ? `/${m.id}` : ""}`, { ...v, days: Math.max(1, Math.round(+v.days) || 60), tableW: Math.max(0, Math.round(+v.tableW) || 0), tableH: Math.max(0, Math.round(+v.tableH) || 0) }); say(cuts && v.dir ? t("machineFound", { n: r.programs, j: r.jobs }) : t("saved")); done(); } catch (x) { fail(x); setBusy(false); }
@@ -271,6 +272,8 @@ function MachineForm({ m, done }: { m?: MachineSet; done: () => void }) {
         <label>{t("ext")}<input value={v.ext} onChange={(e) => put({ ext: e.target.value })} /><small>{t("extHint")}</small></label><label>{t("days")}<input type="number" min={1} max={3650} value={v.days} onChange={(e) => put({ days: e.target.value })} /><small>{t("daysHint")}</small></label>
         {v.kind === "laser" && <><label>{t("tableW")}<input type="number" min={0} max={100000} value={v.tableW} onChange={(e) => put({ tableW: e.target.value })} /></label><label>{t("tableH")}<input type="number" min={0} max={100000} value={v.tableH} onChange={(e) => put({ tableH: e.target.value })} /></label><p className="w sm">{t("tableHint")}</p></>}
         <label className="w ckb"><input type="checkbox" checked={v.auto} onChange={(e) => put({ auto: e.target.checked })} /><span>{t("auto")}<small>{t("autoHint")}</small></span></label></> : <p className="w sm">{t("bendHint")}</p>}
+      <div className="w who"><Seg label={t("whoSees")} hint={t("whoSeesHint")} value={v.everyone ? "1" : ""} options={[["1", t("whoAll")], ["", t("whoSome")]]} set={(x) => put({ everyone: !!x })} />
+        {!v.everyone && (some.length ? <div className="ppl" role="group" aria-label={t("whoSees")}>{some.map((u) => <label key={u.id} className="ckb"><input type="checkbox" checked={v.people.includes(u.id)} onChange={(e) => put({ people: e.target.checked ? [...v.people, u.id] : v.people.filter((x) => x !== u.id) })} /><span>{u.name}</span></label>)}</div> : <p className="sm">{t("whoNobody")}</p>)}</div>
       <div className="w two"><button className="btn main" disabled={busy}>{t("save")}</button><button type="button" className="btn" onClick={done}>{t("cancel")}</button>{m && <button type="button" className="btn bad" onClick={() => ask(t("removeMachineQ", { n: m.name }), t("removeMachineT"), [{ t: t("remove"), icon: "x", run: () => { api("DELETE", `/machines/${m.id}`).then(done).catch(fail); } }])}>{t("remove")}</button>}</div>
     </form>
   );

@@ -1,7 +1,8 @@
 export type Kind = "laser" | "plasma" | "cnc" | "bend";
 /** error: the machine's folder cannot be read now, or none is set */
-export interface Machine { id: number; name: string; kind: Kind; error: string | null }
-export interface MachineSet { id: number; name: string; kind: Kind; dir: string; jobDir: string; ext: string; days: number; auto: boolean; tableW: number; tableH: number }
+/** see: this person has its button; the others are here only because what is cut on them counts elsewhere */
+export interface Machine { id: number; name: string; kind: Kind; see: boolean; error: string | null }
+export interface MachineSet { id: number; name: string; kind: Kind; dir: string; jobDir: string; ext: string; days: number; auto: boolean; tableW: number; tableH: number; everyone: boolean; people: number[] }
 export interface Piece { name: string; n: number; order: string | null }
 export type SheetState = "wait" | "run" | "hold" | "cut";
 /** The same program turned, a file beside it; ok: made from the program as it is now */

@@ -171,6 +171,8 @@ Meni odpre gumb **DETEL** levo zgoraj.
 ### Samo za skrbnika
 
 * **Stroji in mape:** dodaj ali uredi stroje in vsakemu izberi mapo s programi NC. Spodaj je mapa z naročili in risbami.
+* **Kdo vidi ta stroj:** pri stroju klikni *Uredi* in izberi *Vsi* ali *Samo izbrani* ter obkljukaj ljudi. Kdor ni izbran, na levi nima gumba tega stroja in na njem ne more
+  ničesar potrditi. Število izrezanih kosov pri krivljenju vseeno vidi, slab kos pa lahko prijavi. Skrbniki vedno vidijo vse stroje.
 * **Miza stroja:** pri laserju vpiši, kako velika je. Program se zavrti samo, če gre nanjo.
 * **Naloge iz GNEZDA:** v GNEZDU pri stroju vklopi zapis datoteke naloge (*Settings → Machines → Folders → Also write a job file*) in nalogo znova shrani. Iz nje DETEL
   izve naročila, ponovitve in razpored. Za plazmo je to edini vir imen delov.

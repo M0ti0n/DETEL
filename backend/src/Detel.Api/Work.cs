@@ -38,7 +38,7 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
         return (id, "wait", 0, null, p, label, p.Times);
     }
 
-    public async Task<long> Do(Who who, JsonElement p)
+    public async Task<long> Do(Who who, JsonElement p, bool admin)
     {
         if (p.ValueKind != JsonValueKind.Object) throw new Refused("badRequest");
         var act = Str(p, "act", 40);
@@ -63,6 +63,7 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
         {
             machine = Num(p, "machine", 1, long.MaxValue);
             var m = await Machines.One(c, machine);
+            if (act != "scrap.add" && !m.For(who, admin)) throw new Refused("notYourMachine", null, 403);   // a bad part is reported by whoever finds it
             if (m.Kind == "bend" != act.StartsWith("bend.", StringComparison.Ordinal)) throw new Refused("badRequest");
             args = act switch
             {
@@ -187,13 +188,14 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
     }
 
     /// <summary>Takes one act back: the one the tablet has just done, or one chosen in the history. Refused when something else came after it.</summary>
-    public async Task Undo(Who who, long ev)
+    public async Task Undo(Who who, long ev, bool admin)
     {
         await using var c = await ds.OpenConnectionAsync();
         await using var tx = await c.BeginTransactionAsync();
         await c.Exec("SELECT pg_advisory_xact_lock(7302)");
         var e = (await c.Rows("SELECT act, args::text, machine_id FROM event WHERE id = $1 AND undoable AND NOT undone", r => (Act: r.GetString(0), Args: r.GetString(1), M: r.Long(2)), ev)).FirstOrDefault();
         if (e.Act is null) throw new Refused("nothingToUndo");
+        if (e.M is { } at && !e.Act.StartsWith("scrap.", StringComparison.Ordinal) && !(await Machines.One(c, at)).For(who, admin)) throw new Refused("notYourMachine", null, 403);
         try { if (!await c.One<bool>("SELECT undo_event($1)", ev)) throw new Refused("undoLater"); }
         catch (PostgresException x) when (x.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation) { throw new Refused("undoLater"); }
         // it was counted as cut by its time: not again at the next look
@@ -239,12 +241,12 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
         return sheets;
     }
 
-    private async Task<object> State(NpgsqlConnection c)
+    private async Task<object> State(NpgsqlConnection c, Who who, bool admin)
     {
         var machines = await Machines.All(c);
         return new
         {
-            machines = machines.Select(m => new { m.Id, m.Name, m.Kind, error = m.Kind == "bend" ? null : programs.Of(m.Id).Error }),
+            machines = machines.Select(m => new { m.Id, m.Name, m.Kind, see = m.For(who, admin), error = m.Kind == "bend" ? null : programs.Of(m.Id).Error }),
             sheets = (await Floor(c, machines, 90)).Select(s => new
             {
                 s.M, s.P.File, s.P.Job, s.P.No, s.P.At, s.P.Mat, s.P.T, s.P.W, s.P.H, s.P.Times, s.P.Nest, s.P.Parts, turns = s.P.Turns ?? [],
@@ -262,13 +264,13 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
 
     public static void MapWork(WebApplication app)
     {
-        app.MapGet("/api/state", async (Work w, NpgsqlDataSource ds) => { await using var c = await ds.OpenConnectionAsync(); return Results.Ok(await w.State(c)); });
+        app.MapGet("/api/state", async (HttpContext x, Work w, NpgsqlDataSource ds) => { await using var c = await ds.OpenConnectionAsync(); return Results.Ok(await w.State(c, x.Who(), x.IsAdmin())); });
         app.MapGet("/api/live", (HttpContext x, Live l, IHostApplicationLifetime life) => l.Stream(x, life.ApplicationStopping));
-        app.MapPost("/api/do", async (JsonElement p, HttpContext x, Work w) => x.CanRun() ? Results.Ok(new { id = await w.Do(x.Who(), p) }) : throw new Refused("viewOnly", null, 403));
+        app.MapPost("/api/do", async (JsonElement p, HttpContext x, Work w) => x.CanRun() ? Results.Ok(new { id = await w.Do(x.Who(), p, x.IsAdmin()) }) : throw new Refused("viewOnly", null, 403));
         app.MapPost("/api/undo", async (UndoRequest u, HttpContext x, Work w) =>
         {
             if (!x.CanRun()) throw new Refused("viewOnly", null, 403);
-            await w.Undo(x.Who(), u.Event);
+            await w.Undo(x.Who(), u.Event, x.IsAdmin());
             return Results.NoContent();
         });
         app.MapPost("/api/look", async (Programs p, CancellationToken ct) => { await p.Look(ct); return Results.NoContent(); });

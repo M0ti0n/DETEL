@@ -205,3 +205,5 @@ dialog .path+p{margin-top:9px}
 .full #head>.gap:has(>*){display:flex}
 /* the scale is shown whole or not at all: without room it goes to a second line, which is cut off */
 .view header.one{flex-wrap:nowrap}.one>:is(button,a,.vw){flex:none}.view header.one>select{flex:99 1 150px;min-width:84px}.view header.one>.sc{flex:0 99 auto;min-width:0;height:1.45em;white-space:normal;text-overflow:clip}.one>.sc::before{content:"";display:inline-block;width:1px}.sc>span{display:inline-block;white-space:nowrap}
+/* who sees a machine */
+.who{display:grid;gap:10px}.who .opt{margin:0}.ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 16px}.ppl label{min-height:44px;align-items:center;overflow-wrap:anywhere}
