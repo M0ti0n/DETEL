@@ -5,7 +5,8 @@ from playwright.sync_api import sync_playwright
 from lib import *
 import nctool, sample
 print(f"(SEED={SEED})"); JS = """import { readNc, areaOf, lengthOf } from "%s/frontend/src/draw/nc"; import { readFileSync } from "node:fs";
-console.log(JSON.stringify(JSON.parse(readFileSync(0, "utf8")).map(({ text, size }) => { const r = readNc(text, size); return { w: r.w, h: r.h, starts: r.starts, cuts: r.cuts.map((c) => ({ kind: c.kind, n: c.pts.length, a: c.pts[0], b: c.pts.at(-1), len: lengthOf(c.pts), line: c.line, block: c.block, place: c.place?.no ?? 0, what: c.what })), parts: r.parts.map((p) => ({ name: p.name, box: p.box, holes: p.holes.length, area: areaOf(p.out) - p.holes.reduce((a, q) => a + areaOf(q), 0), last: p.last })) }; })));""" % ROOT
+const F = (k) => JSON.parse(readFileSync("%s/backend/src/Detel.Api/Formats/" + k + ".json", "utf8")), laser = F("laser"), plasma = F("plasma");
+console.log(JSON.stringify(JSON.parse(readFileSync(0, "utf8")).map(({ text, size }) => { const r = readNc(text, size, /G980/.test(text) ? laser : plasma); return { w: r.w, h: r.h, starts: r.starts, cuts: r.cuts.map((c) => ({ kind: c.kind, n: c.pts.length, a: c.pts[0], b: c.pts.at(-1), len: lengthOf(c.pts), line: c.line, block: c.block, place: c.place?.no ?? 0, what: c.what })), parts: r.parts.map((p) => ({ name: p.name, box: p.box, holes: p.holes.length, area: areaOf(p.out) - p.holes.reduce((a, q) => a + areaOf(q), 0), last: p.last })) }; })));""" % (ROOT, ROOT)
 def pages(l):
     with tempfile.TemporaryDirectory() as d:
         open(f"{d}/x.ts", "w").write(JS); e = subprocess.run([os.path.join(ROOT, "frontend/node_modules/.bin/esbuild"), f"{d}/x.ts", "--bundle", "--platform=node", "--log-level=error", f"--outfile={d}/x.cjs", "--format=cjs"], capture_output=True, text=True); assert e.returncode == 0, e.stderr
