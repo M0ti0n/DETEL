@@ -1,6 +1,6 @@
 # Changes
 
-## Next build
+## DETEL 1.0.0 · 2027-01-02
 
 - **An order that began as an offer in KOS.** What was nested, cut and bent under the number of the offer now belongs to the order: in the lists, at the press brake, in the folder with the
   drawings and for AI agents. Before, the order showed nothing cut. The search finds it by both numbers, and the number of the
