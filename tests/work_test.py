@@ -82,7 +82,7 @@ with section("many at once"):
             if q[0] == 200 and r.random() < .3: q = u.undo(q[1]["id"]); err.append(q) if q[0] >= 500 else None
     T_ = [threading.Thread(target=crowd, args=(u, i)) for i, u in enumerate(U)]; [t.start() for t in T_]; [t.join() for t in T_]; s = op.st; check("twelve people work at random: no error of the server", not err, err[:3]); check("and it still adds up", all(sum(x["state"] == "run" for x in s["sheets"] if x["m"] == m) <= 1 for m in (L, P)) and all(0 <= x["done"] <= x["times"] and (x["state"] == "cut") == (x["done"] >= x["times"]) for x in s["sheets"]), [(x["file"], x["state"], x["done"], x["times"]) for x in s["sheets"]])
 with section("everybody sees it"):
-    [op.do("sheet.wait", machine=L, file=x["file"]) for x in op.st["sheets"] if x["m"] == L and x["state"] in ("run", "hold")]; got = []
+    [op.do("sheet.wait", machine=L, file=x["file"]) for x in op.st["sheets"] if x["m"] == L and x["state"] in ("run", "hold")]; [op.do("sheet.uncut", machine=L, file=x["file"]) for x in op.st["sheets"] if x["m"] == L and x["state"] == "cut"]; got = []
     def listen():
         with z.view.op.open(URL + "/api/live", timeout=20) as r:
             for l in r:
