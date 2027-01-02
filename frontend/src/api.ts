@@ -1,8 +1,13 @@
 export type Kind = "laser" | "plasma" | "cnc" | "bend";
 /** error: the machine's folder cannot be read now, or none is set */
 /** see: this person has its button; the others are here only because what is cut on them counts elsewhere */
-export interface Machine { id: number; name: string; kind: Kind; see: boolean; error: string | null }
-export interface MachineSet { id: number; name: string; kind: Kind; dir: string; jobDir: string; ext: string; days: number; auto: boolean; tableW: number; tableH: number; everyone: boolean; people: number[] }
+/** How the programs of a machine are written (nc-format.json, NcFormat.cs): the codes the page needs to draw them. */
+export interface NcFormat {
+  name: string; size?: { x?: string | null; y?: string | null } | null; place?: { code: string; program: string; turn: string } | null; on?: { from: number; to: number; marking?: number[] | null } | null; off?: number | null;
+  beam?: { on?: number[] | null; off?: number[] | null } | null; markingSpeed?: string | null; restart?: string | null; rest?: string[] | null;
+}
+export interface Machine { id: number; name: string; kind: Kind; see: boolean; error: string | null; nc: NcFormat | null; can: ("turn" | "one")[] }
+export interface MachineSet { id: number; name: string; kind: Kind; dir: string; jobDir: string; ext: string; days: number; auto: boolean; tableW: number; tableH: number; everyone: boolean; people: number[]; reads: { name: string; can: string[]; from: "built" | "other" | "file" } | null }
 export interface Piece { name: string; n: number; order: string | null }
 export type SheetState = "wait" | "run" | "hold" | "cut";
 /** The same program turned, a file beside it; ok: made from the program as it is now */

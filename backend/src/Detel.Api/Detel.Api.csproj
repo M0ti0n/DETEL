@@ -15,5 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Data\*.sql" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Formats\*.json" LogicalName="Detel.Formats.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

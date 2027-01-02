@@ -1,5 +1,5 @@
 // What lies on a sheet: from GNEZDO's layout when a job file knows it, otherwise the parts found in the program itself.
-import type { Layout, Program } from "../api";
+import type { Layout, NcFormat, Program } from "../api";
 import { areaOf, readNc, type Nc, type NcPart, type P2 } from "./nc";
 
 /** d: the outline with its holes as an SVG path in the part's own frame; at: the matrix that puts it on the sheet (Y down). */
@@ -44,10 +44,10 @@ const fromNc = (p: NcPart): Placed => {
 /** Longer programs [characters] are read beside the page; the usual ones at once, which is quicker. */
 const LONG = 300_000;
 /** stop: called when another sheet was chosen meanwhile */
-export function ncOf(text: string, size?: { w: number; h: number }): { nc: Promise<Nc>; stop: () => void } {
-  if (text.length < LONG) return { nc: Promise.resolve().then(() => readNc(text, size)), stop: () => {} };
+export function ncOf(text: string, f: NcFormat, size?: { w: number; h: number }): { nc: Promise<Nc>; stop: () => void } {
+  if (text.length < LONG) return { nc: Promise.resolve().then(() => readNc(text, size, f)), stop: () => {} };
   const w = new Worker(new URL("./ncworker.ts", import.meta.url), { type: "module" });
-  return { nc: new Promise<Nc>((ok, no) => { w.onmessage = (e: MessageEvent<Nc>) => { w.terminate(); ok(e.data); }; w.onerror = (e) => { w.terminate(); no(new Error(e.message)); }; w.postMessage({ text, size: size && { w: size.w, h: size.h } }); }), stop: () => w.terminate() };
+  return { nc: new Promise<Nc>((ok, no) => { w.onmessage = (e: MessageEvent<Nc>) => { w.terminate(); ok(e.data); }; w.onerror = (e) => { w.terminate(); no(new Error(e.message)); }; w.postMessage({ text, f, size: size && { w: size.w, h: size.h } }); }), stop: () => w.terminate() };
 }
 
 const plain = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");

@@ -1,0 +1,8 @@
+{
+  "format": "gnezdo-nc-format",
+  "version": 1,
+  "name": "Plasma",
+  "beam": { "on": [7, 3], "off": [9, 8, 5] },
+  "rest": ["REMNANT", "SKELET", "SCRAP", "OSTANEK"],
+  "can": []
+}

@@ -26,8 +26,8 @@ public static partial class Turn
     private sealed class Place { public string Name = ""; public int Line; public bool Sub, Rest, Any, Deep; public double X, Y, R, X0 = 1e30, Y0 = 1e30, X1 = -1e30, Y1 = -1e30;
         /// <summary>The same box with the outermost points of each arc. Turning uses the one above, as GNEZDO does: both have to give the same program.</summary>
         public double A0 = 1e30, B0 = 1e30, A1 = -1e30, B1 = -1e30;
-        /// <summary>Its cuts, when the reader keeps them: the line with the pierce, quick (M98P8037) or not, and the points on the sheet from the pierce on.</summary>
-        public readonly List<(int Line, bool Quick, (double X, double Y)[] P)> Cuts = []; }
+        /// <summary>Its cuts, when the reader keeps them: the line with the pierce, its code (0: only the beam), and the points on the sheet from the pierce on.</summary>
+        public readonly List<(int Line, int Code, (double X, double Y)[] P)> Cuts = []; }
     private sealed record Prog(int No, string Name, int From) { public int To { get; set; } }
 
     /// <summary>The lines with their ends, so that the new program has the same ones.</summary>
@@ -80,12 +80,12 @@ public static partial class Turn
         return l;
     }
     private static double? Get(List<Word> w, char l) { foreach (var x in w) if (x.L == l) return x.V; return null; }
+    private static bool HasOf(List<Word> w, int[]? m) { foreach (var n in m ?? []) if (Has(w, 'M', n)) return true; return false; }
     private static bool Has(List<Word> w, char l, double v) { foreach (var x in w) if (x.L == l && Math.Abs(x.V - v) < 1e-6) return true; return false; }
 
     [GeneratedRegex(@"^\s*(?::|[Oo](?=\d))\s*(\d+)")] private static partial Regex Start();
-    [GeneratedRegex("REMNANT|SKELET|SCRAP|OSTANEK", RegexOptions.IgnoreCase)] private static partial Regex Rest();
 
-    private sealed class Reader(List<(string Text, string End)> lines)
+    private sealed class Reader(List<(string Text, string End)> lines, NcFormat f)
     {
         public readonly List<Prog> Progs = [];
         public readonly List<Place> Places = [];
@@ -102,20 +102,21 @@ public static partial class Turn
                     if (Progs.Count > 0) Progs[^1].To = i;
                     Progs.Add(new(no, c > 0 ? s[(o + 1)..c] : "", i + 1) { To = lines.Count });
                 }
-            W = Head("#708="); H = Head("#709=");
+            W = Head(f.C.Size?.X); H = Head(f.C.Size?.Y);
             if (W == 0 || H == 0)
-                foreach (var (s, _) in lines) if (Words(s, false) is { } w && Has(w, 'G', 920) && Get(w, 'A') is { } a && Get(w, 'B') is { } b) { W = a; H = b; break; }
+                foreach (var (s, _) in lines) if (Words(s, false) is { } w && Has(w, 'G', f.SheetG) && Get(w, 'A') is { } a && Get(w, 'B') is { } b) { W = a; H = b; break; }
             Run(Progs.Count > 0 ? Progs[0] : new Prog(0, "", 0) { To = lines.Count }, 0, 0, 1, 0, null, 0);
         }
-        private double Head(string key)
+        private double Head(string? key)
         {
+            if (key is null) return 0;
             foreach (var (s, _) in lines) if (s.IndexOf(key, StringComparison.Ordinal) is >= 0 and var i) { i += key.Length; return Num(s, ref i); }
             return 0;
         }
 
         private void Run(Prog pg, double tx, double ty, double cos, double sin, Place? at, int depth)
         {
-            double x = 0, y = 0; int g = 0, drawn = 0; bool inc = false, on = false, path = false, quick = false; var pierce = -1;
+            double x = 0, y = 0; int g = 0, drawn = 0; bool inc = false, on = false, path = false; int pierce = -1, code = 0;
             Place? place = at;
             var points = new List<(double X, double Y)>(); var edges = new List<(double X, double Y)>();
             void Point(double a, double b) { points.Add((tx + a * cos - b * sin, ty + a * sin + b * cos)); drawn++; }
@@ -127,7 +128,7 @@ public static partial class Turn
                 {
                     if (at is null && !p.Any) Places.Add(p);
                     p.Any = true;
-                    if (Keep) p.Cuts.Add((pierce, quick, [.. points]));
+                    if (Keep) p.Cuts.Add((pierce, code, [.. points]));
                     foreach (var (a, b) in points) { p.X0 = Math.Min(p.X0, a); p.Y0 = Math.Min(p.Y0, b); p.X1 = Math.Max(p.X1, a); p.Y1 = Math.Max(p.Y1, b); }
                     foreach (var (a, b) in points.Concat(edges)) { p.A0 = Math.Min(p.A0, a); p.B0 = Math.Min(p.B0, b); p.A1 = Math.Max(p.A1, a); p.B1 = Math.Max(p.B1, b); }
                 }
@@ -136,12 +137,12 @@ public static partial class Turn
             for (var i = pg.From; i < pg.To; i++)
             {
                 if (Words(lines[i].Text, false) is not { Count: > 0 } w) continue;
-                if (Has(w, 'G', 980) && Get(w, 'S') is { } sub)
+                if (Has(w, 'G', f.PlaceG) && Get(w, f.PlaceSub) is { } sub)
                 {
                     if (Progs.Find(q => q.No == (int)sub) is { } to && depth < 4)
                     {
-                        double px = Get(w, 'X') ?? 0, py = Get(w, 'Y') ?? 0, r = Get(w, 'R') ?? 0;
-                        var p = new Place { Line = i, Sub = true, X = px, Y = py, R = r, Rest = Rest().IsMatch(to.Name), Deep = depth > 0, Name = to.Name };
+                        double px = Get(w, 'X') ?? 0, py = Get(w, 'Y') ?? 0, r = Get(w, f.PlaceTurn) ?? 0;
+                        var p = new Place { Line = i, Sub = true, X = px, Y = py, R = r, Rest = f.IsRest(to.Name), Deep = depth > 0, Name = to.Name };
                         Places.Add(p);
                         Run(to, px, py, Math.Cos(r * Math.PI / 180), Math.Sin(r * Math.PI / 180), p, depth + 1);
                     }
@@ -153,16 +154,16 @@ public static partial class Turn
                     if (Progs.Find(q => q.No == (int)pv!) is { } to && to != pg && depth < 4)
                     {
                         if (at is not null) { Run(to, tx, ty, cos, sin, at, depth + 1); continue; }
-                        var p = new Place { Line = -1, Rest = Rest().IsMatch(to.Name) };
+                        var p = new Place { Line = -1, Rest = f.IsRest(to.Name) };
                         Places.Add(p);
                         Run(to, tx, ty, 1, 0, p, depth + 1);
                         continue;
                     }
-                    if (pv is >= 8030 and <= 8039) { End(); on = true; pierce = i; quick = (int)pv == 8037; Begin(); }
+                    if (f.On(pv!.Value)) { End(); on = true; pierce = i; code = (int)pv.Value; Begin(); }
                 }
-                if (g65 && (int)pv! == 8041) { End(); on = false; continue; }
-                if (Has(w, 'M', 7) || Has(w, 'M', 3)) { End(); on = true; Begin(); }
-                if (Has(w, 'M', 8) || Has(w, 'M', 5)) { End(); on = false; }
+                if (g65 && (int)pv! == f.C.Off) { End(); on = false; continue; }
+                if (HasOf(w, f.C.Beam?.On)) { End(); on = true; pierce = i; code = 0; Begin(); }
+                if (HasOf(w, f.C.Beam?.Off)) { End(); on = false; }
                 if (Has(w, 'G', 90)) inc = false;
                 if (Has(w, 'G', 91)) inc = true;
                 foreach (var q in w) if (q.L == 'G' && q.V is 0 or 1 or 2 or 3) g = (int)q.V;
@@ -225,26 +226,23 @@ public static partial class Turn
         return t + new string(' ', Math.Min(spaces, r.Length - t.Length));
     }
 
-    [GeneratedRegex(@"(#708=|#709=|#515=)([-+]?[\d.]+)")] private static partial Regex Size();
     [GeneratedRegex(@"(?<=[XY])\d[\d.]*")] private static partial Regex AfterXy();
-    /// <summary>A move of the main program whose X or Y is a variable, not a call with values (G65).</summary>
-    [GeneratedRegex(@"^(?!.*(?:G65|M98|G920|\bIF\b))[^(;=]*(?<![A-Z])[XY]\s*[-+]?[#\[]", RegexOptions.IgnoreCase)] private static partial Regex MovesBy();
     /// <summary>A header line with the size of the sheet, for the turned one; null: any other line.</summary>
-    private static string? Header(string s, double was, double w, double h)
+    private static string? Header(string s, double was, double w, double h, NcFormat f)
     {
-        if (Size().Match(s) is { Success: true } m)
+        if (f.Size?.Match(s) is { Success: true } m)
         {
-            if (m.Groups[1].Value == "#515=" && Math.Abs((double.TryParse(m.Groups[2].Value, CultureInfo.InvariantCulture, out var v) ? v : 0) - was) > 0.001) return null;   // a sheet measured elsewhere stays
-            return string.Concat(s.AsSpan(0, m.Groups[2].Index), F(m.Groups[1].Value == "#709=" ? h : w), s.AsSpan(m.Groups[2].Index + m.Groups[2].Length));
+            if (m.Groups[1].Value == f.C.Size!.Measured && Math.Abs((double.TryParse(m.Groups[2].Value, CultureInfo.InvariantCulture, out var v) ? v : 0) - was) > 0.001) return null;   // a sheet measured elsewhere stays
+            return string.Concat(s.AsSpan(0, m.Groups[2].Index), F(m.Groups[1].Value == f.C.Size!.Y ? h : w), s.AsSpan(m.Groups[2].Index + m.Groups[2].Length));
         }
-        return s.Contains("LAMIERA", StringComparison.Ordinal) && AfterXy().IsMatch(s) ? AfterXy().Replace(s, q => F(s[q.Index - 1] == 'X' ? w : h)) : null;
+        return f.C.Size?.Comment is { } k && s.Contains(k, StringComparison.Ordinal) && AfterXy().IsMatch(s) ? AfterXy().Replace(s, q => F(s[q.Index - 1] == 'X' ? w : h)) : null;
     }
 
     /// <summary>The program turned once. table: what the machine's table takes; 0: no limit.</summary>
-    private static string Once(string text, double tableW, double tableH)
+    private static string Once(string text, NcFormat f, double tableW, double tableH)
     {
         var lines = Lines(text);
-        var rd = new Reader(lines); rd.Read();
+        var rd = new Reader(lines, f); rd.Read();
         var parts = rd.Places.Where(p => !p.Rest && p.Any).ToList();
         if (parts.Count == 0) throw new Refused("turnNothing");
         if (!rd.Places.Exists(p => p.Sub)) throw new Refused("turnNoParts");
@@ -262,39 +260,68 @@ public static partial class Turn
             var (s, end) = lines[i];
             if (Start().IsMatch(s)) progs++;
             var main = progs <= 1; var word = Words(s, true); var place = at[i].FirstOrDefault();
-            if (known && main && Header(s, rd.W, sw, sh) is { } head) o.Append(head);
-            else if (word is { Count: > 0 } && known && main && Has(word, 'G', 920) && Get(word, 'A') is not null && Get(word, 'B') is not null) o.Append(Put(s, word, "AB", $"A{F(sw)} B{F(sh)}"));
+            if (known && main && Header(s, rd.W, sw, sh, f) is { } head) o.Append(head);
+            else if (word is { Count: > 0 } && known && main && Has(word, 'G', f.SheetG) && Get(word, 'A') is not null && Get(word, 'B') is not null) o.Append(Put(s, word, "AB", $"A{F(sw)} B{F(sh)}"));
             else if (word is { Count: > 0 } && place is not null)
             {
                 if (place.Rest) o.Append(word.FirstOrDefault(q => q.L == 'N') is { L: 'N' } n ? s[n.S..n.E] + " (REMNANT CUT LEFT OUT)" : "(REMNANT CUT LEFT OUT)");   // it belongs to the sheet as it was
-                else o.Append(Put(s, word, "XYR", $"X{F(-place.Y + sx)} Y{F(place.X + sy)} R{F(((place.R + 90) % 360 + 360) % 360)}"));
+                else o.Append(Put(s, word, $"XY{f.PlaceTurn}", $"X{F(-place.Y + sx)} Y{F(place.X + sy)} {f.PlaceTurn}{F(((place.R + 90) % 360 + 360) % 360)}"));
             }
-            else if (word is { Count: > 0 } && main && progs == 1 && (Get(word, 'X') ?? Get(word, 'Y')) is not null && !Has(word, 'G', 920) && !Has(word, 'G', 65) && Get(word, 'P') is null) throw new Refused("turnMoves");
-            else if (place is not null || word is null && main && progs == 1 && MovesBy().IsMatch(s)) throw new Refused("turnMoves");   // a placement or a move with variables: not known where it goes
+            else if (word is { Count: > 0 } && main && progs == 1 && (Get(word, 'X') ?? Get(word, 'Y')) is not null && !Has(word, 'G', f.SheetG) && !Has(word, 'G', 65) && Get(word, 'P') is null) throw new Refused("turnMoves");
+            else if (place is not null || word is null && main && progs == 1 && f.MovesBy.IsMatch(s)) throw new Refused("turnMoves");   // a placement or a move with variables: not known where it goes
             else o.Append(s);
             o.Append(end);
         }
         return o.ToString();
     }
 
-    public static string By(string text, int deg, double tableW, double tableH)
+    public static string By(string text, NcFormat f, int deg, double tableW, double tableH)
     {
         // each step may lie across the table's border on the way; only the result has to fit
-        for (var k = 90; k < deg; k += 90) text = Once(text, 0, 0);
-        return Once(text, tableW, tableH);
+        for (var k = 90; k < deg; k += 90) text = Once(text, f, 0, 0);
+        return Once(text, f, tableW, tableH);
     }
+
+    /// <summary>
+    /// The last look before a program goes to the machine, however it was made: it is read again from its text, and every cut of it has to be the one of the
+    /// original, in the same order and begun the same way, only moved and turned. nos: the placements that were taken (from 0); null: all but the cut of the remnant.
+    /// </summary>
+    private static void Verify(string was, string made, NcFormat f, int deg, HashSet<int>? nos, bool corner)
+    {
+        static List<Place> Read(string s, NcFormat f) { var r = new Reader(Lines(s), f) { Keep = true }; r.Read(); return r.Places; }
+        var a = Read(was, f).Where(p => p.Sub).Where((p, i) => nos?.Contains(i) ?? !p.Rest).SelectMany(p => p.Cuts).ToList();
+        var b = Read(made, f).SelectMany(p => p.Cuts).ToList();
+        var ok = a.Count > 0 && a.Count == b.Count;
+        double c = deg switch { 90 or 270 => 0, 180 => -1, _ => 1 }, s = deg switch { 90 => 1, 270 => -1, _ => 0 };
+        (double X, double Y)? by = null;
+        double x0 = 1e30, y0 = 1e30;
+        for (var i = 0; ok && i < a.Count; i++)
+        {
+            ok = a[i].P.Length == b[i].P.Length && (a[i].Code == b[i].Code || corner && f.Quick(a[i].Code) && b[i].Code == f.C.On?.Pierce);
+            for (var k = 0; ok && k < a[i].P.Length; k++)
+            {
+                double x = a[i].P[k].X * c - a[i].P[k].Y * s, y = a[i].P[k].X * s + a[i].P[k].Y * c;
+                by ??= (b[i].P[k].X - x, b[i].P[k].Y - y);
+                ok = Math.Abs(x + by.Value.X - b[i].P[k].X) < 0.03 && Math.Abs(y + by.Value.Y - b[i].P[k].Y) < 0.03;
+                x0 = Math.Min(x0, b[i].P[k].X); y0 = Math.Min(y0, b[i].P[k].Y);
+            }
+        }
+        if (!ok || corner && (x0 < -0.01 || y0 < -0.01 || x0 > 0.3 || y0 > 0.3)) throw new Refused("ncCheck");
+    }
+    private static string Turned(string text, NcFormat f, int deg, double tableW, double tableH) { var t = By(text, f, deg, tableW, tableH); Verify(text, t, f, deg, null, false); return t; }
 
     [GeneratedRegex(@"[-+]?\d[\d.]*")] private static partial Regex AnyNumber();
     /// <summary>Is this file the program turned so? A program written anew leaves a turned one of the old behind. The size of the table does not count.</summary>
-    public static bool Is(string turned, string text, int deg)
+    public static bool Is(string turned, string text, int deg, NcFormat f)
     {
         List<(string Text, string End)> a, b;
-        try { a = Lines(turned); b = Lines(By(text, deg, 0, 0)); } catch (Refused) { return false; }
+        try { a = Lines(turned); b = Lines(By(text, f, deg, 0, 0)); } catch (Refused) { return false; }
         if (a.Count != b.Count) return false;
         for (var i = 0; i < a.Count; i++)
         {
             string x = a[i].Text.TrimEnd(), y = b[i].Text.TrimEnd();
-            if (x == y || Size().IsMatch(x) && Size().IsMatch(y) || x.Contains("LAMIERA", StringComparison.Ordinal) && y.Contains("LAMIERA", StringComparison.Ordinal) || x.Contains("G920", StringComparison.Ordinal) && y.Contains("G920", StringComparison.Ordinal)) continue;
+            if (x == y || f.Size is { } z && z.IsMatch(x) && z.IsMatch(y) || Both(f.C.Size?.Comment) || Both(f.C.Size?.Sheet)) continue;
+            bool Both(string? k) => k is not null && x.Contains(k, StringComparison.Ordinal) && y.Contains(k, StringComparison.Ordinal);
             // the last decimal can be rounded another way by another program
             if (AnyNumber().Replace(x, "#") != AnyNumber().Replace(y, "#")) return false;
             foreach (var (p, q) in AnyNumber().Matches(x).Zip(AnyNumber().Matches(y)))
@@ -310,11 +337,11 @@ public static partial class Turn
     {
         if (deg is not (90 or 180 or 270)) throw new Refused("badRequest");
         var m = await Machines.One(c, machine);
-        if (m.Kind != "laser") throw new Refused("turnLaser");   // a plasma turns at its own control
+        if (!m.Nc.CanTurn) throw new Refused("turnLaser");   // a plasma turns at its own control
         var p = programs.Find(machine, file ?? "") ?? throw new Refused("programGone", null, 404);
         if (Of(Path.GetFileNameWithoutExtension(p.File)).Deg != 0) throw new Refused("turnTurned");
         if (p.Half is not null) throw new Refused("turnHalf");   // each of the two would turn around its own parts, and they would no longer fit together
-        return (m, p, By(await programs.Raw(m, p, ct), deg, m.TableW, m.TableH));
+        return (m, p, Turned(await programs.Raw(m, p, ct), m.Nc, deg, m.TableW, m.TableH));
     }
 
     /// <summary>A new file beside the program. One with other content under that name is replaced only when the person said so.</summary>

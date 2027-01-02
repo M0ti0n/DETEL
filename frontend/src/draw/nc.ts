@@ -1,6 +1,7 @@
-// The NC program, read as the machine reads it, by the same rules as GNEZDO's NC view: a laser program places part subprograms
-// (G980, beam on with M98 P803x, off with G65 P8041), a plasma program is one incremental path (M07 on, M09 off).
+// The NC program, read as the machine reads it, by the same rules as GNEZDO's NC view. Its codes are in the machine's format
+// (NcFormat.cs): a laser program places part subprograms, each with its pierce and its end; a plasma program is one incremental path, beam on and off.
 // Each time the beam goes on is one cut, in the order they are cut. IF and GOTO are not followed.
+import type { NcFormat } from "../api";
 import { faces, inside, type Face } from "./faces";
 export type P2 = [number, number];
 export type CutKind = "cut" | "mark" | "rest";
@@ -23,7 +24,8 @@ function words(line: string): Word[] {
 }
 
 /** size: the sheet, when something else knows it: a plasma program does not say it */
-export function readNc(text: string, size?: { w: number; h: number }): Nc {
+export function readNc(text: string, size: { w: number; h: number } | undefined, f: NcFormat): Nc {
+  const word = (c?: string | null): Word | null => (c ? [c[0], +c.slice(1)] : null), place_ = word(f.place?.code), sub = f.place?.program ?? "", turn = f.place?.turn ?? "", slow = word(f.markingSpeed), on_ = f.beam?.on ?? [], off_ = f.beam?.off ?? [], marks = f.on?.marking ?? [], restOf = (n: string) => (f.rest ?? []).some((r) => n.toUpperCase().includes(r));
   const L = text.split(/\r\n|\n|\r/), progs: { no: number; name: string; from: number; to: number }[] = [], cuts: Cut[] = [], places: Place[] = [];
   L.forEach((l, i) => {
     const m = /^\s*(?::|O(?=\d))(\d+)[^(]*(?:\(([^)]*)\))?/i.exec(l);
@@ -40,10 +42,10 @@ export function readNc(text: string, size?: { w: number; h: number }): Nc {
       const w = words(L[i]);
       if (!w.length) continue;
       const v = (k: string) => w.find((q) => q[0] === k)?.[1], is = (k: string, n: number) => w.some((q) => q[0] === k && q[1] === n);
-      if (is("G", 980) && v("S") !== undefined) {
-        const s = progs.find((q) => q.no === v("S"));
+      if (place_ && is(...place_) && v(sub) !== undefined) {
+        const s = progs.find((q) => q.no === v(sub));
         if (s && depth < 4) {
-          const r = (v("R") || 0) * rad, q: Place = { no: places.length + 1, name: s.name, rest: /REMNANT|SKELET|SCRAP|OSTANEK/i.test(s.name) };
+          const r = (v(turn) || 0) * rad, q: Place = { no: places.length + 1, name: s.name, rest: restOf(s.name) };
           places.push(q);
           run(s, { x: v("X") || 0, y: v("Y") || 0, c: Math.cos(r), s: Math.sin(r) }, q, depth + 1);
         }
@@ -53,11 +55,11 @@ export function readNc(text: string, size?: { w: number; h: number }): Nc {
       if (m98 && p !== undefined) {
         const s = progs.find((q) => q.no === p);
         if (s && s !== pg && depth < 4) { run(s, T, place, depth + 1); continue; }
-        if (p >= 8030 && p <= 8039) { end(); on = true; kind = p === 8033 ? "mark" : "cut"; begin(i); }
+        if (f.on && p >= f.on.from && p <= f.on.to) { end(); on = true; kind = marks.includes(p) ? "mark" : "cut"; begin(i); }
       }
-      if (g65 && p === 8041) { end(); continue; }
-      if (is("M", 7) || is("M", 3)) { end(); on = true; kind = "cut"; begin(i); }
-      if (is("E", 4) && c) (c as Cut).kind = kind = "mark";
+      if (g65 && p !== undefined && p === f.off) { end(); continue; }
+      if (on_.some((n) => is("M", n))) { end(); on = true; kind = "cut"; begin(i); }
+      if (slow && is(...slow) && c) (c as Cut).kind = kind = "mark";
       if (is("G", 90)) inc = false;
       if (is("G", 91)) inc = true;
       for (const q of w) if (q[0] === "G" && q[1] < 4) g = q[1];
@@ -91,14 +93,14 @@ export function readNc(text: string, size?: { w: number; h: number }): Nc {
         } else { x = X; y = Y; }
         fast = g === 0;
       }
-      if (is("M", 9) || is("M", 8) || is("M", 5)) end();
+      if (off_.some((n) => is("M", n))) end();
     }
     if (c && (c as Cut).pts.length < 2) cuts.pop();
   };
   run(progs[0] ?? { from: 0, to: L.length }, { x: 0, y: 0, c: 1, s: 0 }, null, 0);
 
-  const head = (k: string) => { const l = L.find((q) => q.includes(k)); return l ? parseFloat(l.slice(l.indexOf(k) + k.length)) || 0 : 0; };
-  let W = head("#708="), H = head("#709=");
+  const head = (k?: string | null) => { if (!k) return 0; const l = L.find((q) => q.includes(k)); return l ? parseFloat(l.slice(l.indexOf(k) + k.length)) || 0 : 0; };
+  let W = head(f.size?.x), H = head(f.size?.y);
   if (!(W > 0 && H > 0) && size && size.w > 0 && size.h > 0) { W = size.w; H = size.h; }
   const known = W > 0 && H > 0;
   if (!known) for (const c of cuts) for (const [a, b] of c.pts) { W = Math.max(W, a + 10); H = Math.max(H, b + 10); }

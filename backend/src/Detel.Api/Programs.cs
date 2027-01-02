@@ -104,7 +104,7 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
         foreach (var f in files.Where(f => !second.Contains(f.Name)))
         {
             Read r;
-            try { r = ReadOnce(f); }
+            try { r = ReadOnce(f, m.Nc); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }   // still being written, or held open: at the next round
             var (stem, deg) = Turn.Of(Path.GetFileNameWithoutExtension(f.Name));   // turned, and the program it was made from is gone: its layout is not the one GNEZDO knows
             // one part of 21_1 belongs to job 21 too, but GNEZDO's job file says nothing of it, only the whole name of the part and its order
@@ -129,8 +129,8 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
         }
         return new Folder(null, list.OrderBy(p => p.File, StringComparer.OrdinalIgnoreCase).ToList());
 
-        string? Top(FileInfo f) { try { return ReadOnce(f).Top; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } }
-        IReadOnlyList<Piece>? PartsOf(FileInfo f) { try { return ReadOnce(f).Parts; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } }
+        string? Top(FileInfo f) { try { return ReadOnce(f, m.Nc).Top; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } }
+        IReadOnlyList<Piece>? PartsOf(FileInfo f) { try { return ReadOnce(f, m.Nc).Parts; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } }
         // what one of the two programs of a sheet makes. A part with cuts in both is done with the second one, and counts there only
         static IReadOnlyList<Piece> Shared(IReadOnlyList<Piece> mine, IReadOnlyList<Piece>? other, IReadOnlyList<Piece>? sheet, bool first)
         {
@@ -149,7 +149,7 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
             return left.Values.Any(n => n > 0) ? own : first ? a : b;   // parts the job file does not know: it is not of these programs
         }
 
-        List<Turned>? Turns(FileInfo f) => turned.GetValueOrDefault(f.Name)?.Select(x => new Turned(x.Deg, x.F.Name, x.F.LastWriteTimeUtc, IsTurned(f, x.F, x.Deg))).OrderBy(x => x.Deg).ToList();
+        List<Turned>? Turns(FileInfo f) => turned.GetValueOrDefault(f.Name)?.Select(x => new Turned(x.Deg, x.F.Name, x.F.LastWriteTimeUtc, IsTurned(f, x.F, x.Deg, m.Nc))).OrderBy(x => x.Deg).ToList();
         // a name in a program is cut off after 24 characters; the order is taken only when it is the same for all parts with that name
         static Piece Whole(Piece p, IReadOnlyList<Piece>? of)
         {
@@ -168,31 +168,30 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
     private static string Key(string job) => string.Concat(job.Where(char.IsLetterOrDigit)).ToUpperInvariant();
 
     private readonly ConcurrentDictionary<string, bool> _turned = [];
-    private bool IsTurned(FileInfo program, FileInfo turned, int deg)
+    private bool IsTurned(FileInfo program, FileInfo turned, int deg, NcFormat nc)
     {
-        var k = $"{program.FullName}|{program.Length}|{program.LastWriteTimeUtc.Ticks}|{turned.Name}|{turned.Length}|{turned.LastWriteTimeUtc.Ticks}";
+        var k = $"{nc.Key}|{program.FullName}|{program.Length}|{program.LastWriteTimeUtc.Ticks}|{turned.Name}|{turned.Length}|{turned.LastWriteTimeUtc.Ticks}";
         if (_turned.TryGetValue(k, out var had)) return had;
         if (_turned.Count > 5000) _turned.Clear();
-        try { return _turned[k] = program.Length <= Biggest && turned.Length <= Biggest && Turn.Is(Encoding.Latin1.GetString(File.ReadAllBytes(turned.FullName)), Encoding.Latin1.GetString(File.ReadAllBytes(program.FullName)), deg); }
+        try { return _turned[k] = program.Length <= Biggest && turned.Length <= Biggest && Turn.Is(Encoding.Latin1.GetString(File.ReadAllBytes(turned.FullName)), Encoding.Latin1.GetString(File.ReadAllBytes(program.FullName)), deg, nc); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }   // still being written: asked again
     }
 
     // ---- a program -----------------------------------------------------------------------------------------------
-    private Read ReadOnce(FileInfo f)
+    private Read ReadOnce(FileInfo f, NcFormat nc)
     {
-        if (_read.TryGetValue(f.FullName, out var had) && had.Size == f.Length && had.At == f.LastWriteTimeUtc) return had.R;
-        var r = f.Length > Biggest ? new Read($"{f.Length}-{f.LastWriteTimeUtc.Ticks}", "", 0, 0, 0, []) : ReadText(File.ReadAllBytes(f.FullName));
+        var key = nc.Key + f.FullName;
+        if (_read.TryGetValue(key, out var had) && had.Size == f.Length && had.At == f.LastWriteTimeUtc) return had.R;
+        var r = f.Length > Biggest ? new Read($"{f.Length}-{f.LastWriteTimeUtc.Ticks}", "", 0, 0, 0, []) : ReadText(File.ReadAllBytes(f.FullName), nc);
         if (_read.Count > 20_000) _read.Clear();
-        _read[f.FullName] = (f.Length, f.LastWriteTimeUtc, r);
+        _read[key] = (f.Length, f.LastWriteTimeUtc, r);
         return r;
     }
 
-    [GeneratedRegex(@"\(\s*MAT\s*=\s*([^*)]*?)\s*(?:\*\s*([\d.]+)\s*MM)?\s*\)", RegexOptions.IgnoreCase)] private static partial Regex Mat();
     [GeneratedRegex(@"^[ \t]*(?::|O(?=\d))(\d+)[^(\r\n]*(?:\(([^)\r\n]*)\))?", RegexOptions.IgnoreCase | RegexOptions.Multiline)] private static partial Regex Sub();
-    [GeneratedRegex(@"\bG980\b[^\r\n]*?\bS(\d+)(?:[^\r\nX]*\bX\s*(-?[\d.]+))?(?:[^\r\nY]*\bY\s*(-?[\d.]+))?", RegexOptions.IgnoreCase)] private static partial Regex Placed();
-    [GeneratedRegex(@"REMNANT|SKELET|SCRAP|OSTANEK", RegexOptions.IgnoreCase)] private static partial Regex Rest();
-    private static double Number(string text, string name)
+    private static double Number(string text, string? name)
     {
+        if (name is null) return 0;
         var i = text.IndexOf(name, StringComparison.Ordinal);
         if (i < 0) return 0;
         var e = i + name.Length;
@@ -200,17 +199,17 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
         return double.TryParse(text.AsSpan(i + name.Length, e - i - name.Length), CultureInfo.InvariantCulture, out var v) ? v : 0;
     }
 
-    private static Read ReadText(byte[] bytes)
+    private static Read ReadText(byte[] bytes, NcFormat nc)
     {
         var text = Text(bytes);
-        var mat = Mat().Match(text);
+        var mat = nc.Mat?.Match(text) ?? Match.Empty;
         // the parts are subprograms with a name; each placement calls one. Marks and cuts of the same part are two calls at one place.
         var names = Sub().Matches(text).Skip(1).Where(m => m.Groups[2].Success).GroupBy(m => m.Groups[1].Value.TrimStart('0')).ToDictionary(g => g.Key, g => g.First().Groups[2].Value.Trim());
         var at = new HashSet<(string, string, string)>();
-        foreach (Match p in Placed().Matches(text))
-            if (names.TryGetValue(p.Groups[1].Value.TrimStart('0'), out var name) && name.Length > 0 && !Rest().IsMatch(name)) at.Add((name, p.Groups[2].Value, p.Groups[3].Value));
-        return new Read(Convert.ToHexStringLower(SHA256.HashData(bytes))[..32], Texts.Plain(mat.Groups[1].Value).Trim(), mat.Groups[2].Success && double.TryParse(mat.Groups[2].Value, CultureInfo.InvariantCulture, out var t) ? t : Number(text, "#710="),
-            Number(text, "#708="), Number(text, "#709="), at.GroupBy(x => x.Item1).Select(g => new Piece(Texts.Plain(g.Key), g.Count(), null)).ToList(), Turn.IsOne(text), text[..Math.Min(text.Length, 400)]);
+        foreach (Match p in nc.Placed?.Matches(text) ?? Enumerable.Empty<Match>())
+            if (names.TryGetValue(p.Groups[1].Value.TrimStart('0'), out var name) && name.Length > 0 && !nc.IsRest(name)) at.Add((name, p.Groups[2].Value, p.Groups[3].Value));
+        return new Read(Convert.ToHexStringLower(SHA256.HashData(bytes))[..32], Texts.Plain(mat.Groups[1].Value).Trim(), mat.Groups[2].Success && double.TryParse(mat.Groups[2].Value, CultureInfo.InvariantCulture, out var t) ? t : Number(text, nc.C.Size?.Thickness),
+            Number(text, nc.C.Size?.X), Number(text, nc.C.Size?.Y), at.GroupBy(x => x.Item1).Select(g => new Piece(Texts.Plain(g.Key), g.Count(), null)).ToList(), Turn.IsOne(text), text[..Math.Min(text.Length, 400)]);
     }
 
     /// <summary>Programs are plain text of an old kind: UTF-8 when it is valid, otherwise each byte a character.</summary>

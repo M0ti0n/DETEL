@@ -9,10 +9,10 @@ import { useColor } from "./Stage";
 
 /** The program turned by 90 degrees, looked at before it is saved beside the original. The server calculates it; the tablet only shows it. */
 export function TurnDialog({ s, rest, done }: { s: Sheet; rest: boolean; done: (deg: number) => void }) {
-  const { t, close, ask, say, fail, reload } = useDetel(), [deg, setDeg] = useState(90), [r, setR] = useState<{ deg: number; nc?: Nc; bad?: string } | null>(null), [busy, setBusy] = useState(false);
+  const { t, close, ask, say, fail, reload, s: all } = useDetel(), nc_ = all.machines.find((m) => m.id === s.m)!.nc!, [deg, setDeg] = useState(90), [r, setR] = useState<{ deg: number; nc?: Nc; bad?: string } | null>(null), [busy, setBusy] = useState(false);
   useEffect(() => {
     let off = false, stop = () => {};
-    api<{ text: string }>("GET", `/turn?machine=${s.m}&file=${encodeURIComponent(s.file)}&deg=${deg}`).then(async (x) => { if (off) return; const r = ncOf(x.text); stop = r.stop; const nc = await r.nc; if (!off) setR({ deg, nc }); }).catch((e: unknown) => { if (!off) setR({ deg, bad: errorText(e) }); });
+    api<{ text: string }>("GET", `/turn?machine=${s.m}&file=${encodeURIComponent(s.file)}&deg=${deg}`).then(async (x) => { if (off) return; const r = ncOf(x.text, nc_); stop = r.stop; const nc = await r.nc; if (!off) setR({ deg, nc }); }).catch((e: unknown) => { if (!off) setR({ deg, bad: errorText(e) }); });
     return () => { off = true; stop(); };
   }, [deg, s.m, s.file, s.at]);
   const save = (replace: boolean) => {

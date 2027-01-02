@@ -265,7 +265,7 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
         var recut = (await c.Rows("SELECT machine_id, recut_file FROM scrap WHERE recut_file IS NOT NULL", r => (r.GetInt64(0), r.GetString(1)))).ToHashSet();
         return new
         {
-            machines = machines.Select(m => new { m.Id, m.Name, m.Kind, see = m.For(who, admin), error = m.Kind == "bend" ? null : programs.Of(m.Id).Error }),
+            machines = machines.Select(m => new { m.Id, m.Name, m.Kind, see = m.For(who, admin), error = m.Kind == "bend" ? null : programs.Of(m.Id).Error, nc = m.Kind == "bend" ? null : m.Nc.C, can = m.Kind == "bend" ? [] : m.Nc.Can }),
             sheets = (await Floor(c, machines, 90)).Select(s => new
             {
                 s.M, s.P.File, s.P.Job, s.P.No, s.P.At, s.P.Mat, s.P.T, s.P.W, s.P.H, s.P.Times, s.P.Nest, s.P.Parts, turns = s.P.Turns ?? [], one = s.P.One, half = s.P.Half, recut = s.P.One is null ? 0 : recut.Contains((s.M, s.P.File)) ? 1 : 0,

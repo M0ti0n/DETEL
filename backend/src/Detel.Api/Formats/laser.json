@@ -1,0 +1,17 @@
+{
+  "format": "gnezdo-nc-format",
+  "version": 1,
+  "name": "Laser",
+  "material": "MAT",
+  "size": { "x": "#708=", "y": "#709=", "thickness": "#710=", "measured": "#515=", "comment": "LAMIERA", "sheet": "G920" },
+  "place": { "code": "G980", "program": "S", "turn": "R", "marking": "T2" },
+  "on": { "from": 8030, "to": 8039, "marking": [8033], "pierce": 8036, "quick": [8037] },
+  "off": 8041,
+  "beam": { "on": [7, 3], "off": [9, 8, 5] },
+  "markingSpeed": "E4",
+  "markingCycle": "#128",
+  "restart": "#530 = {part}, #529 = {contour}",
+  "shared": ["COMMON CUT", "INLINE CUT"],
+  "rest": ["REMNANT", "SKELET", "SCRAP", "OSTANEK"],
+  "can": ["turn", "one"]
+}

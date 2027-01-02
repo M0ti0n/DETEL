@@ -16,10 +16,10 @@ export function placeOf(nc: Nc, p: NcPart): number | null {
 
 /** One part of the sheet as a program of its own at 0,0, looked at before it is saved. The server calculates it; the tablet only shows it. */
 export function OneDialog({ s, no, name, done }: { s: Sheet; no: number; name: string; done: (file: string) => void }) {
-  const { t, close, ask, say, fail, reload } = useDetel(), [deg, setDeg] = useState(0), [r, setR] = useState<{ deg: number; file?: string; nc?: Nc; bad?: string } | null>(null), [busy, setBusy] = useState(false), p = partName(name);
+  const { t, close, ask, say, fail, reload, s: all } = useDetel(), nc_ = all.machines.find((m) => m.id === s.m)!.nc!, [deg, setDeg] = useState(0), [r, setR] = useState<{ deg: number; file?: string; nc?: Nc; bad?: string } | null>(null), [busy, setBusy] = useState(false), p = partName(name);
   useEffect(() => {
     let off = false, stop = () => {};
-    api<{ file: string; text: string }>("GET", `/one?machine=${s.m}&file=${encodeURIComponent(s.file)}&no=${no}&deg=${deg}`).then(async (x) => { if (off) return; const r = ncOf(x.text); stop = r.stop; const nc = await r.nc; if (!off) setR({ deg, file: x.file, nc }); }).catch((e: unknown) => { if (!off) setR({ deg, bad: errorText(e) }); });
+    api<{ file: string; text: string }>("GET", `/one?machine=${s.m}&file=${encodeURIComponent(s.file)}&no=${no}&deg=${deg}`).then(async (x) => { if (off) return; const r = ncOf(x.text, nc_); stop = r.stop; const nc = await r.nc; if (!off) setR({ deg, file: x.file, nc }); }).catch((e: unknown) => { if (!off) setR({ deg, bad: errorText(e) }); });
     return () => { off = true; stop(); };
   }, [deg, no, s.m, s.file, s.at]);
   const save = (replace: boolean) => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type Piece, type Program, type Sheet, type Turned } from "./api";
+import { api, type NcFormat, type Piece, type Program, type Sheet, type Turned } from "./api";
 import { errorText, useDetel, type Choice } from "./ctx";
 import { device, inApp, setDevice } from "./device";
 import { ncOf, tableOf, type Placed, type Table } from "./draw/nest";
@@ -19,17 +19,17 @@ const HOLDS = ["noPlate", "badPlate", "fault", "more"] as const;
 
 // ---- the program of a sheet: read once, kept for the last few ----
 const cache = new Map<string, Table>();
-function useTable(s: Sheet | undefined, turned: Turned | undefined): { table: Table | null; bad: string } {
-  const [r, setR] = useState<{ k: string; table: Table | null; bad: string }>({ k: "", table: null, bad: "" }), k = s ? `${keyOf(s)}|${turned ? `${turned.deg}|${turned.at}` : `${s.at}|${s.nest}`}` : "";
+function useTable(s: Sheet | undefined, turned: Turned | undefined, f: NcFormat | null | undefined): { table: Table | null; bad: string } {
+  const [r, setR] = useState<{ k: string; table: Table | null; bad: string }>({ k: "", table: null, bad: "" }), k = s ? `${keyOf(s)}|${turned ? `${turned.deg}|${turned.at}` : `${s.at}|${s.nest}`}|${JSON.stringify(f)}` : "";
   useEffect(() => {
-    if (!s) return;
+    if (!s || !f) return;
     const had = cache.get(k);
     if (had) { setR({ k, table: had, bad: "" }); return; }
     let off = false, stop = () => {};
     setR({ k, table: null, bad: "" });
     api<Program>("GET", `/program?machine=${s.m}&file=${encodeURIComponent(s.file)}${turned ? `&deg=${turned.deg}` : ""}`).then(async (p) => {
       if (off) return;
-      const r = ncOf(p.text, p.nest ?? undefined); stop = r.stop;
+      const r = ncOf(p.text, f, p.nest ?? undefined); stop = r.stop;
       const table = tableOf(p, await r.nc, !!s.half);
       cache.set(k, table); if (cache.size > 12) cache.delete(cache.keys().next().value!);
       if (!off) setR({ k, table, bad: "" });
@@ -51,7 +51,7 @@ const byDrawing = (l: Piece[]) => { const m = new Map<string, Piece[]>(); for (c
 export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui: Ui; set: (u: Partial<Ui>) => void; next: () => void; menu: React.ReactNode; see: (no: string) => void }) {
   const d = useDetel(), { t, act, ask, open, can, ix } = d, col = useColor(), src = ui.src, k = s ? keyOf(s) : "";
   // the program as it is, or turned
-  const [degs, setDegs] = useState<Record<string, number>>({}), turned = src === "nc" && !s?.gone ? s?.turns.find((x) => x.deg === degs[k]) : undefined, { table, bad } = useTable(s, turned);
+  const [degs, setDegs] = useState<Record<string, number>>({}), turned = src === "nc" && !s?.gone ? s?.turns.find((x) => x.deg === degs[k]) : undefined, on = d.s.machines.find((m) => m.id === s?.m), { table, bad } = useTable(s, turned, on?.nc);
   const [steps, setSteps] = useState<Record<string, number>>({}), [code, setCode] = useState(false), [play, setPlay] = useState(false), [lock, setLock] = useState(false);
   // the sheet is fitted below these buttons, however many rows they take, and beside the program
   const over = useRef<HTMLDivElement>(null), [rows, setRows] = useState(0);
@@ -196,7 +196,7 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
     open(<OneDialog s={s} no={no} name={p.name} done={(file) => set({ file, tab: "wait", q: "", pick: null, glow: null, see: null })} />);
   };
   const nc = table?.nc, c = nc?.cuts[step], draws = byDrawing(s.parts), picked = draws.find(([no]) => no === ui.pick)?.[1][0], kn = picked && known(picked), sib = d.s.sheets.filter((x) => x.m === s.m && x.job === s.job && !x.one), tabs = new Set(sib.map((x) => x.no)).size;
-  const where = (x: NcCut) => (x.place && x.block !== undefined && x.block % 10 === 0 ? `#530 = ${x.place.no}, #529 = ${x.block / 10}` : x.block !== undefined ? t("blockN", { n: x.block }) : t("lineN", { n: x.line + 1 }));
+  const where = (x: NcCut) => (x.place && x.block !== undefined && x.block % 10 === 0 && on?.nc?.restart ? on.nc.restart.replace("{part}", String(x.place.no)).replace("{contour}", String(x.block / 10)) : x.block !== undefined ? t("blockN", { n: x.block }) : t("lineN", { n: x.line + 1 }));
   return (
     <>
       <header id="head">{menu}
@@ -218,8 +218,8 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
         {src !== "rep" && table && table.placed.some((x) => x.name) && <button className="btn" aria-pressed={names} onClick={() => { setDevice({ names: !names }); setNames(!names); }}><Icon n="tag" />{t("names")}</button>}
         {src === "nc" && nc && <button className="btn" aria-pressed={code} onClick={() => setCode(!code)}><Icon n="code" />{t("code")}</button>}
         {src === "nc" && !s.gone && s.turns.length > 0 && <div className="seg" role="group" aria-label={t("turnWhich")}>{[0, ...s.turns.map((x) => x.deg)].map((x) => <button key={x} aria-pressed={(turned?.deg ?? 0) === x} onClick={() => { setPlay(false); setDegs((o) => ({ ...o, [k]: x })); }}>{x ? `${x}°` : t("turnNone")}</button>)}</div>}
-        {src === "nc" && may && !s.gone && !s.half && (s.state === "wait" || s.state === "hold") && table && d.s.machines.find((m) => m.id === s.m)?.kind === "laser" && <button className="btn" onClick={() => open(<TurnDialog s={s} rest={table.nc.cuts.some((x) => x.kind === "rest")} done={(x) => setDegs((o) => ({ ...o, [k]: x }))} />)}><Icon n="rot" />{t("turn")}</button>}
-        {src === "nc" && may && !s.gone && !s.one && !turned && nc && d.s.machines.find((m) => m.id === s.m)?.kind === "laser" && <button className="btn" onClick={one}><Icon n="one" />{t("one")}</button>}
+        {src === "nc" && may && !s.gone && !s.half && (s.state === "wait" || s.state === "hold") && table && on?.can.includes("turn") && <button className="btn" onClick={() => open(<TurnDialog s={s} rest={table.nc.cuts.some((x) => x.kind === "rest")} done={(x) => setDegs((o) => ({ ...o, [k]: x }))} />)}><Icon n="rot" />{t("turn")}</button>}
+        {src === "nc" && may && !s.gone && !s.one && !turned && nc && on?.can.includes("one") && <button className="btn" onClick={one}><Icon n="one" />{t("one")}</button>}
         {turned && <span className={`pill ${turned.ok ? "cut" : "run"}`}>{t(turned.ok ? "turnLoad" : "turnOld", { f: turned.file })}</span>}
         {src === "rep" && table && !inApp && <button className="btn" onClick={() => window.print()}><Icon n="print" />{t("print")}</button>}
         {src === "nc" && table && table.same !== null && <span className={`pill ${table.same ? "cut" : "run"}`}>{table.same ? (s.half ? t("halfPill", { a: firstHalf(s) ? 1 : 2, o: label(s.half) }) : t("sameAsNest")) : t("checkNest", { a: table.found, b: table.placed.length })}</span>}
