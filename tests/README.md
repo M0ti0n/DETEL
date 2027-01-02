@@ -49,6 +49,7 @@ A full run takes about 45 minutes with two processors. Do not run it on the comp
 | `novice` | the same by people who do not: double presses, wrong buttons, two tablets, lost connection, typing nonsense | nothing counted twice, nothing lost, always a way back |
 | `layout` | 75 screens on 7 devices, in 9 settings, and with very long names: texts inside their buttons, nothing over anything, nothing cut off, nothing moves | rules in `screens.py`, and `layout.json`: where every button was the last time |
 | `who` | who sees which machine: the setting, the buttons on the left, what the others may not do and what still counts | |
+| `one` | one part of a program as a program of its own: every cut, refusals, a bad part counted once, GNEZDO hears nothing, the window | the same reader |
 | `offer` | an order that began as an offer in KOS: what was nested, cut and bent under the offer's number | |
 | `sokol` | the search over the whole file server: finding, opening, what must not be given, long press, right click, tap | with `--sokol DIR` the real SOKOL answers instead of the made-up one |
 | `robot` | presses at random, also as a viewer and an admin | the same rules |

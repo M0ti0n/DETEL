@@ -10,6 +10,7 @@ import { clockOf, colorOf, count, keyOf, label, matText, num, partName, pcs, que
 import { Report } from "./Report";
 import { ScrapDialog } from "./Scrap";
 import { Stage, useColor, type At } from "./Stage";
+import { OneDialog, placeOf } from "./One";
 import { TurnDialog } from "./Turn";
 import type { Ui } from "./main";
 
@@ -60,6 +61,8 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
   const starts = table?.nc.starts ?? [], [byCut, setByCut] = useState<{ k: string; on: boolean } | null>(null), fine = byCut?.k === k ? byCut.on : step > 0 && step < n && !starts.includes(step);
   const group = step >= n ? starts.length : Math.max(0, starts.filter((x) => x <= step).length - 1), until = fine ? step + 1 : starts[group + 1] ?? n;
   const move = useCallback((f: (x: number) => number) => setSteps((x) => ({ ...x, [k]: Math.max(0, Math.min(n, f(x[k] ?? s?.step ?? 0))) })), [k, n, s?.step]);
+  // the one that was tapped, when the sheet has more of the same drawing
+  const [spot, setSpot] = useState<Placed | null>(null);
   const [, tick] = useState(0), [names, setNames] = useState(device.names);
   useEffect(() => { if (s?.state !== "run") return; const h = setInterval(() => tick((x) => x + 1), 20000); return () => clearInterval(h); }, [s?.state, k]);
   const forth = (x: number) => (fine ? x + 1 : starts.find((i) => i > x) ?? n), back = (x: number) => (fine ? x - 1 : starts.filter((i) => i < x).pop() ?? 0);
@@ -79,8 +82,8 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
   const cut = async () => {
     if (lock) return;
     setLock(true); setTimeout(() => setLock(false), 1500);   // a second press on the same place must not confirm the next sheet
-    const left = s.times - s.done - 1;
-    if (await act("sheet.cut", { machine: s.m, file: s.file, done: s.done }, left > 0 ? t("cutOf", { s: name, a: s.done + 1, b: s.times }) : t("cutDone", { s: name })) && left <= 0) next();
+    const left = s.times - s.done - 1, bad = !!s.one && d.s.scrap.some((r) => r.m === s.m && (r.file === s.one || d.s.sheets.some((x) => x.m === r.m && x.file === r.file && x.one === s.one)) && r.name === s.parts[0]?.name);
+    if (await act("sheet.cut", { machine: s.m, file: s.file, done: s.done }, left > 0 ? t("cutOf", { s: name, a: s.done + 1, b: s.times }) : t(bad ? "cutRecut" : "cutDone", { s: name })) && left <= 0) next();
   };
   // from here on GNEZDO does not change the sheet any more
   const start = async () => {
@@ -114,8 +117,9 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
   const tap = ([x, y]: [number, number]) => {
     const l = table?.placed ?? [], c = document.createElement("canvas").getContext("2d")!;
     const hit = [...l].reverse().find((p) => x >= p.box[0] && x <= p.box[2] && y >= p.box[1] && y <= p.box[3] && c.isPointInPath(p.path, x, y, "evenodd"));
-    const no = hit?.name ? partName(hit.name).no : null;
-    set({ pick: no === ui.pick ? null : no });
+    const no = hit?.name ? partName(hit.name).no : null, again = no === ui.pick && (hit === spot || !spot);
+    setSpot(again ? null : hit ?? null);
+    set({ pick: again ? null : no });
   };
   const paint = (g: CanvasRenderingContext2D, v: At) => { if (table) (src === "nc" ? paintNc : paintNest)(g, v, table); };
   const plate = (g: CanvasRenderingContext2D, u: number, w: number, h: number) => { g.fillStyle = col("steel"); g.fillRect(0, 0, w, h); g.strokeStyle = col("ink2"); g.lineWidth = u * 1.5; g.strokeRect(0, 0, w, h); };
@@ -172,13 +176,21 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
     g.beginPath(); g.moveTo(-u * 14, nc.h); g.lineTo(u * 14, nc.h); g.moveTo(0, nc.h - u * 14); g.lineTo(0, nc.h + u * 14); g.strokeStyle = "#d8412f"; g.lineWidth = u * 3; g.stroke();
   }
 
-  const nc = table?.nc, c = nc?.cuts[step], draws = byDrawing(s.parts), picked = draws.find(([no]) => no === ui.pick)?.[1][0], kn = picked && known(picked), sib = d.s.sheets.filter((x) => x.m === s.m && x.job === s.job).length;
+  // a program with the chosen part only
+  const one = () => {
+    const l = (table?.placed ?? []).filter((p) => p.nc && p.name && isPick(p.name)), p = l.find((x) => x === spot) ?? l[0];
+    if (!p?.nc) { d.say(t("onePick")); return; }
+    const no = placeOf(table!.nc, p.nc);
+    if (no === null) { d.say(t("e.oneShared")); return; }
+    open(<OneDialog s={s} no={no} name={p.name} done={(file) => set({ file, tab: "wait", q: "", pick: null, glow: null, see: null })} />);
+  };
+  const nc = table?.nc, c = nc?.cuts[step], draws = byDrawing(s.parts), picked = draws.find(([no]) => no === ui.pick)?.[1][0], kn = picked && known(picked), sib = d.s.sheets.filter((x) => x.m === s.m && x.job === s.job && !x.one).length;
   const where = (x: NcCut) => (x.place && x.block !== undefined && x.block % 10 === 0 ? `#530 = ${x.place.no}, #529 = ${x.block / 10}` : x.block !== undefined ? t("blockN", { n: x.block }) : t("lineN", { n: x.line + 1 }));
   return (
     <>
       <header id="head">{menu}
         <div className="t"><h2>{name} {s.times > 1 && <span className="pill">{t("sheetsOf", { a: s.done, b: s.times })}</span>}<StatePill s={s} /></h2>
-          <p className="sm">{[t(sib > 1 ? "jobSheetOf" : "jobSheet", { j: s.job, n: s.no, m: sib }), matText(s), s.w ? `${num(s.w, 0)} × ${num(s.h, 0)}` : "", s.parts.length ? pcs(count(s.parts)) : ""].filter(Boolean).join(" · ")}</p></div>
+          <p className="sm">{[s.one ? t("oneOf", { s: label(s.one) }) : t(sib > 1 ? "jobSheetOf" : "jobSheet", { j: s.job, n: s.no, m: sib }), matText(s), s.w ? `${num(s.w, 0)} × ${num(s.h, 0)}` : "", s.parts.length ? pcs(count(s.parts)) : ""].filter(Boolean).join(" · ")}</p></div>
         <span className="gap" />
         {!may && <span className="pill lk">{can ? t("lockedTo", { m: d.s.machines.find((x) => x.id === device.home)?.name ?? "?" }) : t("viewOnlyNote")}</span>}
         {can && s.parts.length > 0 && <button className="btn rep" onClick={report}><Icon n="warn" />{t("badPart")}</button>}
@@ -196,6 +208,7 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
         {src === "nc" && nc && <button className="btn" aria-pressed={code} onClick={() => setCode(!code)}><Icon n="code" />{t("code")}</button>}
         {src === "nc" && !s.gone && s.turns.length > 0 && <div className="seg" role="group" aria-label={t("turnWhich")}>{[0, ...s.turns.map((x) => x.deg)].map((x) => <button key={x} aria-pressed={(turned?.deg ?? 0) === x} onClick={() => { setPlay(false); setDegs((o) => ({ ...o, [k]: x })); }}>{x ? `${x}°` : t("turnNone")}</button>)}</div>}
         {src === "nc" && may && !s.gone && (s.state === "wait" || s.state === "hold") && table && d.s.machines.find((m) => m.id === s.m)?.kind === "laser" && <button className="btn" onClick={() => open(<TurnDialog s={s} rest={table.nc.cuts.some((x) => x.kind === "rest")} done={(x) => setDegs((o) => ({ ...o, [k]: x }))} />)}><Icon n="rot" />{t("turn")}</button>}
+        {src === "nc" && may && !s.gone && !s.one && !turned && nc && d.s.machines.find((m) => m.id === s.m)?.kind === "laser" && <button className="btn" onClick={one}><Icon n="one" />{t("one")}</button>}
         {turned && <span className={`pill ${turned.ok ? "cut" : "run"}`}>{t(turned.ok ? "turnLoad" : "turnOld", { f: turned.file })}</span>}
         {src === "rep" && table && !inApp && <button className="btn" onClick={() => window.print()}><Icon n="print" />{t("print")}</button>}
         {src === "nc" && table && table.same !== null && <span className={`pill ${table.same ? "cut" : "run"}`}>{table.same ? t("sameAsNest") : t("checkNest", { a: table.found, b: table.placed.length })}</span>}

@@ -117,6 +117,22 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
 
     private static Task Late(NpgsqlConnection c, long sheet, int done) => c.Exec("INSERT INTO late (sheet_id, done) VALUES ($1, $2) ON CONFLICT DO NOTHING", sheet, done);
 
+    /// <summary>A program of one part only was cut: when that part of the original sheet was reported as bad, or the one that was made to replace it, one piece of it is replaced. Its name, or null.</summary>
+    private static async Task<string?> Recut(NpgsqlConnection c, Who who, long machine, string file)
+    {
+        var x = (await c.Rows("SELECT info->>'one', info->'parts'->0->>'name' FROM sheet WHERE machine_id = $1 AND file = $2", r => (One: r.Str(0), Part: r.Str(1)), machine, file)).FirstOrDefault();
+        if (x.One is null || x.Part is null) return null;
+        var bad = (await c.Rows("SELECT id, n FROM scrap WHERE machine_id = $1 AND (file = $2 OR file IN (SELECT file FROM sheet WHERE machine_id = $1 AND info->>'one' = $2)) AND name = $3 AND closed_at IS NULL ORDER BY at, id LIMIT 1", r => (Id: r.GetInt64(0), N: r.GetInt32(1)), machine, x.One, x.Part)).FirstOrDefault();
+        if (bad.Id == 0) return null;
+        if (bad.N > 1)
+        {
+            await c.Exec("UPDATE scrap SET n = n - 1 WHERE id = $1", bad.Id);
+            await c.Exec("INSERT INTO scrap (machine_id, file, name, n, why, user_name, at, closed_by, closed_at, recut_file) SELECT machine_id, file, name, 1, why, user_name, at, $2, now(), $3 FROM scrap WHERE id = $1", bad.Id, who.Name, file);
+        }
+        else await c.Exec("UPDATE scrap SET closed_by = $2, closed_at = now(), recut_file = $3 WHERE id = $1", bad.Id, who.Name, file);
+        return x.Part;
+    }
+
     private async Task<object> OnSheet(NpgsqlConnection c, Who who, Machines.Machine m, string act, JsonElement p)
     {
         var s = await Sheet(c, who, m.Id, Str(p, "file", 300));
@@ -134,7 +150,7 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
                 {
                     ended = Path.GetFileNameWithoutExtension(other.File);
                     var was = p.TryGetProperty("other", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
-                    if (was == "cut") await c.Exec("UPDATE sheet SET done = done + 1, state = CASE WHEN done + 1 >= $2 THEN 'cut' ELSE 'wait' END, step = NULL, steps = NULL, why = NULL, user_name = $3, at = now(), run_at = NULL, run_s = 0 WHERE id = $1", other.Id, Times(m.Id, other.File, other.Times), who.Name);
+                    if (was == "cut") { await c.Exec("UPDATE sheet SET done = done + 1, state = CASE WHEN done + 1 >= $2 THEN 'cut' ELSE 'wait' END, step = NULL, steps = NULL, why = NULL, user_name = $3, at = now(), run_at = NULL, run_s = 0 WHERE id = $1", other.Id, Times(m.Id, other.File, other.Times), who.Name); await Recut(c, who, m.Id, other.File); }
                     else if (was == "hold") await c.Exec($"UPDATE sheet SET state = 'hold', why = $2, user_name = $3, at = now(), {Paused} WHERE id = $1", other.Id, Str(p, "why", 80), who.Name);
                     else throw new Refused("otherRuns", new { sheet = ended });
                     ended = was == "cut" ? ended : null;
@@ -155,7 +171,7 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
                 if (s.State == "cut" || Num(p, "done", 0, 100_000) != s.Done) throw new Refused("isCut");
                 var n = s.Done + 1;
                 await Set(n >= s.Times ? "cut" : "wait", n);
-                return new { sheet = s.Label, n, of = s.Times };
+                return new { sheet = s.Label, n, of = s.Times, recut = await Recut(c, who, m.Id, Str(p, "file", 300)) };
             case "sheet.uncut":
                 if (s.Done == 0) throw new Refused("notFound", null, 404);
                 // counted as cut by its time, and the machine is still cutting it: it goes on as before, and no longer ends by itself
@@ -170,6 +186,8 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
                     return new { sheet = s.Label, on = true };
                 }
                 await Set("wait", s.Done - 1);
+                // the bad part it stood in for waits again
+                await c.Exec("UPDATE scrap SET closed_by = NULL, closed_at = NULL, recut_file = NULL WHERE machine_id = $1 AND recut_file = $2", m.Id, Str(p, "file", 300));
                 return new { sheet = s.Label };
             case "sheet.part":
                 if (s.State == "cut") throw new Refused("isCut");
@@ -244,12 +262,13 @@ public sealed class Work(NpgsqlDataSource ds, Programs programs, Live live, Gnez
     private async Task<object> State(NpgsqlConnection c, Who who, bool admin)
     {
         var machines = await Machines.All(c);
+        var recut = (await c.Rows("SELECT machine_id, recut_file FROM scrap WHERE recut_file IS NOT NULL", r => (r.GetInt64(0), r.GetString(1)))).ToHashSet();
         return new
         {
             machines = machines.Select(m => new { m.Id, m.Name, m.Kind, see = m.For(who, admin), error = m.Kind == "bend" ? null : programs.Of(m.Id).Error }),
             sheets = (await Floor(c, machines, 90)).Select(s => new
             {
-                s.M, s.P.File, s.P.Job, s.P.No, s.P.At, s.P.Mat, s.P.T, s.P.W, s.P.H, s.P.Times, s.P.Nest, s.P.Parts, turns = s.P.Turns ?? [],
+                s.M, s.P.File, s.P.Job, s.P.No, s.P.At, s.P.Mat, s.P.T, s.P.W, s.P.H, s.P.Times, s.P.Nest, s.P.Parts, turns = s.P.Turns ?? [], one = s.P.One, recut = s.P.One is null ? 0 : recut.Contains((s.M, s.P.File)) ? 1 : 0,
                 state = s.State, done = s.Done, s.R?.Step, s.R?.Steps, s.R?.Why, by = s.R?.By, when = s.R?.At, s.Gone, s.R?.RunAt, runS = s.R?.RunS ?? 0, s.R?.Needs,
             }),
             queue = await c.Rows("SELECT machine_id, job, sort FROM job_order ORDER BY machine_id, sort", r => new { m = r.GetInt64(0), job = r.GetString(1), sort = r.GetInt32(2) }),

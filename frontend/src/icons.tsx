@@ -37,6 +37,7 @@ const D: Record<string, string> = {
   pause: "M8 5v14M16 5v14",
   lock: "M6 11h12v10H6zM8.500 11V8a3.500 3.500 0 017 0v3",
   info: "M3 12a9 9 0 1018 0a9 9 0 10-18 0M12 11v5M12 8h.01",
+  one: "M4 20V4M4 20h16M8 8h8v8H8z",
   rot: "M5 12a7 7 0 107-7H7M10 2L7 5l3 3",
   up: "M12 20V5M6 11l6-6 6 6",
   down: "M12 4v15M6 13l6 6 6-6",

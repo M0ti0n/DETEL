@@ -67,10 +67,15 @@ function App(p: { me: User; version: string; theme: string; setTheme: (v: string
   const [toast, setToast] = useState<{ text: string; ev?: number } | null>(null), th = useRef(0), seq = useRef(0), [dlg, setDlg] = useState<ReactNode>(null), dref = useRef<HTMLDialogElement>(null), began = useRef<EventTarget | null>(null);
   const say = useCallback((text: string, ev?: number) => { setToast({ text, ev }); clearTimeout(th.current); th.current = window.setTimeout(() => setToast(null), ev ? 8000 : 5000); }, []);
   const fail = useCallback((e: unknown) => { if (e instanceof ApiError && e.status === 401) void reloadUser(); else say(errorText(e)); }, [say, reloadUser]);
+  // who waits for it waits for the newest answer, also when somebody else asked again in the meantime
+  const asked = useRef<Promise<void>>(Promise.resolve());
   const reload = useCallback(async () => {
     const n = ++seq.current;
-    try { const x = await api<State>("GET", "/state"); if (n === seq.current) { serverTime(x.now); setS(x); setLost(false); } }
-    catch (e) { if (e instanceof ApiError && e.status === 401) await reloadUser(); else setLost(true); }
+    asked.current = (async () => {
+      try { const x = await api<State>("GET", "/state"); if (n === seq.current) { serverTime(x.now); setS(x); setLost(false); } }
+      catch (e) { if (e instanceof ApiError && e.status === 401) await reloadUser(); else setLost(true); }
+    })();
+    for (let p = asked.current; ; p = asked.current) { await p; if (p === asked.current) return; }
   }, [reloadUser]);
   // the server was updated under an open page: what the page has not loaded yet (the PDF reader, 3D) is gone there
   const [newer, setNewer] = useState(false);
@@ -142,7 +147,7 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
   useEffect(() => { if (order) { keep("detel.order", String(order.id)); api("POST", `/orders/${order.id}/open`).catch((e: unknown) => { if (!order.sklopi) fail(e); }); } }, [order?.id]);   // eslint-disable-line
   // a drawing opened from a sheet
   const sheets = useSheets(m ?? { id: 0, name: "", kind: "laser", error: null }, ui), rows = sheets.groups.flatMap((g) => g.rows.map((r) => r.s)), here = m && !bend ? s.sheets.find((x) => x.m === m.id && x.file === ui.file) : undefined;
-  const sheet = bend ? undefined : here && (ui.see || rows.includes(here)) ? here : rows[0];
+  const sheet = bend ? undefined : here && (ui.see || ui.tab === "bad" && !ui.q || rows.includes(here)) ? here : rows[0];
   useEffect(() => { if (sheet && sheet.file !== ui.file) set({ file: sheet.file, pick: null, see: null }); }, [sheet?.file]);   // eslint-disable-line
   const seen = !bend && ui.see && sheet ? sheet.parts.filter((x) => partName(x.name).no === ui.see).map((x) => ix.find(x.name, x.order))[0] : undefined;
   const files = useFiles(bend ? order?.id : seen?.order.id, bend ? order : seen?.order, `${ui.no}|${ui.see}|${ui.flat}`);

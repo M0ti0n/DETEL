@@ -9,7 +9,7 @@ using Npgsql;
 namespace Detel.Api;
 
 /// <summary>
-/// The NC programs in the folders of the cutting machines. DETEL only reads there; the one thing it saves is a program turned by 90 degrees (Turn.cs). Each folder is looked at every few seconds
+/// The NC programs in the folders of the cutting machines. DETEL only reads there; what it saves is a program turned by 90 degrees (Turn.cs) or of one part only (OnePart.cs). Each folder is looked at every few seconds
 /// (a folder on another server does not tell when something changes); a program is read once, and again when it changed.
 /// What is on a sheet comes from the program itself and, when GNEZDO writes its job files, from those: they also know the
 /// orders, and the part names of programs that have none in them.
@@ -20,10 +20,10 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
     public sealed record Piece(string Name, int N, string? Order);
     /// <summary>The same program turned, for the same sheet, as a file beside it. Ok: it was made from the program as it is now.</summary>
     public sealed record Turned(int Deg, string File, DateTime At, bool Ok);
-    /// <summary>One program, that is one sheet. Times: how many sheets are cut with it. Nest: a job file knows the layout. Gid: the job's id in GNEZDO.</summary>
-    public sealed record Prog(string File, string Job, int No, DateTime At, long Size, string Hash, string Mat, double T, double W, double H, int Times, bool Nest, IReadOnlyList<Piece> Parts, string? Gid = null, IReadOnlyList<Turned>? Turns = null);
+    /// <summary>One program, that is one sheet. Times: how many sheets are cut with it. Nest: a job file knows the layout. Gid: the job's id in GNEZDO. One: it is one part of this program (OnePart.cs).</summary>
+    public sealed record Prog(string File, string Job, int No, DateTime At, long Size, string Hash, string Mat, double T, double W, double H, int Times, bool Nest, IReadOnlyList<Piece> Parts, string? Gid = null, IReadOnlyList<Turned>? Turns = null, string? One = null);
     public sealed record Folder(string? Error, IReadOnlyList<Prog> List);
-    private sealed record Read(string Hash, string Mat, double T, double W, double H, IReadOnlyList<Piece> Parts);
+    private sealed record Read(string Hash, string Mat, double T, double W, double H, IReadOnlyList<Piece> Parts, bool One = false);
     private sealed record JobSheet(string Path, string JobKey, int No, string Mat, double T, double W, double H, int Times, IReadOnlyList<Piece> Parts, string? Gid);
 
     private const int Most = 3000;
@@ -81,7 +81,7 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
     }
 
     private static bool Same(IReadOnlyList<Prog> a, IReadOnlyList<Prog> b) =>
-        a.Count == b.Count && a.Zip(b).All(x => x.First.File == x.Second.File && x.First.Hash == x.Second.Hash && x.First.At == x.Second.At && x.First.Times == x.Second.Times && x.First.Nest == x.Second.Nest && x.First.Gid == x.Second.Gid && (x.First.Turns ?? []).SequenceEqual(x.Second.Turns ?? []) && x.First.Parts.SequenceEqual(x.Second.Parts));
+        a.Count == b.Count && a.Zip(b).All(x => x.First.File == x.Second.File && x.First.Hash == x.Second.Hash && x.First.At == x.Second.At && x.First.Times == x.Second.Times && x.First.Nest == x.Second.Nest && x.First.Gid == x.Second.Gid && x.First.One == x.Second.One && (x.First.Turns ?? []).SequenceEqual(x.Second.Turns ?? []) && x.First.Parts.SequenceEqual(x.Second.Parts));
 
     // ---- a folder ------------------------------------------------------------------------------------------------
     public static HashSet<string> Extensions(string ext) => ext.Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => "." + x.TrimStart('.', '*')).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -107,12 +107,28 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
             try { r = ReadOnce(f); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }   // still being written, or held open: at the next round
             var (stem, deg) = Turn.Of(Path.GetFileNameWithoutExtension(f.Name));   // turned, and the program it was made from is gone: its layout is not the one GNEZDO knows
-            var (job, no) = NameOf(stem);
+            // one part of 21_1 belongs to job 21 too, but GNEZDO's job file says nothing of it, only the whole name of the part and its order
+            var of = r.One ? Turn.OneOf(stem) : null;
+            var (job, no) = NameOf(of ?? stem);
             var n = jobs.GetValueOrDefault(Key(job) + "|" + no);
+            if (of is not null)
+            {
+                list.Add(new Prog(f.Name, job, no, f.LastWriteTimeUtc, f.Length, r.Hash, r.Mat.Length > 0 ? r.Mat : n?.Mat ?? "", r.T > 0 ? r.T : n?.T ?? 0, r.W, r.H, 1, false, [.. r.Parts.Select(p => Whole(p, n?.Parts))], null, Turns(f), of + f.Extension));
+                continue;
+            }
             list.Add(new Prog(f.Name, job, no, f.LastWriteTimeUtc, f.Length, r.Hash, r.Mat.Length > 0 ? r.Mat : n?.Mat ?? "", r.T > 0 ? r.T : n?.T ?? 0, r.W > 0 ? r.W : n?.W ?? 0, r.H > 0 ? r.H : n?.H ?? 0, n?.Times ?? 1, n is not null && deg == 0, n is { Parts.Count: > 0 } ? n.Parts : r.Parts, n?.Gid,
-                turned.GetValueOrDefault(f.Name)?.Select(x => new Turned(x.Deg, x.F.Name, x.F.LastWriteTimeUtc, IsTurned(f, x.F, x.Deg))).OrderBy(x => x.Deg).ToList()));
+                Turns(f)));
         }
         return new Folder(null, list.OrderBy(p => p.File, StringComparer.OrdinalIgnoreCase).ToList());
+
+        List<Turned>? Turns(FileInfo f) => turned.GetValueOrDefault(f.Name)?.Select(x => new Turned(x.Deg, x.F.Name, x.F.LastWriteTimeUtc, IsTurned(f, x.F, x.Deg))).OrderBy(x => x.Deg).ToList();
+        // a name in a program is cut off after 24 characters; the order is taken only when it is the same for all parts with that name
+        static Piece Whole(Piece p, IReadOnlyList<Piece>? of)
+        {
+            var k = Bend.Norm(p.Name);
+            var l = (of ?? []).Where(x => Bend.Norm(x.Name) is var y && (y == k || p.Name.Length >= 20 && y.StartsWith(k, StringComparison.Ordinal))).ToList();
+            return l.Count > 0 && l.TrueForAll(x => x.Name == l[0].Name) ? p with { Name = l[0].Name, Order = l.TrueForAll(x => x.Order == l[0].Order) ? l[0].Order : null } : p;
+        }
     }
 
     [GeneratedRegex(@"^(?<j>.+?)[ _\-](?<n>\d{1,4})$")] private static partial Regex WithLine();
@@ -166,7 +182,7 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
         foreach (Match p in Placed().Matches(text))
             if (names.TryGetValue(p.Groups[1].Value.TrimStart('0'), out var name) && name.Length > 0 && !Rest().IsMatch(name)) at.Add((name, p.Groups[2].Value, p.Groups[3].Value));
         return new Read(Convert.ToHexStringLower(SHA256.HashData(bytes))[..32], Texts.Plain(mat.Groups[1].Value).Trim(), mat.Groups[2].Success && double.TryParse(mat.Groups[2].Value, CultureInfo.InvariantCulture, out var t) ? t : Number(text, "#710="),
-            Number(text, "#708="), Number(text, "#709="), at.GroupBy(x => x.Item1).Select(g => new Piece(Texts.Plain(g.Key), g.Count(), null)).ToList());
+            Number(text, "#708="), Number(text, "#709="), at.GroupBy(x => x.Item1).Select(g => new Piece(Texts.Plain(g.Key), g.Count(), null)).ToList(), Turn.IsOne(text));
     }
 
     /// <summary>Programs are plain text of an old kind: UTF-8 when it is valid, otherwise each byte a character.</summary>

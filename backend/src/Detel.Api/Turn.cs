@@ -10,7 +10,8 @@ namespace Detel.Api;
 /// GNEZDO's NC View (tools/ncview: ncparse.c, ncrotate.c); change both. Only the placements of the parts change (G980 S X Y R: new X and Y,
 /// R plus 90), so each part is cut exactly as it was programmed, leads included. The remnant cut is left out, the nest keeps its corner, and
 /// the sheet turns with it, as far as the table goes.
-/// This is the only thing DETEL ever writes into a machine's folder: a new file beside the program (19_1_R90.CNC), calculated here and never sent by a tablet.
+/// This and a program of one part (OnePart.cs) are the only things DETEL ever writes into a machine's folder: a new file beside the program (19_1_R90.CNC),
+/// calculated here and never sent by a tablet.
 /// </summary>
 public static partial class Turn
 {
@@ -22,7 +23,9 @@ public static partial class Turn
     // ---- reading: where each part lies ---------------------------------------------------------------------------
     private readonly record struct Word(char L, double V, int S, int E);
     /// <summary>One placement of a part's subprogram, with its box on the sheet.</summary>
-    private sealed class Place { public int Line; public bool Sub, Rest, Any, Deep; public double X, Y, R, X0 = 1e30, Y0 = 1e30, X1 = -1e30, Y1 = -1e30; }
+    private sealed class Place { public string Name = ""; public int Line; public bool Sub, Rest, Any, Deep; public double X, Y, R, X0 = 1e30, Y0 = 1e30, X1 = -1e30, Y1 = -1e30;
+        /// <summary>The same box with the outermost points of each arc. Turning uses the one above, as GNEZDO does: both have to give the same program.</summary>
+        public double A0 = 1e30, B0 = 1e30, A1 = -1e30, B1 = -1e30; }
     private sealed record Prog(int No, string Name, int From) { public int To { get; set; } }
 
     /// <summary>The lines with their ends, so that the new program has the same ones.</summary>
@@ -111,9 +114,9 @@ public static partial class Turn
         {
             double x = 0, y = 0; int g = 0, drawn = 0; bool inc = false, on = false, path = false;
             Place? place = at;
-            var points = new List<(double X, double Y)>();
+            var points = new List<(double X, double Y)>(); var edges = new List<(double X, double Y)>();
             void Point(double a, double b) { points.Add((tx + a * cos - b * sin, ty + a * sin + b * cos)); drawn++; }
-            void Begin() { path = true; drawn = 0; points.Clear(); if (at is null) { place = new Place { Line = -1 }; } Point(x, y); }
+            void Begin() { path = true; drawn = 0; points.Clear(); edges.Clear(); if (at is null) { place = new Place { Line = -1 }; } Point(x, y); }
             // a path of one point is no cut
             void End()
             {
@@ -122,6 +125,7 @@ public static partial class Turn
                     if (at is null && !p.Any) Places.Add(p);
                     p.Any = true;
                     foreach (var (a, b) in points) { p.X0 = Math.Min(p.X0, a); p.Y0 = Math.Min(p.Y0, b); p.X1 = Math.Max(p.X1, a); p.Y1 = Math.Max(p.Y1, b); }
+                    foreach (var (a, b) in points.Concat(edges)) { p.A0 = Math.Min(p.A0, a); p.B0 = Math.Min(p.B0, b); p.A1 = Math.Max(p.A1, a); p.B1 = Math.Max(p.B1, b); }
                 }
                 path = false;
             }
@@ -133,7 +137,7 @@ public static partial class Turn
                     if (Progs.Find(q => q.No == (int)sub) is { } to && depth < 4)
                     {
                         double px = Get(w, 'X') ?? 0, py = Get(w, 'Y') ?? 0, r = Get(w, 'R') ?? 0;
-                        var p = new Place { Line = i, Sub = true, X = px, Y = py, R = r, Rest = Rest().IsMatch(to.Name), Deep = depth > 0 };
+                        var p = new Place { Line = i, Sub = true, X = px, Y = py, R = r, Rest = Rest().IsMatch(to.Name), Deep = depth > 0, Name = to.Name };
                         Places.Add(p);
                         Run(to, px, py, Math.Cos(r * Math.PI / 180), Math.Sin(r * Math.PI / 180), p, depth + 1);
                     }
@@ -186,6 +190,9 @@ public static partial class Turn
                 var n = (int)(Math.Abs(a1 - a0) / (Math.PI / 36)) + 2;
                 if (r0 * Math.Abs(a1 - a0) / n > 5) n = (int)(r0 * Math.Abs(a1 - a0) / 5) + 2;
                 for (var k = 1; k <= n; k++) { var t = a0 + (a1 - a0) * k / n; Point(k == n ? nx : cx + r0 * Math.Cos(t), k == n ? ny : cy + r0 * Math.Sin(t)); }
+                // straight right, up, left and down of the center, as it lies on the sheet, when the arc passes there
+                for (var (k, tilt) = (-8, Math.Atan2(sin, cos)); k <= 8; k++)
+                    if (k * Math.PI / 2 - tilt is var e && e > Math.Min(a0, a1) && e < Math.Max(a0, a1)) { double ex = cx + r0 * Math.Cos(e), ey = cy + r0 * Math.Sin(e); edges.Add((tx + ex * cos - ey * sin, ty + ex * sin + ey * cos)); }
                 x = nx; y = ny;
             }
             End();
@@ -241,7 +248,7 @@ public static partial class Turn
         double x0 = parts.Min(p => p.X0), y0 = parts.Min(p => p.Y0), w = parts.Max(p => p.X1) - x0, h = parts.Max(p => p.Y1) - y0;
         var known = rd.W > 0 && rd.H > 0;
         double sw = tableW > 0 ? Math.Min(rd.H, tableW) : rd.H, sh = tableH > 0 ? Math.Min(rd.W, tableH) : rd.W;
-        if (known && (x0 + h > sw + 0.001 || y0 + w > sh + 0.001)) throw new Refused("turnNoFit", new { w = F(Math.Ceiling(x0 + h)), h = F(Math.Ceiling(y0 + w)), sw = F(sw), sh = F(sh) });
+        if (known && (x0 + h > sw + 0.01 || y0 + w > sh + 0.01)) throw new Refused("turnNoFit", new { w = F(Math.Ceiling(x0 + h)), h = F(Math.Ceiling(y0 + w)), sw = F(sw), sh = F(sh) });
         double sx = x0 + y0 + h, sy = y0 - x0;   // (x, y) -> (-y + sx, x + sy) keeps the lower left corner in place
         var at = rd.Places.Where(p => p.Sub).ToLookup(p => p.Line);
         var o = new StringBuilder(text.Length + 200);
@@ -305,8 +312,38 @@ public static partial class Turn
         return (m, p, By(await programs.Raw(m, p, ct), deg, m.TableW, m.TableH));
     }
 
+    /// <summary>A new file beside the program. One with other content under that name is replaced only when the person said so.</summary>
+    private static async Task Store(Machines.Machine m, string name, string text, bool replace, ILogger log, string? by, CancellationToken ct)
+    {
+        string to = Path.Combine(m.Dir, name), part = Path.Combine(m.Dir, $".detel-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            var made = await Machines.InFolder(m.Dir, () =>
+            {
+                var bytes = Encoding.Latin1.GetBytes(text);
+                if (File.Exists(to))
+                {
+                    if (File.ReadAllBytes(to).AsSpan().SequenceEqual(bytes)) return "same";
+                    if (!replace) return "other";
+                }
+                try
+                {
+                    // whole or not at all: the machine must never see half a program
+                    File.WriteAllBytes(part, bytes);
+                    File.Move(part, to, replace);
+                }
+                finally { try { File.Delete(part); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.LogWarning("{File} is left over: {Error}", part, e.Message); } }
+                return "made";
+            }, ct, "turnWrite");
+            if (made == "other") throw new Refused("turnThere", new { file = name });
+        }
+        catch (Refused r) when (r.Code == "turnWrite") { log.LogWarning("{File} cannot be saved into {Dir}", name, m.Dir); throw; }
+        log.LogInformation("{File} saved into {Dir} by {User}", name, m.Dir, by);
+    }
+
     public static void MapTurn(WebApplication app)
     {
+        MapOne(app);
         // to look at before it is saved
         app.MapGet("/api/turn", async (long machine, string? file, int deg, NpgsqlDataSource ds, Programs programs, CancellationToken ct) =>
         {
@@ -322,31 +359,7 @@ public static partial class Turn
             var (m, p, text) = await Program(c, programs, s.Machine, s.File, s.Deg, ct);
             if (await c.One<string>("SELECT state FROM sheet WHERE machine_id = $1 AND file = $2 AND hash = $3", m.Id, p.File, p.Hash) is "run" or "cut") throw new Refused("turnBegun");
             var name = FileOf(p.File, s.Deg);
-            string to = Path.Combine(m.Dir, name), part = Path.Combine(m.Dir, $".detel-{Guid.NewGuid():N}.tmp");
-            var log = lf.CreateLogger("Detel.Turn");
-            try
-            {
-                var made = await Machines.InFolder(m.Dir, () =>
-                {
-                    var bytes = Encoding.Latin1.GetBytes(text);
-                    if (File.Exists(to))
-                    {
-                        if (File.ReadAllBytes(to).AsSpan().SequenceEqual(bytes)) return "same";
-                        if (!s.Replace) return "other";
-                    }
-                    try
-                    {
-                        // whole or not at all: the machine must never see half a program
-                        File.WriteAllBytes(part, bytes);
-                        File.Move(part, to, s.Replace);
-                    }
-                    finally { try { File.Delete(part); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log.LogWarning("{File} is left over: {Error}", part, e.Message); } }
-                    return "made";
-                }, ct, "turnWrite");
-                if (made == "other") throw new Refused("turnThere", new { file = name });
-            }
-            catch (Refused r) when (r.Code == "turnWrite") { log.LogWarning("{File} cannot be saved into {Dir}", name, m.Dir); throw; }
-            log.LogInformation("{File} saved into {Dir} by {User}", name, m.Dir, x.User.Identity?.Name);
+            await Store(m, name, text, s.Replace, lf.CreateLogger("Detel.Turn"), x.User.Identity?.Name, ct);
             await c.Exec("INSERT INTO event (user_id, user_name, act, machine_id, args, undoable) VALUES ($1, $2, 'sheet.turn', $3, $4, false)", x.Who().Id, x.Who().Name, m.Id, Json.Of(new { sheet = Path.GetFileNameWithoutExtension(p.File), deg = s.Deg, file = name }));
             await programs.Look(ct);
             return Results.Ok(new { file = name });

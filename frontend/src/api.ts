@@ -10,6 +10,8 @@ export interface Turned { deg: number; file: string; at: string; ok: boolean }
 /** One NC program, that is one sheet; gone: cut, and the program was taken out of the folder since. */
 export interface Sheet {
   m: number; file: string; job: string; no: number; at: string; mat: string; t: number; w: number; h: number; times: number; nest: boolean; parts: Piece[]; turns: Turned[];
+  /** only one part of this program, made to cut it again; recut: how many bad parts it replaced */
+  one: string | null; recut: number;
   state: SheetState; done: number; step: number | null; steps: number | null; why: string | null; by: string | null; when: string | null; gone: boolean;
   /** being cut since; seconds cut before a stop; how long the machine needs for the sheet, when GNEZDO said it */
   runAt: string | null; runS: number; needs: number | null;

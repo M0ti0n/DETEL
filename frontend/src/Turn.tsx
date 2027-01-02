@@ -38,7 +38,7 @@ export function TurnDialog({ s, rest, done }: { s: Sheet; rest: boolean; done: (
   );
 }
 
-function Preview({ nc }: { nc: Nc }) {
+export function Preview({ nc }: { nc: Nc }) {
   const cv = useRef<HTMLCanvasElement>(null), col = useColor(), { t } = useDetel();
   useEffect(() => {
     const c = cv.current!, W = c.clientWidth, H = c.clientHeight, k = Math.min(2, window.devicePixelRatio || 1), g = c.getContext("2d")!, s = Math.min((W - 20) / nc.w, (H - 20) / nc.h), u = 1 / s;

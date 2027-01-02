@@ -3,7 +3,7 @@
 DETEL je za ljudi ob strojih. Operater laserja ali plazme vidi, kaj čaka na razrez, in potrdi, kaj je izrezano. Operater krivilnega stroja
 odpira risbe in 3D modele ter jih meri. Dela na tablici s prsti ali pisalom, pa tudi na računalniku.
 
-DETEL v KOS in v mapo z risbami **ničesar ne zapiše**. V mapo laserja shrani samo program, ki ga zavrtiš; izvirnega ne spremeni nikoli. GNEZDU sporoči samo, katere table se režejo in katere so izrezane.
+DETEL v KOS in v mapo z risbami **ničesar ne zapiše**. V mapo laserja shrani samo program, ki ga zavrtiš, in program za en sam kos; izvirnega ne spremeni nikoli. GNEZDU sporoči samo, katere table se režejo in katere so izrezane.
 
 Namestitev je v [INSTALLATION GUIDE](INSTALLATION%20GUIDE/README.md).
 
@@ -52,6 +52,22 @@ Kadar kos ali majhno gnezdo ne gre na ostanek, kot je narisano, ga lahko zavrti�
 * **Preden prvič režeš zavrten program, preizkusi en majhen kos na odpadku.**
 * Če se izvirni program pozneje spremeni, DETEL opozori, da je zavrteni star. Zavrti ga znova.
 * Zavrtenih programov DETEL ne briše. Ko umakneš izvirnega, umakni tudi tega z `_R90`.
+
+### Program samo za en kos (laser)
+
+Kadar moraš izrezati samo en kos s table, na primer ker je bil prvi slab, iz programa narediš novega, v katerem je samo ta kos v vogalu 0,0.
+
+1. Odpri **Program NC**, tapni kos na tabli in pritisni **Samo ta kos**. Pri slabem kosu pod *Slabi* je tam tudi **Program samo za ta kos**.
+2. Poglej, kako bo ležal in kako velika mora biti plošča. Če gre bolje na ostanek obrnjen, izberi 90°, 180° ali 270°.
+3. **Shrani:** v mapi stroja nastane nov program, na primer `21_1_K3.CNC` (kos številka 3 s table 21_1). Izvirni ostane, kot je.
+4. Na stroju naloži novi program. V seznamu je kot svoja tabla pri isti nalogi: **Začni rez** in **Izrezano** kot vedno.
+
+* Kos je izrezan enako kot na prvotni tabli: isti rezi, uvodi, gravura in tehnologija. V vogalu 0,0 je rob vsega, kar se reže, z uvodi vred.
+* Če je bil ta kos prijavljen kot slab, se prijava zapre, ko potrdiš **Izrezano**. Kos šteje enkrat. V GNEZDU se ne spremeni nič.
+* Če kos potrebuješ še enkrat, naredi program znova. Dobi ime `21_1_K3-2.CNC`.
+* Ne gre, kadar ima kos skupen rez s sosednjim kosom: sam ne bi bil cel. DETEL to pove in ne shrani ničesar.
+* **Preden nov program prvič režeš, ga preveri na stroju.**
+* Teh programov DETEL ne briše. Ko jih ne potrebuješ več, jih umakni iz mape.
 
 ### Začetek in konec reza
 
@@ -193,7 +209,7 @@ Meni odpre gumb **DETEL** levo zgoraj.
 | Pravice | |
 |---|---|
 | **Samo ogled** | vidi vse, spremeni nič |
-| **Operater** | potrjuje razrez in krivljenje, zavrti program za laser, prijavlja slabe kose, shranjuje mere |
+| **Operater** | potrjuje razrez in krivljenje, zavrti program za laser ali naredi program za en kos, prijavlja slabe kose, shranjuje mere |
 | **Skrbnik** | vse, tudi stroji, mape in uporabniki |
 
 ## Aplikacija na tablici

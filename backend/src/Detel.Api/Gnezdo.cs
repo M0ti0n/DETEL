@@ -31,9 +31,10 @@ public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live li
     /// <summary>What GNEZDO has to know of a sheet. Once begun it is no longer to be changed there, also while it is on hold.</summary>
     private const string Begun = "s.state = 'run' OR s.done > 0 OR s.run_s > 0 OR s.step IS NOT NULL";
     private const string Stands = $"CASE WHEN s.state = 'cut' THEN 'cut' WHEN {Begun} THEN 'cutting' ELSE 'waiting' END";
+    // a program of one part only (OnePart.cs) is DETEL's own: GNEZDO is not asked about it
     // a program written anew under the same name (another hash) starts again: nothing is taken back for the old one
     private const string Waiting = $"""
-        FROM (SELECT s.*, {Stands} stands FROM sheet s WHERE at > now() - interval '90 days') s FULL JOIN told t ON t.machine_id = s.machine_id AND t.file = s.file
+        FROM (SELECT s.*, {Stands} stands FROM sheet s WHERE at > now() - interval '90 days' AND s.info->>'one' IS NULL) s FULL JOIN told t ON t.machine_id = s.machine_id AND t.file = s.file
         WHERE CASE WHEN s.id IS NULL THEN t.state <> 'waiting' AND t.problem IS NULL AND NOT EXISTS (SELECT 1 FROM sheet x WHERE x.machine_id = t.machine_id AND x.file = t.file)
                    WHEN t.hash IS DISTINCT FROM s.hash THEN s.stands <> 'waiting'
                    ELSE s.stands <> t.state END

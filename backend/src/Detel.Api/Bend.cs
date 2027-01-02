@@ -156,14 +156,17 @@ public static partial class Bend
             foreach (var p in s.P.Parts)
             {
                 var g = For(p.Name, p.Order);
-                g.All += p.N * s.P.Times; g.Cut += p.N * s.Done;
+                if (s.P.One is null) g.All += p.N * s.P.Times;   // a part cut again alone is not one more that is needed
+                g.Cut += p.N * s.Done;
                 if (s.P.T > 0 && (s.Done > 0 || g.Cut == 0)) g.T = s.P.T;
                 if (s.P.Mat.Length > 0 && (s.Done > 0 || g.Cut == 0)) g.Mat = s.P.Mat;
                 if (s.Done > 0) g.Sheets.Add(Path.GetFileNameWithoutExtension(s.P.File));
             }
         }
-        foreach (var r in await c.Rows("SELECT machine_id, file, name, n FROM scrap WHERE closed_at IS NULL", r => (M: r.GetInt64(0), File: r.GetString(1), Name: r.GetString(2), N: r.GetInt32(3))))
+        foreach (var r in await c.Rows("SELECT machine_id, file, name, n FROM scrap WHERE closed_at IS NULL OR recut_file IS NOT NULL", r => (M: r.GetInt64(0), File: r.GetString(1), Name: r.GetString(2), N: r.GetInt32(3))))
             if (on.TryGetValue((r.M, r.File), out var s) && s.Done > 0 && s.P.Parts.FirstOrDefault(p => p.Name == r.Name) is { } p) { var g = For(p.Name, p.Order); g.Cut = Math.Max(0, g.Cut - r.N); }
+
+        foreach (var g in got.Values.Where(g => g.All == 0)) g.All = g.Cut;
 
         // ---- what the bills of materials need ----
         var res = new List<Plate>();

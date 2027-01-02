@@ -1,0 +1,176 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Npgsql;
+
+namespace Detel.Api;
+
+/// <summary>
+/// One part of a laser program as a program of its own, at 0,0: to cut a bad part again without the whole sheet. Only the part's placements (its marking
+/// and its cutting) and the subprograms they call are kept; the cuts stay as they were programmed, leads included. Everything the part cuts lies at 0,0 or
+/// right of it and above, and the sheet in the program is as large as the part needs, as if it had been nested on a plate of that size.
+/// The new file lies beside the original (21_1_K3.CNC: the part with number 3 on the sheet), which is never changed.
+/// </summary>
+public static partial class Turn
+{
+    [GeneratedRegex(@"^(?<b>.+)_K\d{1,4}(?:-\d{1,2})?$", RegexOptions.IgnoreCase)] private static partial Regex OneName();
+    private const string OneMark = "(ONE PART OF ";
+    /// <summary>The program 21_1_K3 was made from: 21_1. Null: no such name. Only a program that says so itself (IsOne) is one.</summary>
+    public static string? OneOf(string stem) => OneName().Match(stem) is { Success: true } m ? m.Groups["b"].Value : null;
+    public static bool IsOne(string text) => text.IndexOf(OneMark, 0, Math.Min(text.Length, 600), StringComparison.Ordinal) >= 0;
+
+    [GeneratedRegex(@"COMMON\s*CUT|INLINE\s*CUT", RegexOptions.IgnoreCase)] private static partial Regex Shared();
+    [GeneratedRegex(@"^\s*#128=1(?=\D|$)")] private static partial Regex Tracing();
+    /// <summary>A comment as the control reads it, by GNEZDO's rules.</summary>
+    private static string Comment(string s, int most) { var t = Spaces().Replace(Odd().Replace(s, " "), " ").Trim().ToUpperInvariant(); return (t.Length > most ? t[..most] : t).Trim(); }
+    [GeneratedRegex(@"[()%:;]")] private static partial Regex Odd();
+    [GeneratedRegex(@"\s+")] private static partial Regex Spaces();
+
+    /// <summary>The number the part has on the sheet, its name in the program, and the new program by the name it gets.</summary>
+    private sealed record One(int No, string Name, Func<string, string> Text);
+
+    /// <summary>no: which placement (G980) of the program, counted from 1: one that belongs to the part. deg: turned so, counterclockwise. tableW, tableH: what the machine takes; 0: no limit.</summary>
+    private static One Only(string text, string from, int no, int deg, double tableW, double tableH)
+    {
+        var lines = Lines(text);
+        var rd = new Reader(lines); rd.Read();
+        var subs = rd.Places.Where(p => p.Sub).ToList();
+        if (subs.Count == 0) throw new Refused("oneNoParts");
+        if (no < 1 || no > subs.Count || subs[no - 1] is not { Rest: false, Any: true } pick) throw new Refused("oneNothing");
+        if (pick.Deep || rd.Places.Exists(p => p.Any && !p.Sub)) throw new Refused("oneMoves");   // cut outside of the placements: whose it is is not known
+        // a part's marking and its cutting are two placements at the same corner; holes cut first over the whole sheet are one more
+        var mine = subs.FindAll(p => !p.Deep && p.Any && p.Name == pick.Name && Math.Abs(p.X - pick.X) < 0.002 && Math.Abs(p.Y - pick.Y) < 0.002 && Math.Abs(p.R - pick.R) < 0.002);
+        double x0 = mine.Min(p => p.A0), y0 = mine.Min(p => p.B0), x1 = mine.Max(p => p.A1), y1 = mine.Max(p => p.B1);
+        // a border or holes cut together with other parts: alone, this part would not be whole
+        if (Shared().IsMatch(pick.Name) || subs.Exists(p => p.Any && Shared().IsMatch(p.Name) && p.X0 < x1 - 0.5 && p.X1 > x0 + 0.5 && p.Y0 < y1 - 0.5 && p.Y1 > y0 + 0.5)) throw new Refused("oneShared");
+        double bw = x1 - x0, bh = y1 - y0, w = Math.Ceiling(Math.Round(deg % 180 == 0 ? bw : bh, 3)), h = Math.Ceiling(Math.Round(deg % 180 == 0 ? bh : bw, 3));
+        if (deg % 180 != 0 && (tableW > 0 && w > tableW || tableH > 0 && h > tableH)) throw new Refused("turnNoFit", new { w = F(w), h = F(h), sw = F(tableW > 0 ? tableW : w), sh = F(tableH > 0 ? tableH : h) });
+        (double X, double Y) To(double x, double y) => deg switch { 90 => (bh - y, x), 180 => (bw - x, bh - y), 270 => (y, bw - x), _ => (x, y) };
+
+        // what the kept lines call
+        var main = rd.Progs[0];
+        var needed = new HashSet<Prog>();
+        void Need(double? v) { if (v is { } n && rd.Progs.Find(q => q.No == (int)n) is { } q && q != main && needed.Add(q)) Calls(q); }
+        void Calls(Prog q) { for (var i = q.From; i < q.To; i++) if (Words(lines[i].Text, false) is { } u) { if (Has(u, 'M', 98) || Has(u, 'G', 65)) Need(Get(u, 'P')); if (Has(u, 'G', 980)) Need(Get(u, 'S')); } }
+        for (var i = main.From; i < main.To; i++) if (Words(lines[i].Text, false) is { } u && !Has(u, 'G', 980) && (Has(u, 'M', 98) || Has(u, 'G', 65))) Need(Get(u, 'P'));
+        foreach (var p in mine) Need(Get(Words(lines[p.Line].Text, false)!, 'S'));
+
+        // the first fast move can go round other parts of the sheet, which are not there any more
+        var gone = new HashSet<int>(); var changed = new Dictionary<int, string>();
+        foreach (var p in mine)
+            if (rd.Progs.Find(q => q.No == (int)Get(Words(lines[p.Line].Text, false)!, 'S')!) is { } q) Rapids(q, p);
+        void Rapids(Prog q, Place p)
+        {
+            double x = 0, y = 0, cos = Math.Cos(p.R * Math.PI / 180), sin = Math.Sin(p.R * Math.PI / 180); var g = -1; var first = true; var l = new List<(int I, List<Word> W, double X, double Y)>();
+            for (var i = q.From; i < q.To; i++)
+            {
+                if (Words(lines[i].Text, false) is not { Count: > 0 } u) continue;
+                if (Has(u, 'G', 91)) return;
+                foreach (var v in u) if (v.L == 'G' && v.V is 0 or 1 or 2 or 3) g = (int)v.V;
+                var moves = Get(u, 'P') is null && (Get(u, 'X') ?? Get(u, 'Y')) is not null;
+                if (moves) { x = Get(u, 'X') ?? x; y = Get(u, 'Y') ?? y; }
+                if (moves && g == 0) { l.Add((i, u, x, y)); continue; }
+                if (l.Count == 0) continue;
+                if (l.Count > 1 && l.SkipLast(1).Any(m => Out(p.X + m.X * cos - m.Y * sin, p.Y + m.X * sin + m.Y * cos)))
+                {
+                    if (!first) throw new Refused("oneRapid");
+                    changed[l[0].I] = Put(lines[l[0].I].Text, l[0].W, "XY", $"X{F(l[^1].X)} Y{F(l[^1].Y)}");
+                    foreach (var m in l.Skip(1)) gone.Add(m.I);
+                }
+                l.Clear(); first = false;
+            }
+        }
+        bool Out(double a, double b) => a < x0 - 0.01 || a > x1 + 0.01 || b < y0 - 0.01 || b > y1 + 0.01;
+
+        // the placements get the numbers of the first ones: a restart counts them from 1 (#530)
+        var numbers = subs.Select(p => Words(lines[p.Line].Text, false)!.FirstOrDefault(q => q.L == 'N')).Select((q, i) => q.L == 'N' ? lines[subs[i].Line].Text[q.S..q.E] : null).ToList();
+        var at = subs.ToLookup(p => p.Line);
+        var marks = mine.Exists(p => Get(Words(lines[p.Line].Text, false)!, 'T') == 2);
+        var known = rd.W > 0 && rd.H > 0;
+        string Make(string name)
+        {
+            var o = new StringBuilder(); var k = -1; var put = 0;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var (s, end) = lines[i];
+                var head = k + 1 < rd.Progs.Count && rd.Progs[k + 1].From == i + 1;
+                if (head) k++;
+                if (k > 0 && !needed.Contains(rd.Progs[k]) && !s.TrimStart().StartsWith('%')) continue;
+                if (k > 0) { if (!gone.Contains(i)) o.Append(changed.GetValueOrDefault(i, s)).Append(end); continue; }
+                if (head)
+                {
+                    int a = s.IndexOf('('), b = a < 0 ? -1 : s.IndexOf(')', a);
+                    o.Append(b > a ? s[..(a + 1)] + Comment(name, 24) + s[b..] : s).Append(end).Append(OneMark).Append(Comment(from, 24)).Append(" NO ").Append(mine.Max(subs.IndexOf) + 1).Append(')').Append(end);
+                    continue;
+                }
+                if (at[i].FirstOrDefault() is { } place)
+                {
+                    if (!mine.Contains(place)) continue;
+                    if (Words(s, true) is not { Count: > 0 } u) throw new Refused("oneMoves");   // a placement with variables: not known where it goes
+                    var (a, b) = To(place.X - x0, place.Y - y0);
+                    var line = deg == 0 ? Put(s, u, "XY", $"X{F(a)} Y{F(b)}") : Put(s, u, "XYR", $"X{F(a)} Y{F(b)} R{F(((place.R + deg) % 360 + 360) % 360)}");
+                    if (numbers[put] is { } n && Words(line, true) is { } v && v.Exists(q => q.L == 'N')) line = Put(line, v, "N", n);
+                    put++;
+                    o.Append(line).Append(end);
+                    continue;
+                }
+                var word = Words(s, true);
+                if (known && Header(s, rd.W, w, h) is { } size) o.Append(size);
+                else if (word is { Count: > 0 } && known && Has(word, 'G', 920) && Get(word, 'A') is not null && Get(word, 'B') is not null) o.Append(Put(s, word, "AB", $"A{F(w)} B{F(h)}"));
+                else if (word is { Count: > 0 } && k == 0 && (Get(word, 'X') ?? Get(word, 'Y')) is not null && !Has(word, 'G', 920) && !Has(word, 'G', 65) && Get(word, 'P') is null) throw new Refused("oneMoves");
+                else if (word is null && k == 0 && MovesBy().IsMatch(s)) throw new Refused("oneMoves");
+                else if (!marks && Tracing().IsMatch(s)) o.Append(s.Replace("#128=1", "#128=0", StringComparison.Ordinal));   // nothing is marked in this one
+                else o.Append(s);
+                o.Append(end);
+            }
+            return o.ToString();
+        }
+        return new(mine.Max(subs.IndexOf) + 1, pick.Name, Make);
+    }
+
+    // ---- the web app's calls -------------------------------------------------------------------------------------
+    public record SaveOne(long Machine, string? File, int No, int Deg, bool Replace);
+
+    /// <summary>The program and the name it gets: one that was begun or cut already keeps its name, and the next one is 21_1_K3-2.</summary>
+    private static async Task<(Machines.Machine M, Programs.Prog P, string Name, string Part, string Text)> OneProgram(NpgsqlConnection c, Programs programs, long machine, string? file, int no, int deg, CancellationToken ct)
+    {
+        if (deg is not (0 or 90 or 180 or 270)) throw new Refused("badRequest");
+        var m = await Machines.One(c, machine);
+        if (m.Kind != "laser") throw new Refused("oneLaser");
+        var p = programs.Find(machine, file ?? "") ?? throw new Refused("programGone", null, 404);
+        string stem = Path.GetFileNameWithoutExtension(p.File), ext = Path.GetExtension(p.File);
+        if (p.One is not null) throw new Refused("oneIs");
+        if (Of(stem).Deg != 0) throw new Refused("turnTurned");
+        var one = Only(await programs.Raw(m, p, ct), stem, no, deg, m.TableW, m.TableH);
+        var used = (await c.Rows("SELECT file FROM sheet WHERE machine_id = $1 AND (state IN ('run', 'cut') OR done > 0 OR run_s > 0 OR step IS NOT NULL)", r => r.GetString(0), machine)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        for (var i = 1; i < 100; i++)
+        {
+            var name = $"{stem}_K{one.No}{(i > 1 ? $"-{i}" : "")}";
+            if (used.Contains(name + ext)) continue;
+            return (m, p, name + ext, one.Name, one.Text(name));
+        }
+        throw new Refused("oneMany");
+    }
+
+    private static void MapOne(WebApplication app)
+    {
+        app.MapGet("/api/one", async (long machine, string? file, int no, int deg, NpgsqlDataSource ds, Programs programs, CancellationToken ct) =>
+        {
+            await using var c = await ds.OpenConnectionAsync(ct);
+            var r = await OneProgram(c, programs, machine, file, no, deg, ct);
+            return Results.Ok(new { file = r.Name, text = Programs.Text(Encoding.Latin1.GetBytes(r.Text)) });
+        });
+        app.MapPost("/api/one", async (SaveOne s, HttpContext x, NpgsqlDataSource ds, Programs programs, ILoggerFactory lf, CancellationToken ct) =>
+        {
+            if (!x.CanRun()) throw new Refused("viewOnly", null, 403);
+            await using var c = await ds.OpenConnectionAsync(ct);
+            if (!(await Machines.One(c, s.Machine)).For(x.Who(), x.IsAdmin())) throw new Refused("notYourMachine", null, 403);
+            await programs.Look(ct);   // the program as it is now, not as it was some seconds ago
+            var r = await OneProgram(c, programs, s.Machine, s.File, s.No, s.Deg, ct);
+            await Store(r.M, r.Name, r.Text, s.Replace, lf.CreateLogger("Detel.Turn"), x.User.Identity?.Name, ct);
+            await c.Exec("INSERT INTO event (user_id, user_name, act, machine_id, args, undoable) VALUES ($1, $2, 'sheet.one', $3, $4, false)", x.Who().Id, x.Who().Name, r.M.Id, Json.Of(new { sheet = Path.GetFileNameWithoutExtension(r.P.File), part = Texts.Plain(r.Part), file = r.Name }));
+            await programs.Look(ct);
+            return Results.Ok(new { file = r.Name });
+        });
+    }
+}
