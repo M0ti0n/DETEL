@@ -189,6 +189,10 @@ dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .b
 .full .view>.tabs,.full #src,.full #view>#src{top:132px}.full #foot{left:10px;right:76px}.full #strip{left:10px}.full #rep{padding-top:250px}
 }
 @media screen and (max-width:620px){.full #head .t{flex:1 1 100px;max-width:none;order:1}.full #head>.sm{display:none}.full #head [data-a=next]{order:2}.full #head .rep{order:3}.full #head .btn.go,.full #head>.btn:last-child{order:4}.full #head>.gap{display:none}.full #head #lst{order:0}.full #head .btn.sq{order:0}.full #head .t p{display:none}.full #head [data-a=next].sq{order:2}}
+@media screen and (max-width:620px){.full #strip:has(.sl)~#foot{bottom:212px}}
+/* in full screen the message is above the button of the line below, and beside + and - */
+@media(min-width:621px){#app.full:has(#foot)~#toast{bottom:150px}}
+@media(max-width:620px){#app.full~#toast{left:10px;right:76px;bottom:152px;width:auto;max-width:none;transform:none;justify-content:space-between}#app.full:has(#strip .sl)~#toast{bottom:272px}}
 @keyframes gone{to{opacity:0;visibility:hidden}}
 /* a message never lies on the buttons below a drawing, or on the slider of the whole screen */
 @media(min-width:621px){#app:has(.view)~#toast{bottom:86px}#app.full~#toast{bottom:98px}}
@@ -217,4 +221,6 @@ dialog .path+p{margin-top:9px}
 /* on a phone a message lies on the top bar, between the sign and the person, where it covers no button */
 @media(max-width:620px){#app:not(.full)~#toast{top:3px;bottom:auto;left:62px;right:66px;width:auto;max-width:none;transform:none;gap:8px;padding:2px 2px 2px 12px;font-size:14px;line-height:1.2;justify-content:space-between;min-height:48px}#app:not(.full)~#toast button{min-height:44px;padding:0 10px}}
 /* the same while a question is open over the drawing: its buttons are where the message would be */
+/* upright the buttons of the line below reach under it */
+@media(min-width:621px) and (max-width:1000px){#app:not(.full)~#toast{top:3px;bottom:auto;padding:2px 2px 2px 14px}#app:not(.full)~#toast button{min-height:42px}}
 @media(min-width:621px){#app:not(.full):has(.view .ask)~#toast{top:3px;bottom:auto;padding:2px 2px 2px 14px}#app:not(.full):has(.view .ask)~#toast button{min-height:42px}}

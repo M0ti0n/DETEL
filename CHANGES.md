@@ -9,6 +9,7 @@
   the layout, and a part with cuts in both programs counted twice. Now both are under their job, every part counts once, and after A DETEL opens B. They can no longer be turned:
   each would turn around its own parts, and they would not fit together any more
 - **Under *Slabi*, *Pokaži tablo* opens the sheet.** Before, it only said *Ni tabel*. A sheet that is open stays open when *Slabi* is chosen
+- On an upright tablet the message with *Razveljavi* is on the top bar, where it covers no button. On a phone in full screen *Odpri risbo* no longer lies over the slider
 - After saving a program DETEL opens it also when the list was being read again at that moment
 
 ## DETEL 1.0.0 · 2027-01-02
