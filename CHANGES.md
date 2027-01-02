@@ -1,5 +1,10 @@
 # Changes
 
+## Next build
+
+- **Measuring: more views with a piece left out are recognized.** An Inventor view drawn with a break is now known by its break marks too, not only by a dimension that says
+  more than is drawn. Before, a view without such a dimension could be measured too short with no warning
+
 ## DETEL 0.3.7 · 2026-12-29
 
 - **Who sees a machine.** In *Stroji in mape*, at each machine: everyone, or only the chosen people. The others do not have its button on the left and cannot confirm anything on it.
