@@ -74,7 +74,7 @@ public sealed partial class Drawings(NpgsqlDataSource ds, IConfiguration cfg, IL
     public async Task<(string? Folder, List<DrawingFile> Files)> Files(long ord, CancellationToken ct)
     {
         await using var c = await ds.OpenConnectionAsync(ct);
-        var number = await c.One<string>("SELECT number FROM ord WHERE id = $1", ord) ?? throw new Refused("notFound", null, 404);
+        var (number, offer) = (await c.Rows("SELECT number, offer_no FROM ord WHERE id = $1", r => (r.GetString(0), r.GetString(1)), ord)) is [var o] ? o : throw new Refused("notFound", null, 404);
         var root = await c.Setting("drawings.root") ?? throw new Refused("drawingsNotSet");
         try
         {
@@ -82,7 +82,7 @@ public sealed partial class Drawings(NpgsqlDataSource ds, IConfiguration cfg, IL
             return await Task.Run(() =>
             {
                 if (!Directory.Exists(root)) throw new Refused("drawingsFolder", new { path = root });
-                if (OrderFolder(root, number) is not { } dir) return ((string?)null, new List<DrawingFile>());
+                if ((OrderFolder(root, number) ?? OrderFolder(root, offer)) is not { } dir) return ((string?)null, new List<DrawingFile>());
                 return (dir, new DirectoryInfo(dir).EnumerateFiles("*", Deep).Where(f => Kinds.ContainsKey(f.Extension) && !f.Name.StartsWith('~') && !f.Name.StartsWith('.'))
                     .Select(f => new DrawingFile(Path.GetRelativePath(dir, f.FullName).Replace('\\', '/'), Kinds[f.Extension], f.Length, f.LastWriteTimeUtc)).OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase).Take(3000).ToList());
             }, ct).WaitAsync(TimeSpan.FromSeconds(20), ct);

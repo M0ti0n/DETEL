@@ -157,10 +157,10 @@ public sealed class Kos(IHttpClientFactory http, NpgsqlDataSource ds, Live live,
             {
                 var o = found[i];
                 changed += await c.Exec("""
-                    INSERT INTO ord (kos_id, number, name, customer, url, updated, place) VALUES ($1, $2, $3, $4, $5, $6, $7)
-                    ON CONFLICT (kos_id) DO UPDATE SET number = $2, name = $3, customer = $4, url = $5, updated = $6, place = $7
-                    WHERE (ord.number, ord.name, ord.customer, ord.url, ord.updated, ord.place) IS DISTINCT FROM ($2, $3, $4, $5, $6, $7)
-                    """, L(o, "id")!.Value, S(o, "number"), S(o, "name"), S(o, "customer"), S(o, "url"), S(o, "updated"), i + 1);
+                    INSERT INTO ord (kos_id, number, name, customer, url, updated, place, offer_no) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                    ON CONFLICT (kos_id) DO UPDATE SET number = $2, name = $3, customer = $4, url = $5, updated = $6, place = $7, offer_no = $8
+                    WHERE (ord.number, ord.name, ord.customer, ord.url, ord.updated, ord.place, ord.offer_no) IS DISTINCT FROM ($2, $3, $4, $5, $6, $7, $8)
+                    """, L(o, "id")!.Value, S(o, "number"), S(o, "name"), S(o, "customer"), S(o, "url"), S(o, "updated"), i + 1, S(o, "offer_no"));
             }
             var ids = found.Select(o => L(o, "id")!.Value).ToArray();
             // not in the list: older than those in it, or, when KOS listed all it has, deleted there. A deleted one is kept, with what was drawn on its drawings, and not shown.
@@ -225,7 +225,7 @@ public sealed class Kos(IHttpClientFactory http, NpgsqlDataSource ds, Live live,
         app.MapGet("/api/orders", async (NpgsqlDataSource ds) =>
         {
             await using var c = await ds.OpenConnectionAsync();
-            return Results.Text(await c.One<string>("SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'number', number, 'name', name, 'customer', customer, 'url', url, 'sklopi', data) ORDER BY place, id DESC), '[]')::text FROM ord WHERE place < $1", Gone), "application/json");
+            return Results.Text(await c.One<string>("SELECT coalesce(jsonb_agg(jsonb_build_object('id', id, 'number', number, 'offer', offer_no, 'name', name, 'customer', customer, 'url', url, 'sklopi', data) ORDER BY place, id DESC), '[]')::text FROM ord WHERE place < $1", Gone), "application/json");
         });
         // an order somebody opened: read again when it is older than a few minutes
         app.MapPost("/api/orders/{id:long}/open", async (long id, bool? now, Kos k, CancellationToken ct) => { await k.Fresh(id, now == true ? TimeSpan.Zero : TimeSpan.FromMinutes(10), ct); return Results.NoContent(); });

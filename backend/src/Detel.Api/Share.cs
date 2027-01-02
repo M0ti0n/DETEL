@@ -38,10 +38,10 @@ public sealed class Share(NpgsqlDataSource ds, Work work, ILogger<Share> log)
             var k = ix.Find(part, order);
             var (no, pos) = Bend.PartName(part);
             // the program does not say the order and more than one has this drawing: not guessed
-            var many = whose.Count > 1 && whose.TrueForAll(x => x is not null) ? whose.ConvertAll(x => ix.Order(x)?.Number ?? x!) : order is null && ix.In(part) is { Count: > 1 } l ? l : null;
+            var many = whose.Count > 1 && whose.TrueForAll(x => x is not null) ? whose.ConvertAll(x => ix.Number(x)!) : order is null && ix.In(part) is { Count: > 1 } l ? l : null;
             if (many is not null && k is { } f) k = (f.O, new Bend.KosSklop("", []), f.D);
             var stem = Path.GetFileNameWithoutExtension(file);
-            return new Bad(r.GetInt64(0), r.IsDBNull(10) ? "open" : "recut", many is not null ? null : k?.O.Number ?? order, many, many is not null ? null : k?.O.Name ?? ix.Order(order)?.Name, k?.S.Name is { Length: > 0 } sk ? sk : null, k?.D.No ?? no, k?.D.Name, pos, r.GetInt32(5), r.GetString(6),
+            return new Bad(r.GetInt64(0), r.IsDBNull(10) ? "open" : "recut", many is not null ? null : k?.O.Number ?? ix.Number(order), many, many is not null ? null : k?.O.Name ?? ix.Order(order)?.Name, k?.S.Name is { Length: > 0 } sk ? sk : null, k?.D.No ?? no, k?.D.Name, pos, r.GetInt32(5), r.GetString(6),
                 r.GetString(2), p?.Job ?? Programs.NameOf(stem).Job, stem, p?.Mat ?? "", p?.T is > 0 and var t ? t : null, r.GetString(7), r.GetDateTime(8), r.Str(9), r.IsDBNull(10) ? null : r.GetDateTime(10));
         }, days);
     }
@@ -77,11 +77,20 @@ public sealed class Share(NpgsqlDataSource ds, Work work, ILogger<Share> log)
                 if (await x.RequestServices.GetRequiredService<Share>().KeyOf(x, c) is null) throw new Refused("apiKey", null, 401);
             return await next(f);
         });
-        v.MapGet("", () => Results.Ok(new { app = "DETEL", version = Program.Version, readOnly = true, endpoints = new[] { "GET /api/v1/bad-parts?days=30", "GET /api/v1/orders/{number}" } }));
+        v.MapGet("", () => Results.Ok(new { app = "DETEL", version = Program.Version, readOnly = true, endpoints = new[] { "GET /api/v1/bad-parts?days=30", "GET /api/v1/bending?orders=N26-0654", "GET /api/v1/orders/{number}" } }));
         v.MapGet("/bad-parts", async (int? days, Share me, NpgsqlDataSource ds) =>
         {
             await using var c = await ds.OpenConnectionAsync();
             return Results.Json(new { at = DateTime.UtcNow, parts = await me.BadParts(c, Math.Clamp(days ?? 30, 0, 3650)) }, Out);
+        });
+        // every plate with its pieces: needed, cut, bent; of all orders, or of those asked for (?orders=N26-0654,N26-0655)
+        v.MapGet("/bending", async (string? orders, Work w, NpgsqlDataSource ds) =>
+        {
+            await using var c = await ds.OpenConnectionAsync();
+            var all = await Bend.Orders(c);
+            var ix = new Bend.Index(all);
+            var of = orders?.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(ix.Key).ToHashSet();
+            return Results.Json(new { at = DateTime.UtcNow, plates = (await Bend.Plates(c, await w.Floor(c), all)).Where(p => of is null || of.Contains(Bend.OrderKey(p.Order))).Select(View) }, Out);
         });
         v.MapGet("/orders/{number}", async (string number, Share me, NpgsqlDataSource ds) =>
         {
@@ -120,14 +129,14 @@ public sealed class Share(NpgsqlDataSource ds, Work work, ILogger<Share> log)
     private async Task<object?> Order(NpgsqlConnection c, string number)
     {
         var orders = await Bend.Orders(c);
-        var k = Bend.OrderKey(number);
+        var k = new Bend.Index(orders).Key(number);   // also by the number of the offer it began as
         var plates = (await Bend.Plates(c, await work.Floor(c), orders)).Where(p => Bend.OrderKey(p.Order) == k).ToList();
         var o = orders.Find(x => x.Key == k);
         if (k.Length == 0 || (o is null && plates.Count == 0)) return null;
         var bend = plates.Where(p => !p.Flat).ToList();
         return new
         {
-            order = o?.Number ?? plates[0].Order, name = o?.Name, at = DateTime.UtcNow,
+            order = o?.Number ?? plates[0].Order, offer_no = o?.Offer is { Length: > 0 } f ? f : null, name = o?.Name, at = DateTime.UtcNow,
             totals = new { pieces = plates.Sum(p => p.All), cut = plates.Sum(p => Math.Min(p.Cut, p.All)), bent = bend.Sum(p => p.Bent), ready_to_bend = bend.Sum(p => p.Ready) },
             plates = plates.Select(View), bad_parts = (await BadParts(c, 90)).Where(b => (b.OneOfOrders ?? (b.Order is null ? [] : [b.Order])).Any(n => Bend.OrderKey(n) == k)),
         };
@@ -145,7 +154,7 @@ public sealed class Share(NpgsqlDataSource ds, Work work, ILogger<Share> log)
           its parts count as cut only when the sheet is cut. minutes_calculated is an estimate.
         - bad part (slab kos): a part that came out unusable and has to be cut again. status "open" = nobody has cut it again yet;
           "recut" = the operator confirmed that it was. Its order, drawing and position say what has to be nested again.
-        - naročilo: a customer order (N26-0654); sklop: a group of its drawings; risba: a drawing; position (P2): one plate of the drawing.
+        - naročilo: a customer order (N26-0654); offer_no (ponudba) is the number it had before it was an order; sklop: a group of its drawings; risba: a drawing; position (P2): one plate of the drawing.
         - plates are counted in pieces: needed, cut (good ones), bent. ready_to_bend = cut and not bent yet. no_bending = that plate is never bent.
         - an order can be unknown (null) when the program did not say it; one_of_orders then lists those that have the drawing. Do not guess it.
         You only read: you cannot confirm, report or change anything. When something should be done, say what and who does it: a part is cut
@@ -157,7 +166,7 @@ public sealed class Share(NpgsqlDataSource ds, Work work, ILogger<Share> log)
 
     private static JsonElement Tool(string name, string description, string properties) => JsonDocument.Parse(
         $$$"""{"name":{{{JsonSerializer.Serialize(name)}}},"description":{{{JsonSerializer.Serialize(description)}}},"inputSchema":{"type":"object","properties":{ {{{properties}}} },"additionalProperties":false},"annotations":{"readOnlyHint":true}}""").RootElement;
-    private const string OrderP = "\"order\":{\"type\":\"string\",\"description\":\"order number, e.g. N26-0654\"}", MachineP = "\"machine\":{\"type\":\"string\",\"description\":\"name of the machine\"}", LimitP = "\"limit\":{\"type\":\"integer\",\"description\":\"at most so many (default 200)\"}";
+    private const string OrderP = "\"order\":{\"type\":\"string\",\"description\":\"order number, e.g. N26-0654, or the number of the offer it began as\"}", MachineP = "\"machine\":{\"type\":\"string\",\"description\":\"name of the machine\"}", LimitP = "\"limit\":{\"type\":\"integer\",\"description\":\"at most so many (default 200)\"}";
     private static readonly JsonElement[] Tools =
     [
         Tool("list_bad_parts", "Unusable parts the operators reported, with order, drawing, position, reason, machine, sheet, who and when; and sums by reason, machine and material. Default: those still to be cut again.",
@@ -177,7 +186,8 @@ public sealed class Share(NpgsqlDataSource ds, Work work, ILogger<Share> log)
     {
         var order = Str(p, "order");
         var limit = Int(p, "limit", 200, 1000);
-        bool Of(string? number, List<string>? or = null) => order.Length == 0 || (or ?? (number is null ? [] : [number])).Any(n => Bend.OrderKey(n) == Bend.OrderKey(order));
+        var ix = order.Length > 0 || name == "list_sheets" ? new Bend.Index(await Bend.Orders(c)) : null;
+        bool Of(string? number, List<string>? or = null) => order.Length == 0 || (or ?? (number is null ? [] : [number])).Any(n => ix!.Key(n) == ix.Key(order));
         async Task<string?> Machine()
         {
             if (Str(p, "machine") is not { Length: > 0 } m) return null;
@@ -210,7 +220,7 @@ public sealed class Share(NpgsqlDataSource ds, Work work, ILogger<Share> log)
                     {
                         machine = names[s.M], job = s.P.Job, sheet = Path.GetFileNameWithoutExtension(s.P.File), state = s.State switch { "wait" => "waiting", "run" => "running", "hold" => "on_hold", _ => "cut" }, reason = s.R?.Why,
                         material = s.P.Mat, thickness_mm = s.P.T > 0 ? s.P.T : (double?)null, size_mm = s.P.W > 0 ? $"{s.P.W:0.#} x {s.P.H:0.#}" : null, times = s.P.Times, times_cut = s.Done, cutting_since = s.State == "run" ? s.R?.RunAt : null, minutes_calculated = s.R?.Needs is { } q ? (int)Math.Ceiling(q / 60.0) : (int?)null, by = s.R?.By, at = s.R?.At, program_from = s.P.At,
-                        parts = s.P.Parts.Select(x => new { part = x.Name, pieces = x.N, order = x.Order }),
+                        parts = s.P.Parts.Select(x => new { part = x.Name, pieces = x.N, order = ix!.Number(x.Order) }),
                     }),
                 };
             }

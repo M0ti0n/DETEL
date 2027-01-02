@@ -48,14 +48,20 @@ export class Index {
       this.numbers.set(orderKey(o.number), o);
       for (const s of o.sklopi ?? []) for (const d of s.drawings) { const k = norm(d.no), l = this.of.get(k); if (l) l.push({ order: o, sklop: s.name, d }); else this.of.set(k, [{ order: o, sklop: s.name, d }]); }
     }
+    for (const o of orders) { const k = orderKey(o.offer); if (k && !this.numbers.has(k)) this.numbers.set(k, o); }   // what was nested for the offer belongs to its order
   }
-  order(number: string | null) { return number ? this.numbers.get(orderKey(number)) : undefined; }
+  /** by its number, by that of the offer it began as, also with a name behind it as a project in GNEZDO can have ("P-2027-01-02_1 ELEVATOR") */
+  order(number: string | null) { if (!number) return undefined; const first = /^\s*(\S+)\s+\S/.exec(number)?.[1]; return this.numbers.get(orderKey(number)) ?? (first ? this.numbers.get(orderKey(first)) : undefined); }
+  /** the order's own number, also for that of the offer it began as */
+  number(number: string | null) { return this.order(number)?.number ?? number; }
   /** The drawing of a part: in its own order when that is known, otherwise in the newest order that has it. A mirrored part (ZR) is cut from its base drawing. */
   find(name: string, order: string | null): Known | undefined {
     const no = norm(partName(name).no), l = this.of.get(no) ?? this.of.get(no + "zr") ?? (no.endsWith("zr") ? this.of.get(no.slice(0, -2)) : undefined), o = this.order(order);
     return (o && l?.find((x) => x.order === o)) ?? (order && !o ? undefined : l?.[0]);
   }
 }
+/** S235JR is S235: the same rule as Bend.Material in the server. The sheet itself keeps its own name. */
+export const steel = (mat: string) => { const u = mat.trim().toUpperCase(); return /^(S\d{3})(?:JR|J0|J2|K2|NL|ML|N|M|G\d|\+\w+)+$/.exec(u.replace(/ /g, ""))?.[1] ?? u; };
 /** N26-834 is also N26-0834 */
 export const orderKey = (s: string) => (s.toUpperCase().match(/[^\W\d_]+|\d+/g) ?? []).map((x) => (/^\d/.test(x) ? x.replace(/^0+(?=\d)/, "") : x)).join("|");
 const COLORS = ["#1e8db5", "#4c9a2a", "#c98a00", "#8a4fb3", "#d0503a", "#a8683a", "#2f9e8f", "#c2497f", "#5b6fc4", "#7d8a2e"];
@@ -93,21 +99,21 @@ export function groups(x: { s: State; ix: Index; m: number; mode: Mode; q: strin
   for (const s of list) {
     if (mode === "job" || mode === "all") { if (!q || norm(s.job).includes(q) || norm(label(s.file)).startsWith(q) || fold(s.file).includes(fold(x.q.trim()))) add(s.job, t("jobN", { n: s.job }), matText(s), { s }); continue; }
     if (mode === "mat") {
-      const k = `${num(s.t)}`, raw = x.q.trim().toLowerCase().replace(".", ",").replace(/\s*mm$/, "");   // 1,5 is not 15
-      if (!q || norm(s.mat).includes(q) || raw === k || (s.mat && norm(s.mat + k + "mm").startsWith(q) && q.length > norm(s.mat).length)) add(`${s.mat || "?"}|${s.t || 0}`, `${s.mat || "?"}, ${s.t > 0 ? `${k} mm` : "? mm"}`, "", { s });
+      const k = `${num(s.t)}`, mat = steel(s.mat) || "?", raw = x.q.trim().toLowerCase().replace(".", ",").replace(/\s*mm$/, "");   // 1,5 is not 15
+      if (!q || norm(s.mat).includes(q) || raw === k || (s.mat && norm(s.mat + k + "mm").startsWith(q) && q.length > norm(s.mat).length)) add(`${mat}|${s.t || 0}`, `${mat}, ${s.t > 0 ? `${k} mm` : "? mm"}`, "", { s });
       continue;
     }
     const seen = new Map<string, { n: number; title: string; sub: string }>();
     for (const p of s.parts) {
-      const k = ix.find(p.name, p.order), number = p.order ?? k?.order.number ?? "", no = partName(p.name).no;
+      const k = ix.find(p.name, p.order), number = ix.number(p.order) ?? k?.order.number ?? "", no = partName(p.name).no;
       const key = mode === "part" ? no : number;
-      if (q && !norm(mode === "part" ? p.name + (k?.d.name ?? "") : number + (k?.order.name ?? ix.order(p.order)?.name ?? "")).includes(q)) continue;
+      if (q && !norm(mode === "part" ? p.name + (k?.d.name ?? "") : number + (k?.order.name ?? ix.order(p.order)?.name ?? "") + " " + (ix.order(p.order)?.offer ?? "")).includes(q)) continue;
       const h = seen.get(key);
-      if (h) h.n += p.n; else seen.set(key, { n: p.n, title: mode === "part" ? no : number || t("noOrder"), sub: mode === "part" ? k?.d.name ?? "" : k?.order.name ?? ix.order(p.order)?.name ?? "" });
+      if (h) h.n += p.n; else seen.set(key, { n: p.n, title: mode === "part" ? no : number || t("noOrder"), sub: mode === "part" ? k?.d.name ?? "" : [(k?.order ?? ix.order(p.order))?.offer, k?.order.name ?? ix.order(p.order)?.name].filter(Boolean).join(" · ") });
     }
     for (const [key, h] of seen) add(key, h.title, h.sub, { s, n: h.n, ...(mode === "part" ? { part: key } : { order: key }) });
   }
-  if (mode === "mat") return [...G.values()].map((g) => ({ ...g, sub: t("sheetsN", { n: g.rows.length }) })).sort((a, b) => { const x = a.rows[0].s, y = b.rows[0].s; return x.mat !== y.mat ? (x.mat < y.mat ? -1 : 1) : x.t - y.t; });
+  if (mode === "mat") return [...G.values()].map((g) => ({ ...g, sub: t("sheetsN", { n: g.rows.length }) })).sort((a, b) => { const x = a.rows[0].s, y = b.rows[0].s, m = steel(x.mat), n = steel(y.mat); return m !== n ? (m < n ? -1 : 1) : x.t - y.t; });
   return mode === "job" || mode === "all" ? [...G.values()] : [...G.values()].sort((a, b) => (a.title < b.title ? -1 : 1));
 }
 export const matText = (s: Sheet) => [s.mat, s.t ? `${num(s.t)} mm` : ""].filter(Boolean).join(" ");

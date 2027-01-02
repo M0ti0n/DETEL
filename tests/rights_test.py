@@ -11,7 +11,7 @@ CALLS = [   # method, path, the least right, a harmless body
     ("GET", "/api/machines", ADMIN, None), ("POST", "/api/machines", ADMIN, {"name": ""}), ("PUT", "/api/machines/{id:long}", ADMIN, {"name": "x"}), ("PUT", "/api/machines/order", ADMIN, {"ids": [-1]}), ("DELETE", "/api/machines/{id:long}", ADMIN, None), ("GET", "/api/folders?path=/tmp", ADMIN, None),
     ("GET", "/api/settings/kos", ADMIN, None), ("PUT", "/api/settings/kos", ADMIN, {"url": "ftp://x"}), ("GET", "/api/settings/gnezdo", ADMIN, None), ("PUT", "/api/settings/gnezdo", ADMIN, {"url": "ftp://x"}), ("GET", "/api/settings/sokol", ADMIN, None), ("PUT", "/api/settings/sokol", ADMIN, {"url": "ftp://x"}), ("POST", "/api/sokol/search", VIEWER, {"q": "x", "kind": ""}), ("GET", "/api/sokol/file", VIEWER, None), ("GET", "/api/sokol/sheets", VIEWER, None), ("GET", "/api/settings/drawings", ADMIN, None), ("PUT", "/api/settings/drawings", ADMIN, {"path": "x"}),
     ("GET", "/api/settings/keys", ADMIN, None), ("POST", "/api/settings/keys", ADMIN, {"name": ""}), ("DELETE", "/api/settings/keys/{id:long}", ADMIN, None), ("GET", "/api/admin/backups", ADMIN, None), ("POST", "/api/admin/backups", ADMIN, {}), ("GET", "/api/admin/backups/{name}", ADMIN, None),
-    ("GET", "/api/v1", NOBODY, None), ("GET", "/api/v1/bad-parts", NOBODY, None), ("GET", "/api/v1/orders/{number}", NOBODY, None), ("POST", "/mcp", NOBODY, {}),
+    ("GET", "/api/v1", NOBODY, None), ("GET", "/api/v1/bad-parts", NOBODY, None), ("GET", "/api/v1/bending", NOBODY, None), ("GET", "/api/v1/orders/{number}", NOBODY, None), ("POST", "/mcp", NOBODY, {}),
 ]
 KEYED = lambda p: p == "/mcp" or p.startswith("/api/v1")
 real = lambda p, id=-1: re.sub(r"\{\w+(:\w+)?\}", str(id), p)

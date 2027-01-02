@@ -52,7 +52,7 @@ export function DrawingView({ order, no, list, go, flat, setFlat, menu, back, bu
       <header id="head">{menu}
         {back && <button className="btn" data-a="back" aria-label={t("backToSheet")} onClick={back}><Icon n="back" /><span>{t("backToSheet")}</span></button>}
         <button className="btn sq" aria-label={t("prevDrawing")} disabled={i <= 0} onClick={() => step(-1)}><Icon n="back" /></button>
-        <div className="t"><h2>{no} {hit?.d.name}</h2><p className="sm">{sub ?? [order.number, hit?.sk, hit && pcs(hit.d.qty), p && (p.got >= p.all ? t("allCutS") : t("cutSoFar", { a: p.got, b: p.all }))].filter(Boolean).join(" · ")}</p></div>
+        <div className="t"><h2>{no} {hit?.d.name}</h2><p className="sm">{sub ?? [order.number, order.offer, hit?.sk, hit && pcs(hit.d.qty), p && (p.got >= p.all ? t("allCutS") : t("cutSoFar", { a: p.got, b: p.all }))].filter(Boolean).join(" · ")}</p></div>
         {many > 1 && i >= 0 && <span className="sm">{i + 1} / {many}</span>}
         <button className="btn sq" data-a="next" aria-label={t("nextDrawing")} disabled={nav ? i >= many - 1 : i < 0 || i >= many - 1} onClick={() => step(1)}><Icon n="go" /></button>
         <span className="gap" />

@@ -4,6 +4,7 @@ import { errorText, useDetel, type Choice } from "./ctx";
 import { device, inApp, setDevice } from "./device";
 import { ncOf, tableOf, type Placed, type Table } from "./draw/nest";
 import type { Cut as NcCut } from "./draw/nc";
+import { pickText } from "./Mat";
 import { Icon } from "./icons";
 import { clockOf, colorOf, count, keyOf, label, matText, num, partName, pcs, queue, scrapOf, span, when } from "./logic";
 import { Report } from "./Report";
@@ -70,9 +71,10 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
     return () => clearTimeout(h);
   }, [play, step, n, move, fine]);   // eslint-disable-line
 
+  if (!s && ui.mode === "mat" && pickText(ui)) return <><header id="head">{menu}<div className="t"><h2>{pickText(ui)}</h2></div></header><section id="stage"><div id="no3"><h2>{t("noneLeft")}</h2><p>{t("noneLeftT")}</p><button className="btn main" onClick={() => set({ mat: "", thick: "" })}>{t("everyMade")}</button></div></section></>;
   if (!s) return <><header id="head">{menu}<div className="t"><h2>{t(ui.q ? "noMatch" : "noSheets")}</h2></div></header><section id="stage"><p className="empty">{t(ui.q ? "noMatchHint" : "noSheetsHint")}</p></section></>;
 
-  const name = label(s.file), known = (p: { name: string; order: string | null }) => ix.find(p.name, p.order), numberOf = (p: { name: string; order: string | null }) => p.order ?? known(p)?.order.number ?? null;
+  const name = label(s.file), known = (p: { name: string; order: string | null }) => ix.find(p.name, p.order), numberOf = (p: { name: string; order: string | null }) => ix.number(p.order) ?? known(p)?.order.number ?? null;
   const isPick = (x: string) => ui.pick !== null && partName(x).no === ui.pick;
   const cut = async () => {
     if (lock) return;
@@ -207,10 +209,10 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
       {src === "nest" && draws.length > 0 && <div id="strip">{draws.map(([no, l]) => { const x = known(l[0]), o = numberOf(l[0]), b = scrapOf(d.s.scrap, s, no); return (
         <button key={no} className="pc" aria-pressed={ui.pick === no} onClick={() => set({ pick: ui.pick === no ? null : no })}><i style={{ background: colorOf(o) }} /><b>{no} {x?.d.name}</b><span>{[pcs(count(l)), o ?? t("noOrder"), b ? t("badN", { n: b }) : ""].filter(Boolean).join(" · ")}</span></button>); })}</div>}
       <footer id="foot">
-        {src === "nc" && nc ? <><p><b>{fine ? t("cutsN", { a: step, b: n }) : t("partsN", { a: nc.parts.filter((x) => x.last < step).length, b: nc.parts.length })}</b><br /><span className="sm">{picked ? (kn ? `${kn.d.no} ${kn.d.name}, ${kn.order.number}${kn.sklop ? `, ${kn.sklop}` : ""}` : t("notInKos", { n: ui.pick })) : c ? t("nextCut", { w: [partName(c.part?.name || c.place?.name || "").no, (fine || c.kind === "rest" || !(c.part?.name || c.place?.name)) && t(c.what === "hole" ? "c.hole" : c.what === "outline" ? "c.outline" : c.kind === "mark" ? "c.mark" : c.kind === "rest" ? "c.rest" : "c.cut")].filter(Boolean).join(", "), a: where(c) }) : t("allCut")}</span></p>
+        {src === "nc" && nc ? <><p><b>{fine ? t("cutsN", { a: step, b: n }) : t("partsN", { a: nc.parts.filter((x) => x.last < step).length, b: nc.parts.length })}</b><br /><span className="sm">{picked ? (kn ? `${kn.d.no} ${kn.d.name}, ${kn.order.number}${kn.order.offer && ` · ${kn.order.offer}`}${kn.sklop ? `, ${kn.sklop}` : ""}` : t("notInKos", { n: ui.pick })) : c ? t("nextCut", { w: [partName(c.part?.name || c.place?.name || "").no, (fine || c.kind === "rest" || !(c.part?.name || c.place?.name)) && t(c.what === "hole" ? "c.hole" : c.what === "outline" ? "c.outline" : c.kind === "mark" ? "c.mark" : c.kind === "rest" ? "c.rest" : "c.cut")].filter(Boolean).join(", "), a: where(c) }) : t("allCut")}</span></p>
           {may && s.state !== "cut" && (step > 0 && step < n && step !== s.step ? <button className="btn main" onClick={() => void act("sheet.part", { machine: s.m, file: s.file, step, steps: n }, t("partSaved", { s: name, a: step, b: n }))}>{t("savePart")}</button>
             : s.step !== null && <button className="btn" onClick={() => { void act("sheet.part", { machine: s.m, file: s.file, step: 0, steps: n || 1 }, t("partCleared", { s: name })); setSteps((x) => ({ ...x, [k]: 0 })); }}>{t("clearPart")}</button>)}</>
-          : <p className="sm">{src === "rep" ? t("repHint") : picked ? (kn ? `${kn.d.no} ${kn.d.name}, ${kn.order.number}${kn.sklop ? `, ${kn.sklop}` : ""}` : t("notInKos", { n: ui.pick })) : s.state === "cut" ? t("cutBy", { n: s.by, d: when(s.when!) }) : s.state === "run" ? [t("runsSince", { n: s.by, d: when(s.runAt!), t: span(clockOf(s).done) }), (clockOf(s).left ?? 0) > 0 && t("runsLeft", { t: span(clockOf(s).left!) })].filter(Boolean).join(" ") : s.by ? t("lastBy", { n: s.by, d: when(s.when!) }) : t("tapPart")}</p>}
+          : <p className="sm">{src === "rep" ? t("repHint") : picked ? (kn ? `${kn.d.no} ${kn.d.name}, ${kn.order.number}${kn.order.offer && ` · ${kn.order.offer}`}${kn.sklop ? `, ${kn.sklop}` : ""}` : t("notInKos", { n: ui.pick })) : s.state === "cut" ? t("cutBy", { n: s.by, d: when(s.when!) }) : s.state === "run" ? [t("runsSince", { n: s.by, d: when(s.runAt!), t: span(clockOf(s).done) }), (clockOf(s).left ?? 0) > 0 && t("runsLeft", { t: span(clockOf(s).left!) })].filter(Boolean).join(" ") : s.by ? t("lastBy", { n: s.by, d: when(s.when!) }) : t("tapPart")}</p>}
         {src !== "rep" && kn && <button className="btn" onClick={() => see(ui.pick!)}><Icon n="draw" />{t("openDrawing")}</button>}
       </footer>
     </>

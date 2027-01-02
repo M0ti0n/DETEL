@@ -196,7 +196,10 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
   const put = (d: MarkData) => { const id = next.current--; setOwn((x) => [...x, { ...d, id, page }]); return id; };
   const change = (id: number, f: (m: Mark) => MarkData | null) => setOwn((x) => x.map((m) => { const n = m.id === id ? f(m) : null; return n ? { ...n, id, page: m.page } : m; }));
   const reset = () => { setPicks([]); setHit(null); setLens(null); };
+  const putNote = (f: { at: Pt; id?: number }) => { const x = text.trim(); if (!x) return; if (f.id) change(f.id, (m) => (m.t === "note" ? { ...m, text: x } : null)); else put({ t: "note", at: f.at, to: add(f.at, { x: 60 / v!.s, y: 50 / v!.s }), text: x }); };
   const choose = (x: Tool) => {
+    // another tool while a question is open: a note that was typed is kept, an empty one and a scale are not
+    if (form) { if (form.kind === "note") putNote(form); setForm(null); }
     reset(); setSel(null); setMsg(""); gone.current = []; sure.current = null;
     const scaled = sheet && (sheet.scale !== null || sheet.views.some((w) => w.k !== null || w.how === "distorted") || marks.some((m) => m.t === "scale"));
     if ((x === "dim" || x === "lin" || x === "round" || x === "arc") && !scaled) { setTool("scale"); say("scaleFirst"); return; }
@@ -497,7 +500,7 @@ export function Viewer({ ord, files, name, setName, busy, swipe, extra, pos }: {
       {form && <form className="ask" onSubmit={(e) => {
         e.preventDefault();
         if (form.kind === "scale") { const n = sizeOf(text); if (n) setScale(n); else setWrong(true); }
-        else if (form.kind === "note" && text.trim()) { const x = text.trim(); if (form.id) change(form.id, (m) => (m.t === "note" ? { ...m, text: x } : null)); else setSel(put({ t: "note", at: form.at, to: add(form.at, { x: 60 / v!.s, y: 50 / v!.s }), text: x })); setForm(null); reset(); choose("hand"); }
+        else if (form.kind === "note" && text.trim()) choose("hand");
       }}>
         <><label>{t(form.kind === "scale" ? "realSize" : "t.note")}<input autoFocus inputMode={form.kind === "scale" ? "decimal" : "text"} maxLength={form.kind === "scale" ? 12 : 200} value={text} aria-invalid={form.kind === "scale" && wrong} onChange={(e) => { setText(e.target.value); setWrong(false); }} />{form.kind === "scale" && wrong && <small className="bad" role="alert">{t("realSizeBad")}</small>}</label>
             <div className="row"><button className="btn main">{t("ok")}</button><button type="button" className="btn" onClick={() => { setForm(null); reset(); }}>{t("cancel")}</button></div></>

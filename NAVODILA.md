@@ -23,7 +23,8 @@ Seznam ob gumbih skriješ in spet pokažeš z gumbom levo zgoraj ob naslovu. Na 
 
 * **Čaka**, **Izrezano**, **Slabi:** kaj je še za razrez, kaj je potrjeno in kateri kosi so prijavljeni za ponovni razrez.
 * **Naloga**, **Del**, **Naročilo**, **Material:** po čem je seznam urejen in po čem iščeš. Iskanje gleda čakajoče in izrezane table. Če iskanega ni, DETEL ponudi, kje drugje je.
-* Pod **Material** sta dva menija: v enem izbereš material, v drugem debelino. Nastavi enega ali oba. Po potrjeni tabli se odpre naslednja iz istega izbora.
+* Če je bilo naročilo najprej **ponudba**, šteje zanj tudi vse, kar je bilo zgnezdeno in izrezano pod številko ponudbe. Ta piše zraven številke naročila; iščeš lahko po obeh.
+* Pod **Material** sta dva menija: v enem izbereš material, v drugem debelino. Nastavi enega ali oba. Po potrjeni tabli se odpre naslednja iz istega izbora. Ko v izboru ni nobene več, DETEL to pove in ne odpre table iz drugega materiala. S355JR je pod S355, natančno ime piše pri tabli.
 * Nov program v mapi stroja se pokaže sam, običajno v nekaj sekundah.
 
 ### Tabla

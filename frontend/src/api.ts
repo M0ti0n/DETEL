@@ -23,7 +23,8 @@ export interface Plate {
 export interface State { machines: Machine[]; sheets: Sheet[]; queue: { m: number; job: string; sort: number }[]; scrap: Scrap[]; orders: string; now: string; kos: boolean; drawings: boolean; sokol: boolean }
 export interface Drawing { no: string; name: string; qty: number; parent: string; sheet: boolean }
 /** sklopi null: not read from KOS yet */
-export interface Order { id: number; number: string; name: string; customer: string; url: string; sklopi: { name: string; drawings: Drawing[] }[] | null }
+/** offer: the number it had while it was an offer, or nothing */
+export interface Order { id: number; number: string; offer: string; name: string; customer: string; url: string; sklopi: { name: string; drawings: Drawing[] }[] | null }
 export interface Layout { w: number; h: number; parts: Record<string, { name: string; order: string; w: number; h: number; area: number; path: string }>; at: { id: string; x: number; y: number; a: number; m: boolean }[] }
 export interface Program { text: string; nest: Layout | null }
 export interface Ev { id: number; at: string; by: string; act: string; machine: string | null; args: Record<string, unknown>; undone: boolean; undoable: boolean }

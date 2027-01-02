@@ -1,5 +1,16 @@
 # Changes
 
+## Next build
+
+- **An order that began as an offer in KOS.** What was nested, cut and bent under the number of the offer now belongs to the order: in the lists, at the press brake, in the folder with the
+  drawings and for AI agents. Before, the order showed nothing cut. The search finds it by both numbers, and the number of the
+  offer is shown beside that of the order. Other apps and AI agents get it as `offer_no`. A name behind the number of GNEZDO's project (*N26-0901 STROJ*) no longer matters, for orders too. Needs KOS 2.25 or newer
+- **The chosen material stays.** When the last sheet of it is cut, DETEL says that there are none left. Before, it went back to all materials and opened a sheet of another one
+- On the laser and the plasma S355JR is now among S355, as at the press brake; beside the sheet it says exactly what it is
+- **Another tool can be chosen while a note or the scale is asked for.** Before, it looked chosen but did nothing until *Prekliči*. A note that was already typed is kept
+- On a phone the message with *Razveljavi* is on the top bar, where it covers no button. On larger screens it is there while a small window (note, scale, *Lovljenje*) is open over the drawing
+- SOVA can read what is bent (`GET /api/v1/bending`, the same key)
+
 ## DETEL 0.3.8 · 2027-01-02
 
 - **Measuring: more views with a piece left out are recognized.** An Inventor view drawn with a break is now known by its break marks too, not only by a dimension that says

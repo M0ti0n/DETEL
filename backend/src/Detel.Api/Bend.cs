@@ -34,6 +34,8 @@ public static partial class Bend
         public string? By { get; set; }
         public DateTime? At { get; set; }
         public List<string> Sheets { get; } = [];
+        /// <summary>Other keys than the order's own that some of Bent is kept under.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public string[] Old { get; set; } = [];
         /// <summary>The position as people write it: "1" in a bill of materials is P1 on a sheet.</summary>
         public string Position => Pos.Length > 0 && char.IsAsciiDigit(Pos[0]) ? "P" + Pos : Pos;
         [System.Text.Json.Serialization.JsonIgnore] public string Title => $"{No} {Position}".Trim();
@@ -71,9 +73,10 @@ public static partial class Bend
     public sealed record KosPlate(string Pos, string Name, double T, string Mat, decimal N, double L, double W);
     public sealed record KosDrawing(string No, string Name, decimal Qty, string Parent, bool Sheet, List<KosPlate>? Plates);
     public sealed record KosSklop(string Name, List<KosDrawing> Drawings);
-    public sealed record Ord(long Id, string Number, string Name, List<KosSklop> Sklopi) { public string Key { get; } = OrderKey(Number); }
-    public static Task<List<Ord>> Orders(NpgsqlConnection c) => c.Rows("SELECT id, number, name, data::text FROM ord WHERE data IS NOT NULL AND place < $1 ORDER BY place, id DESC",
-        r => new Ord(r.GetInt64(0), r.GetString(1), r.GetString(2), JsonSerializer.Deserialize<List<KosSklop>>(r.GetString(3), JsonSerializerOptions.Web)!), Kos.Gone);
+    /// <summary>Offer: the number it had while it was an offer, or nothing.</summary>
+    public sealed record Ord(long Id, string Number, string Offer, string Name, List<KosSklop> Sklopi) { public string Key { get; } = OrderKey(Number); public string OfferKey { get; } = OrderKey(Offer); }
+    public static Task<List<Ord>> Orders(NpgsqlConnection c) => c.Rows("SELECT id, number, offer_no, name, data::text FROM ord WHERE data IS NOT NULL AND place < $1 ORDER BY place, id DESC",
+        r => new Ord(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), JsonSerializer.Deserialize<List<KosSklop>>(r.GetString(4), JsonSerializerOptions.Web)!), Kos.Gone);
 
     /// <summary>Which drawing of which order a part belongs to: of its own order when that is known, otherwise of the newest order that has it.</summary>
     public sealed class Index
@@ -87,8 +90,13 @@ public static partial class Bend
                 _by[o.Key] = o;
                 foreach (var s in o.Sklopi) foreach (var d in s.Drawings) { var k = Norm(d.No); if (_of.TryGetValue(k, out var l)) l.Add((o, s, d)); else _of[k] = [(o, s, d)]; }
             }
+            foreach (var o in orders) if (o.OfferKey.Length > 0) _by.TryAdd(o.OfferKey, o);   // a number of an order goes before that of an offer
         }
-        public Ord? Order(string? number) => number is null ? null : _by.GetValueOrDefault(OrderKey(number));
+        /// <summary>The order with this number, or the one that began as the offer with this number. A project in GNEZDO can have a name behind the number: "P-2027-01-02_1 ELEVATOR".</summary>
+        public Ord? Order(string? number) => number is null ? null : _by.GetValueOrDefault(OrderKey(number)) ?? (First(number) is { Length: > 0 } f ? _by.GetValueOrDefault(OrderKey(f)) : null);
+        private static string First(string s) => s.Trim().Split((char[])[' ', '\t'], 2) is [var f, _] ? f : "";
+        public string Key(string number) => Order(number)?.Key ?? OrderKey(number);
+        public string? Number(string? number) => Order(number)?.Number ?? number;
         private List<(Ord O, KosSklop S, KosDrawing D)>? All(string name)
         {
             var no = Norm(PartName(name).No);
@@ -113,7 +121,19 @@ public static partial class Bend
     {
         var orders = known ?? await Orders(c);
         var ix = new Index(orders);
-        var bent = (await c.Rows("SELECT ord, no, pos, n, user_name, at FROM bent", r => (Key: Key(r.GetString(0), r.GetString(1), r.GetString(2)), N: r.GetInt32(3), By: r.GetString(4), At: r.GetDateTime(5)))).ToDictionary(x => x.Key);
+        // what was bent while the order was still an offer is kept under the offer's number; what was bent when GNEZDO's project had a name behind the number, with that name
+        var keys = orders.Where(o => o.OfferKey.Length > 0 && ix.Order(o.Offer) == o).Select(o => (Is: o.OfferKey, o.Key)).Concat(orders.Select(o => (Is: o.Key, o.Key))).DistinctBy(x => x.Is).ToDictionary(x => x.Is, x => x.Key);
+        var seen = new Dictionary<string, string>();
+        var bent = (await c.Rows("SELECT ord, no, pos, n, user_name, at FROM bent", r => (Ord: r.GetString(0), Plate: r.GetString(1) + "/" + r.GetString(2), N: r.GetInt32(3), By: r.GetString(4), At: r.GetDateTime(5))))
+            .GroupBy(x => Now(x.Ord) + "/" + x.Plate).ToDictionary(g => g.Key, g => (N: g.Sum(x => x.N), g.MaxBy(x => x.At).By, At: g.Max(x => x.At), Old: g.Select(x => x.Ord).Where(o => Now(o) != o).ToArray()));
+        string Now(string ord)
+        {
+            if (keys.TryGetValue(ord, out var k)) return k;
+            if (seen.TryGetValue(ord, out k)) return k;
+            // "N|26|901|ELEVATOR", but not "N|26|901|2"
+            for (var at = ord.LastIndexOf('|'); at > 0 && k is null; at = ord.LastIndexOf('|', at - 1)) if (!char.IsAsciiDigit(ord[at + 1])) keys.TryGetValue(ord[..at], out k);
+            return seen[ord] = k ?? ord;
+        }
         var flat = (await c.Rows("SELECT no, pos FROM flat", r => (r.GetString(0), r.GetString(1)))).ToHashSet();
 
         // ---- what is on the sheets ----
@@ -123,9 +143,9 @@ public static partial class Bend
         {
             var (no, pos) = PartName(part);
             var k = ix.Find(part, order);
-            string ok = k?.O.Key ?? OrderKey(order ?? ""), nk = Norm(k?.D.No ?? no), key = Key(ok, nk, Pos(pos));
+            string ok = k?.O.Key ?? ix.Key(order ?? ""), nk = Norm(k?.D.No ?? no), key = Key(ok, nk, Pos(pos));
             if (got.TryGetValue(key, out var g)) return g;
-            g = got[key] = new Got { Order = k?.O.Number ?? order ?? "", OrdKey = ok, No = k?.D.No ?? no, NoKey = nk, Pos = Pos(pos), RawPos = pos, Ord = k?.O.Id, Name = k?.D.Name ?? "", Sklop = k?.S.Name ?? "" };
+            g = got[key] = new Got { Order = k?.O.Number ?? ix.Number(order) ?? "", OrdKey = ok, No = k?.D.No ?? no, NoKey = nk, Pos = Pos(pos), RawPos = pos, Ord = k?.O.Id, Name = k?.D.Name ?? "", Sklop = k?.S.Name ?? "" };
             if (byDrawing.TryGetValue(ok + "/" + nk, out var l)) l.Add(g); else byDrawing[ok + "/" + nk] = [g];
             return g;
         }
@@ -149,7 +169,7 @@ public static partial class Bend
         var res = new List<Plate>();
         var of = new Dictionary<string, Plate>();
         var used = new HashSet<Got>();
-        Plate Add(Plate p, string no) { of[p.Key] = p; res.Add(p); p.Flat = flat.Contains((no, Pos(p.Pos))); if (bent.TryGetValue(p.Key, out var b)) { p.Bent = b.N; p.By = b.By; p.At = b.At; } return p; }
+        Plate Add(Plate p, string no) { of[p.Key] = p; res.Add(p); p.Flat = flat.Contains((no, Pos(p.Pos))); if (bent.TryGetValue(p.Key, out var b)) { p.Bent = b.N; p.By = b.By; p.At = b.At; p.Old = b.Old; } return p; }
         // what is cut counts: the plate in the operator's hands has the thickness of the sheet, whatever the bill of materials says
         void Take(Plate p, Got g) { used.Add(g); p.Cut += g.Cut; if (g.T > 0 && (p.T == 0 || g.Cut > 0)) p.T = g.T; if (g.Mat.Length > 0 && (p.Mat.Length == 0 || g.Cut > 0)) p.Mat = Material(g.Mat); p.Sheets.AddRange(g.Sheets); }
         Plate Own(Got g) { var p = Add(new Plate { Key = Key(g.OrdKey, g.NoKey, g.Pos), Order = g.Order, Ord = g.Ord, No = g.No, Name = g.Name, Sklop = g.Sklop, Pos = g.RawPos, All = g.All }, g.NoKey); Take(p, g); return p; }
@@ -175,9 +195,10 @@ public static partial class Bend
     private static string Key(string ord, string no, string pos) => $"{ord}/{no}/{pos}";
 
     // ---- acts ----------------------------------------------------------------------------------------------------
-    private static async Task Put(NpgsqlConnection c, string key, int n, string by)
+    private static async Task Put(NpgsqlConnection c, Plate p, int n, string by)
     {
-        var k = key.Split('/', 3);
+        var k = p.Key.Split('/', 3);
+        foreach (var old in p.Old) await c.Exec("DELETE FROM bent WHERE ord = $1 AND no = $2 AND pos = $3", old, k[1], k[2]);
         if (n == 0) await c.Exec("DELETE FROM bent WHERE ord = $1 AND no = $2 AND pos = $3", k[0], k[1], k[2]);
         else if (await c.Exec("UPDATE bent SET n = $4, user_name = $5, at = now() WHERE ord = $1 AND no = $2 AND pos = $3", k[0], k[1], k[2], n, by) == 0)
             await c.Exec("INSERT INTO bent (ord, no, pos, n, user_name) VALUES ($1, $2, $3, $4, $5)", k[0], k[1], k[2], n, by);
@@ -206,7 +227,7 @@ public static partial class Bend
             // the number the tablet has seen: two tablets must not count the same pieces twice
             if (plate.Bent != was) throw new Refused("isBent", new { part = plate.Title });
             if (n > Math.Max(plate.All, plate.Cut)) throw new Refused("badRequest");
-            await Put(c, plate.Key, n, who.Name);
+            await Put(c, plate, n, who.Name);
         }
         var by = items.Sum(i => i.N - i.Seen);
         if (by == 0) throw new Refused("badRequest");
@@ -220,7 +241,7 @@ public static partial class Bend
     public static async Task Lost(NpgsqlConnection c, Work.Who who, List<Plate> before, List<Plate> after, int n)
     {
         var was = before.ToDictionary(x => x.Key);
-        foreach (var p in after.Where(p => p.Bent > p.Cut && was.TryGetValue(p.Key, out var b) && b.Cut > p.Cut)) await Put(c, p.Key, Math.Max(p.Cut, p.Bent - n), who.Name);
+        foreach (var p in after.Where(p => p.Bent > p.Cut && was.TryGetValue(p.Key, out var b) && b.Cut > p.Cut)) await Put(c, p, Math.Max(p.Cut, p.Bent - n), who.Name);
     }
 
     public static void MapBend(WebApplication app) =>

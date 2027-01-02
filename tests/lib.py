@@ -113,13 +113,13 @@ class Kos(_Http):
         if t == "get_order": r = s.orders.get(a["id"])
         elif t == "get_artikel": r = s.articles.get(a["id"])
         else:
-            l = [o for o in s.orders.values() if all(w in f"{o['number']} {o['name']} {o['customer']}".lower() for w in a.get("query", "").lower().split())]
-            r = {"found": len(l), "orders": [{**{k: o[k] for k in ("id", "number", "name", "customer", "status", "updated", "url")}, "lines": len(o["lines"])} for o in l[a.get("offset", 0):][:a.get("limit", 50)]]}
+            l = [o for o in s.orders.values() if o["number"] and all(w in f"{o['number']} {o['name']} {o['customer']}".lower() for w in a.get("query", "").lower().split())]
+            r = {"found": len(l), "orders": [{**{k: o[k] for k in ("id", "number", *(["offer_no"] if o["offer_no"] else []), "name", "customer", "status", "updated", "url")}, "lines": len(o["lines"])} for o in l[a.get("offset", 0):][:a.get("limit", 50)]]}
         res = {"isError": True, "content": [{"type": "text", "text": "Ni najdeno"}]} if r is None else {"content": [{"type": "text", "text": json.dumps(r)}], "isError": False}
         return 200, {"jsonrpc": "2.0", "id": b.get("id", 1), "result": res}
     def art(s, id, no, name="DEL", lines=()): s.articles[id] = {"id": id, "drawing_no": no, "name": name, "url": f"http://kos/#/artikel/{id}", "lines": list(lines)}; return id
-    def order(s, id, number, name="NAROČILO", lines=(), sklopi=(), customer="KUPEC", updated="2026-12-01 08:00"):
-        s.orders[id] = {"id": id, "number": number, "name": name, "customer": customer, "status": "potrjeno", "sklopi": list(sklopi), "updated": updated, "url": f"http://kos/#/narocilo/{id}", "lines": list(lines)}; return id
+    def order(s, id, number, name="NAROČILO", lines=(), sklopi=(), customer="KUPEC", updated="2026-12-01 08:00", offer=""):
+        s.orders[id] = {"id": id, "number": number, "offer_no": offer, "name": name, "customer": customer, "status": "potrjeno", "sklopi": list(sklopi), "updated": updated, "url": f"http://kos/#/narocilo/{id}", "lines": list(lines)}; return id
     def line(s, id, qty=1, sklop=None): a = s.articles[id]; return {"pos": "1", "drawing_no": a["drawing_no"], "name": a["name"], "artikel_id": id, "qty": float(qty), **({"sklop": sklop} if sklop else {})}
     def samples(s):
         """the orders of orders.py, which the sample programs and drawings belong to"""

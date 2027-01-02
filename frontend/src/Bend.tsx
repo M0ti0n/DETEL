@@ -4,7 +4,7 @@ import { useDetel } from "./ctx";
 import { device } from "./device";
 import { Icon } from "./icons";
 import { norm, num, pcs, when } from "./logic";
-import { byMade, madeKey, MatPick, picked, thickText } from "./Mat";
+import { byMade, madeKey, MatPick, NoneOf, picked, thickText } from "./Mat";
 import type { Ui } from "./main";
 
 export type BendTab = "ready" | "all" | "done";
@@ -39,7 +39,7 @@ export function foundPlates(l: Plate[], ui: Ui): Plate[] {
 /** Those of the chosen material and thickness, in groups of one thickness, or of one material and thickness. */
 export function shownPlates(l: Plate[], ui: Ui): Group[] {
   const G = new Map<string, Group>(), mat = ui.sort === "mat";
-  for (const p of picked(foundPlates(l, ui), ui).list) {
+  for (const p of picked(foundPlates(l, ui), ui)) {
     const key = mat ? madeKey(p) : String(p.t), g = G.get(key);
     if (g) g.list.push(p); else G.set(key, { key, title: mat ? `${p.mat || "?"}, ${thickText(p.t)}` : thickText(p.t), list: [p] });
   }
@@ -79,7 +79,8 @@ export function BendList({ m, plates, ui, set, openPlate }: { m: Machine; plates
                 <em className={`pill${p.bent >= p.all ? " cut" : ""}`}>{p.flat ? t("st.flat") : ui.bt === "ready" ? pcs(p.ready) : p.bent > 0 ? (p.bent >= p.all ? t("st.bent") : t("bentSoFar", { a: p.bent, b: p.all })) : p.cut >= p.all ? t("st.cut") : p.cut > 0 ? `${p.cut} / ${p.all}` : t("st.notCut")}</em></button>
             </div>); })}</div>); })}
       {left <= 0 && <button className="btn chk" onClick={() => setMost(most + 200)}>{t("showAll")}</button>}
-      {!G.length && <p className="empty">{t(ui.q ? "noMatch" : !s.kos && !plates.length ? "kosNotYet" : `noBend.${ui.bt}`)}</p>}
+      {!G.length && every.length > 0 && <NoneOf ui={ui} set={set} />}
+      {!every.length && <p className="empty">{t(ui.q ? "noMatch" : !s.kos && !plates.length ? "kosNotYet" : `noBend.${ui.bt}`)}</p>}
       {chosen.length > 0 && <div className="bar"><button className={`btn ${done ? "" : "go"}`} disabled={!sum} onClick={() => void confirm()}><Icon n={done ? "back" : "ok"} />{t(done ? "bentBack" : "bentN", { n: pcs(sum) })}</button><button className="btn sq" aria-label={t("more")} onClick={more}><Icon n="more" /></button></div>}
     </>
   );
