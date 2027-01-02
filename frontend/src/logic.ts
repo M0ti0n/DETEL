@@ -83,15 +83,20 @@ export function pieces(s: State, no: string): { all: number; got: number } | nul
   for (const r of s.scrap) if (norm(partName(r.name).no) === k && s.sheets.some((x) => x.m === r.m && x.file === r.file && x.done > 0)) got -= r.n;
   return any ? { all, got: Math.max(0, got) } : null;
 }
-export type Mode = "all" | "job" | "part" | "order";
+export type Mode = "all" | "job" | "part" | "order" | "mat";
 export interface Row { s: Sheet; part?: string; order?: string; n?: number }
 export interface Group { key: string; title: string; sub: string; rows: Row[] }
-/** The list of a cutting machine: its sheets grouped by job, by part or by order; only what answers the search. */
+/** The list of a cutting machine: its sheets grouped by job, by part, by order or by what they are made of; only what answers the search. */
 export function groups(x: { s: State; ix: Index; m: number; mode: Mode; q: string; list: Sheet[] }): Group[] {
   const { ix, mode, list } = x, q = norm(x.q), G = new Map<string, Group>();
   const add = (key: string, title: string, sub: string, r: Row) => { const g = G.get(key); if (g) g.rows.push(r); else G.set(key, { key, title, sub, rows: [r] }); };
   for (const s of list) {
     if (mode === "job" || mode === "all") { if (!q || norm(s.job).includes(q) || norm(label(s.file)).startsWith(q) || fold(s.file).includes(fold(x.q.trim()))) add(s.job, t("jobN", { n: s.job }), matText(s), { s }); continue; }
+    if (mode === "mat") {
+      const k = `${num(s.t)}`, raw = x.q.trim().toLowerCase().replace(".", ",").replace(/\s*mm$/, "");   // 1,5 is not 15
+      if (!q || norm(s.mat).includes(q) || raw === k || (s.mat && norm(s.mat + k + "mm").startsWith(q) && q.length > norm(s.mat).length)) add(`${s.mat || "?"}|${s.t || 0}`, `${s.mat || "?"}, ${s.t > 0 ? `${k} mm` : "? mm"}`, "", { s });
+      continue;
+    }
     const seen = new Map<string, { n: number; title: string; sub: string }>();
     for (const p of s.parts) {
       const k = ix.find(p.name, p.order), number = p.order ?? k?.order.number ?? "", no = partName(p.name).no;
@@ -102,6 +107,7 @@ export function groups(x: { s: State; ix: Index; m: number; mode: Mode; q: strin
     }
     for (const [key, h] of seen) add(key, h.title, h.sub, { s, n: h.n, ...(mode === "part" ? { part: key } : { order: key }) });
   }
+  if (mode === "mat") return [...G.values()].map((g) => ({ ...g, sub: t("sheetsN", { n: g.rows.length }) })).sort((a, b) => { const x = a.rows[0].s, y = b.rows[0].s; return x.mat !== y.mat ? (x.mat < y.mat ? -1 : 1) : x.t - y.t; });
   return mode === "job" || mode === "all" ? [...G.values()] : [...G.values()].sort((a, b) => (a.title < b.title ? -1 : 1));
 }
 export const matText = (s: Sheet) => [s.mat, s.t ? `${num(s.t)} mm` : ""].filter(Boolean).join(" ");

@@ -22,7 +22,8 @@ Seznam ob gumbih skriješ in spet pokažeš z gumbom levo zgoraj ob naslovu. Na 
 ### Seznam
 
 * **Čaka**, **Izrezano**, **Slabi:** kaj je še za razrez, kaj je potrjeno in kateri kosi so prijavljeni za ponovni razrez.
-* **Naloga**, **Del**, **Naročilo:** po čem je seznam urejen in po čem iščeš. Iskanje gleda čakajoče in izrezane table. Če iskanega ni, DETEL ponudi, kje drugje je.
+* **Naloga**, **Del**, **Naročilo**, **Material:** po čem je seznam urejen in po čem iščeš. Iskanje gleda čakajoče in izrezane table. Če iskanega ni, DETEL ponudi, kje drugje je.
+* Pod **Material** sta dva menija: v enem izbereš material, v drugem debelino. Nastavi enega ali oba. Po potrjeni tabli se odpre naslednja iz istega izbora.
 * Nov program v mapi stroja se pokaže sam, običajno v nekaj sekundah.
 
 ### Tabla
@@ -84,7 +85,7 @@ Oznaka ob risbi (na primer 4 / 7) pove, koliko kosov te risbe je že izrezanih o
 
 **Po debelini, iz vseh naročil skupaj:**
 
-1. Nad seznamom izberi **Debelina** (ali **Material**). **Za krivljenje** kaže vse, kar je izrezano in še ni upognjeno.
+1. Nad seznamom izberi **Debelina** (ali **Material**). **Za krivljenje** kaže vse, kar je izrezano in še ni upognjeno. V menijih pod tem lahko izbereš samo en material, samo eno debelino ali oboje.
 2. Odkljukaj pozicije ali pritisni **Izberi vse** pri debelini. Dotik vrstice odpre risbo, puščici ob naslovu gresta po tem seznamu.
 3. Pritisni **Upognjeno** pod seznamom.
 

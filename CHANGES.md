@@ -7,6 +7,8 @@
 - A tablet that confirms only on its own machine says so (*Ta tablica potrjuje samo na stroju …*) instead of *Samo ogled*, which looked as if the person had no rights. The two choices in
   *Ta naprava → Potrjevanje dela* are clearer too
 - The list shows beside a sheet when it also has a turned program (*↻ 90°*); yellow when that one was made from an older program
+- **The sheets of a machine by material.** Beside *Naloga*, *Del* and *Naročilo* there is now *Material*: the list is grouped by material and thickness, and two menus show only one
+  material, only one thickness, or both. The press brake has the same two menus instead of one long list of all combinations. A search for 1,5 no longer finds 15 mm
 
 ## DETEL 0.3.7 · 2026-12-29
 

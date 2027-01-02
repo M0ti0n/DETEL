@@ -27,9 +27,9 @@ export interface Ui {
   /** press brake: the order, the drawing, only those with plates, which sklopi are open; flat: the drawing, not the 3D model */
   ord: number | null; no: string; plate: boolean; open: Record<string, boolean>; flat: boolean;
   /** press brake over all orders: by order, by thickness or by material; which of them, one group only, the ticked plates, the opened plate */
-  sort: "order" | "t" | "mat"; bt: BendTab; only: string; sel: string[]; key: string;
+  sort: "order" | "t" | "mat"; bt: BendTab; mat: string; thick: string; sel: string[]; key: string;
 }
-const START: Ui = { q: "", mode: "job", tab: "wait", file: "", src: "nc", pick: null, glow: null, see: null, ord: null, no: "", plate: false, open: {}, flat: true, sort: "order", bt: "ready", only: "", sel: [], key: "" };
+const START: Ui = { q: "", mode: "job", tab: "wait", file: "", src: "nc", pick: null, glow: null, see: null, ord: null, no: "", plate: false, open: {}, flat: true, sort: "order", bt: "ready", mat: "", thick: "", sel: [], key: "" };
 
 function Root() {
   const [auth, setAuth] = useState<AuthState | null>(null), [lost, setLost] = useState(false);
@@ -150,7 +150,7 @@ function Work({ orders, version, reloadUser, lost, busy }: { orders: Order[]; ve
   const list = useMemo(() => (bend ? shownDrawings(orders, ui).flatMap((g) => g.list.map((d) => ({ o: g.order, no: d.no }))) : []), [bend, orders, ui.q, ui.mode, ui.ord, ui.plate]);   // eslint-disable-line
   const mine = order ? list.filter((x) => x.o.id === order.id).map((x) => x.no) : [], no = bend && order ? (ui.no && drawingOf(order, ui.no)) || mine[0] : undefined;
   // over all orders, by thickness or material: the arrows go through the plates as they are listed
-  const plates = usePlates(bend), over = bend && ui.sort !== "order", pl = useMemo(() => (over && plates ? shownPlates(plates, ui).flatMap((g) => g.list).filter((x) => x.ord !== null) : []), [over, plates, ui.q, ui.sort, ui.bt, ui.only]);   // eslint-disable-line
+  const plates = usePlates(bend), over = bend && ui.sort !== "order", pl = useMemo(() => (over && plates ? shownPlates(plates, ui).flatMap((g) => g.list).filter((x) => x.ord !== null) : []), [over, plates, ui.q, ui.sort, ui.bt, ui.mat, ui.thick]);   // eslint-disable-line
   const plate = over ? plates?.find((x) => x.key === ui.key) : undefined, pi = plate ? pl.findIndex((x) => x.key === plate.key) : -1, last = useRef(0);
   if (pi >= 0) last.current = pi;   // a plate that was just confirmed leaves the list: the next one took its place
   const openPlate = (x: Plate | undefined) => { if (x) { set({ ord: x.ord, no: x.no, key: x.key }); setDrawer(false); } };

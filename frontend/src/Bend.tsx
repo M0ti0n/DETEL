@@ -4,6 +4,7 @@ import { useDetel } from "./ctx";
 import { device } from "./device";
 import { Icon } from "./icons";
 import { norm, num, pcs, when } from "./logic";
+import { byMade, madeKey, MatPick, picked, thickText } from "./Mat";
 import type { Ui } from "./main";
 
 export type BendTab = "ready" | "all" | "done";
@@ -30,23 +31,27 @@ const full = (p: Plate) => (p.ready > 0 ? p.bent + p.ready : Math.max(p.all, p.b
 
 const IN: Record<BendTab, (p: Plate) => boolean> = { ready: (p) => p.ready > 0, all: () => true, done: (p) => p.bent > 0 };
 export interface Group { key: string; title: string; list: Plate[] }
-/** The plates that go with the search, in groups of one thickness, or of one material and thickness. */
-export function shownPlates(l: Plate[], ui: Ui, one = true): Group[] {
-  const q = norm(ui.q), G = new Map<string, Group>(), mat = ui.sort === "mat", T = (p: Plate) => (p.t > 0 ? `${num(p.t)} mm` : "? mm");
-  for (const p of l) {
-    if (!IN[ui.bt](p) || (q && !norm(`${p.no} ${p.position} ${p.name} ${p.order} ${p.sklop}`).includes(q) && norm(p.no + p.pos) !== q && norm(T(p)) !== q && norm(p.mat) !== q)) continue;
-    const key = mat ? `${p.mat}|${p.t}` : String(p.t), g = G.get(key);
-    if (g) g.list.push(p); else G.set(key, { key, title: mat ? `${p.mat || "?"}, ${T(p)}` : T(p), list: [p] });
+/** The plates that go with the search, whatever they are made of. */
+export function foundPlates(l: Plate[], ui: Ui): Plate[] {
+  const q = norm(ui.q), raw = ui.q.trim().toLowerCase().replace(".", ",").replace(/\s+/g, " ");
+  return l.filter((p) => IN[ui.bt](p) && !(q && !norm(`${p.no} ${p.position} ${p.name} ${p.order} ${p.sklop}`).includes(q) && norm(p.no + p.pos) !== q && raw !== thickText(p.t) && raw.replace(" ", "") !== thickText(p.t).replace(" ", "") && norm(p.mat) !== q));
+}
+/** Those of the chosen material and thickness, in groups of one thickness, or of one material and thickness. */
+export function shownPlates(l: Plate[], ui: Ui): Group[] {
+  const G = new Map<string, Group>(), mat = ui.sort === "mat";
+  for (const p of picked(foundPlates(l, ui), ui).list) {
+    const key = mat ? madeKey(p) : String(p.t), g = G.get(key);
+    if (g) g.list.push(p); else G.set(key, { key, title: mat ? `${p.mat || "?"}, ${thickText(p.t)}` : thickText(p.t), list: [p] });
   }
   const by = (a: Plate, b: Plate) => (mat ? 0 : a.mat < b.mat ? -1 : a.mat > b.mat ? 1 : 0);   // the rest stays as in the orders
-  return [...G.values()].filter((g) => !one || !ui.only || g.key === ui.only).map((g) => ({ ...g, list: g.list.sort(by) }))
-    .sort((a, b) => (mat && a.list[0].mat !== b.list[0].mat ? (a.list[0].mat < b.list[0].mat ? -1 : 1) : a.list[0].t - b.list[0].t));
+  return [...G.values()].map((g) => ({ ...g, list: g.list.sort(by) }))
+    .sort((a, b) => (mat ? byMade(a.list[0], b.list[0]) : a.list[0].t - b.list[0].t));
 }
 
 /** All orders together, so that what has the same thickness is bent without changing the tool. */
 export function BendList({ m, plates, ui, set, openPlate }: { m: Machine; plates: Plate[] | null; ui: Ui; set: (u: Partial<Ui>) => void; openPlate: (p: Plate) => void }) {
   const { t, s, act, ask } = useDetel(), may = useMay(m), [most, setMost] = useState(120);
-  const every = useMemo(() => (plates ? shownPlates(plates, ui, false) : []), [plates, ui.q, ui.sort, ui.bt]), only = every.some((g) => g.key === ui.only) ? ui.only : "", G = only ? every.filter((g) => g.key === only) : every;   // eslint-disable-line
+  const every = useMemo(() => (plates ? foundPlates(plates, ui) : []), [plates, ui.q, ui.bt]), G = useMemo(() => (plates ? shownPlates(plates, ui) : []), [plates, ui.q, ui.sort, ui.bt, ui.mat, ui.thick]);   // eslint-disable-line
   const n = useMemo(() => ({ ready: plates?.filter(IN.ready).length ?? 0, done: plates?.filter(IN.done).length ?? 0 }), [plates]);
   // ticked plates that another tablet confirmed meanwhile, or that the search hides, are not confirmed along
   const sel = new Set(ui.sel), chosen = G.flatMap((g) => g.list).filter((p) => sel.has(p.key)), done = ui.bt === "done", sum = chosen.reduce((a, p) => a + (done ? p.bent : full(p) - p.bent), 0);
@@ -64,7 +69,7 @@ export function BendList({ m, plates, ui, set, openPlate }: { m: Machine; plates
   return (
     <>
       <div className="seg" role="group" aria-label={t("show")}>{(["ready", "all", "done"] as BendTab[]).map((k) => <button key={k} aria-pressed={ui.bt === k} onClick={() => set({ bt: k, sel: [] })}>{t(`bt.${k}`, { n: n[k as "ready"] })}</button>)}</div>
-      {every.length > 1 && <select aria-label={t(ui.sort === "mat" ? "sort.mat" : "sort.t")} value={only} onChange={(e) => set({ only: e.target.value, sel: [] })}><option value="">{t(ui.sort === "mat" ? "everyMat" : "everyT")}</option>{every.map((g) => <option key={g.key} value={g.key}>{g.title} ({g.list.length})</option>)}</select>}
+      <MatPick l={every} ui={ui} set={set} />
       {G.map((g) => { const l = g.list.slice(0, Math.max(0, left)), all = g.list.every((p) => sel.has(p.key)); left -= l.length; if (!l.length) return null; return (
         <div key={g.key}><p className="job tg">{g.title}<span>{pcs(g.list.reduce((a, p) => a + (ui.bt === "ready" ? p.ready : done ? p.bent : p.all), 0))}</span>{may && <button className="btn s" aria-label={t(all ? "chooseNoneOf" : "chooseAllOf", { g: g.title })} onClick={() => tick(g.list, !all)}>{t(all ? "chooseNone" : "chooseAll")}</button>}</p>
           {l.map((p) => { const on = sel.has(p.key); return (
