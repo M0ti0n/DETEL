@@ -6,7 +6,7 @@ import { ncOf, tableOf, type Placed, type Table } from "./draw/nest";
 import type { Cut as NcCut } from "./draw/nc";
 import { pickText } from "./Mat";
 import { Icon } from "./icons";
-import { clockOf, colorOf, count, keyOf, label, matText, num, partName, pcs, queue, scrapOf, span, when } from "./logic";
+import { clockOf, colorOf, count, firstHalf, keyOf, label, matText, num, otherHalf, partName, pcs, queue, scrapOf, span, when } from "./logic";
 import { Report } from "./Report";
 import { ScrapDialog } from "./Scrap";
 import { Stage, useColor, type At } from "./Stage";
@@ -30,7 +30,7 @@ function useTable(s: Sheet | undefined, turned: Turned | undefined): { table: Ta
     api<Program>("GET", `/program?machine=${s.m}&file=${encodeURIComponent(s.file)}${turned ? `&deg=${turned.deg}` : ""}`).then(async (p) => {
       if (off) return;
       const r = ncOf(p.text, p.nest ?? undefined); stop = r.stop;
-      const table = tableOf(p, await r.nc);
+      const table = tableOf(p, await r.nc, !!s.half);
       cache.set(k, table); if (cache.size > 12) cache.delete(cache.keys().next().value!);
       if (!off) setR({ k, table, bad: "" });
     }).catch((e: unknown) => { if (!off) setR({ k, table: null, bad: errorText(e) }); });
@@ -77,17 +77,28 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
   if (!s && ui.mode === "mat" && pickText(ui)) return <><header id="head">{menu}<div className="t"><h2>{pickText(ui)}</h2></div></header><section id="stage"><div id="no3"><h2>{t("noneLeft")}</h2><p>{t("noneLeftT")}</p><button className="btn main" onClick={() => set({ mat: "", thick: "" })}>{t("everyMade")}</button></div></section></>;
   if (!s) return <><header id="head">{menu}<div className="t"><h2>{t(ui.q ? "noMatch" : "noSheets")}</h2></div></header><section id="stage"><p className="empty">{t(ui.q ? "noMatchHint" : "noSheetsHint")}</p></section></>;
 
+  const pair = otherHalf(d.s.sheets, s);
   const name = label(s.file), known = (p: { name: string; order: string | null }) => ix.find(p.name, p.order), numberOf = (p: { name: string; order: string | null }) => ix.number(p.order) ?? known(p)?.order.number ?? null;
   const isPick = (x: string) => ui.pick !== null && partName(x).no === ui.pick;
   const cut = async () => {
     if (lock) return;
     setLock(true); setTimeout(() => setLock(false), 1500);   // a second press on the same place must not confirm the next sheet
     const left = s.times - s.done - 1, bad = !!s.one && d.s.scrap.some((r) => r.m === s.m && (r.file === s.one || d.s.sheets.some((x) => x.m === r.m && x.file === r.file && x.one === s.one)) && r.name === s.parts[0]?.name);
-    if (await act("sheet.cut", { machine: s.m, file: s.file, done: s.done }, left > 0 ? t("cutOf", { s: name, a: s.done + 1, b: s.times }) : t(bad ? "cutRecut" : "cutDone", { s: name })) && left <= 0) next();
+    if (await act("sheet.cut", { machine: s.m, file: s.file, done: s.done }, left > 0 ? t("cutOf", { s: name, a: s.done + 1, b: s.times }) : t(bad ? "cutRecut" : "cutDone", { s: name })) && (left <= 0 || pair)) {
+      // first A, then B of the same sheet; when it is cut more than once, A again
+      const to = pair && (pair.done <= s.done ? pair : left > 0 ? (firstHalf(s) ? s : pair) : undefined);
+      if (to) set({ file: to.file, tab: "wait", pick: null, glow: null, see: null }); else next();
+    }
   };
   // from here on GNEZDO does not change the sheet any more
-  const start = async () => {
+  const start = async (sure = false) => {
     if (lock) return;
+    // its other program is first: the second one goes on where that one ended
+    if (pair && !sure && pair.state !== "run" && (firstHalf(s) ? pair.done < s.done : pair.done <= s.done)) {
+      const o = label(pair.file), [a, b] = firstHalf(s) ? [name, o] : [o, name];
+      ask(t("halfFirst", { o }), t("halfFirstT", { a, b, o }), [{ t: t("halfOpen", { o }), icon: "go", run: () => set({ file: pair.file, tab: "wait", pick: null, glow: null, see: null }) }, { t: t("halfAnyway", { s: name }), icon: "play", run: () => void start(true) }]);
+      return;
+    }
     const on = d.s.sheets.find((x) => x.m === s.m && x.state === "run" && x.file !== s.file);
     const go = (more: Record<string, unknown>, done: string) => { setLock(true); setTimeout(() => setLock(false), 1500); void act("sheet.run", { machine: s.m, file: s.file, ...more }, done); };
     if (!on) { go({}, t("begun", { s: name })); return; }
@@ -184,13 +195,13 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
     if (no === null) { d.say(t("e.oneShared")); return; }
     open(<OneDialog s={s} no={no} name={p.name} done={(file) => set({ file, tab: "wait", q: "", pick: null, glow: null, see: null })} />);
   };
-  const nc = table?.nc, c = nc?.cuts[step], draws = byDrawing(s.parts), picked = draws.find(([no]) => no === ui.pick)?.[1][0], kn = picked && known(picked), sib = d.s.sheets.filter((x) => x.m === s.m && x.job === s.job && !x.one).length;
+  const nc = table?.nc, c = nc?.cuts[step], draws = byDrawing(s.parts), picked = draws.find(([no]) => no === ui.pick)?.[1][0], kn = picked && known(picked), sib = d.s.sheets.filter((x) => x.m === s.m && x.job === s.job && !x.one), tabs = new Set(sib.map((x) => x.no)).size;
   const where = (x: NcCut) => (x.place && x.block !== undefined && x.block % 10 === 0 ? `#530 = ${x.place.no}, #529 = ${x.block / 10}` : x.block !== undefined ? t("blockN", { n: x.block }) : t("lineN", { n: x.line + 1 }));
   return (
     <>
       <header id="head">{menu}
         <div className="t"><h2>{name} {s.times > 1 && <span className="pill">{t("sheetsOf", { a: s.done, b: s.times })}</span>}<StatePill s={s} /></h2>
-          <p className="sm">{[s.one ? t("oneOf", { s: label(s.one) }) : t(sib > 1 ? "jobSheetOf" : "jobSheet", { j: s.job, n: s.no, m: sib }), matText(s), s.w ? `${num(s.w, 0)} × ${num(s.h, 0)}` : "", s.parts.length ? pcs(count(s.parts)) : ""].filter(Boolean).join(" · ")}</p></div>
+          <p className="sm">{[s.one ? t("oneOf", { s: label(s.one) }) : t(tabs > 1 ? "jobSheetOf" : "jobSheet", { j: s.job, n: s.no, m: tabs }) + (s.half ? `, ${t("halfOf", { a: firstHalf(s) ? 1 : 2 })}` : ""), matText(s), s.w ? `${num(s.w, 0)} × ${num(s.h, 0)}` : "", s.parts.length ? pcs(count(s.parts)) : ""].filter(Boolean).join(" · ")}</p></div>
         <span className="gap" />
         {!may && <span className="pill lk">{can ? t("lockedTo", { m: d.s.machines.find((x) => x.id === device.home)?.name ?? "?" }) : t("viewOnlyNote")}</span>}
         {can && s.parts.length > 0 && <button className="btn rep" onClick={report}><Icon n="warn" />{t("badPart")}</button>}
@@ -207,11 +218,11 @@ export function Cut({ s, ui, set, next, menu, see }: { s: Sheet | undefined; ui:
         {src !== "rep" && table && table.placed.some((x) => x.name) && <button className="btn" aria-pressed={names} onClick={() => { setDevice({ names: !names }); setNames(!names); }}><Icon n="tag" />{t("names")}</button>}
         {src === "nc" && nc && <button className="btn" aria-pressed={code} onClick={() => setCode(!code)}><Icon n="code" />{t("code")}</button>}
         {src === "nc" && !s.gone && s.turns.length > 0 && <div className="seg" role="group" aria-label={t("turnWhich")}>{[0, ...s.turns.map((x) => x.deg)].map((x) => <button key={x} aria-pressed={(turned?.deg ?? 0) === x} onClick={() => { setPlay(false); setDegs((o) => ({ ...o, [k]: x })); }}>{x ? `${x}°` : t("turnNone")}</button>)}</div>}
-        {src === "nc" && may && !s.gone && (s.state === "wait" || s.state === "hold") && table && d.s.machines.find((m) => m.id === s.m)?.kind === "laser" && <button className="btn" onClick={() => open(<TurnDialog s={s} rest={table.nc.cuts.some((x) => x.kind === "rest")} done={(x) => setDegs((o) => ({ ...o, [k]: x }))} />)}><Icon n="rot" />{t("turn")}</button>}
+        {src === "nc" && may && !s.gone && !s.half && (s.state === "wait" || s.state === "hold") && table && d.s.machines.find((m) => m.id === s.m)?.kind === "laser" && <button className="btn" onClick={() => open(<TurnDialog s={s} rest={table.nc.cuts.some((x) => x.kind === "rest")} done={(x) => setDegs((o) => ({ ...o, [k]: x }))} />)}><Icon n="rot" />{t("turn")}</button>}
         {src === "nc" && may && !s.gone && !s.one && !turned && nc && d.s.machines.find((m) => m.id === s.m)?.kind === "laser" && <button className="btn" onClick={one}><Icon n="one" />{t("one")}</button>}
         {turned && <span className={`pill ${turned.ok ? "cut" : "run"}`}>{t(turned.ok ? "turnLoad" : "turnOld", { f: turned.file })}</span>}
         {src === "rep" && table && !inApp && <button className="btn" onClick={() => window.print()}><Icon n="print" />{t("print")}</button>}
-        {src === "nc" && table && table.same !== null && <span className={`pill ${table.same ? "cut" : "run"}`}>{table.same ? t("sameAsNest") : t("checkNest", { a: table.found, b: table.placed.length })}</span>}
+        {src === "nc" && table && table.same !== null && <span className={`pill ${table.same ? "cut" : "run"}`}>{table.same ? (s.half ? t("halfPill", { a: firstHalf(s) ? 1 : 2, o: label(s.half) }) : t("sameAsNest")) : t("checkNest", { a: table.found, b: table.placed.length })}</span>}
       </div>
       {src === "nc" && nc && <div id="strip"><div className="sl">
         <div className="seg" role="group" aria-label={t("stepBy")}>{[false, true].map((x) => <button key={String(x)} aria-pressed={fine === x} onClick={() => { setPlay(false); setByCut({ k, on: x }); if (!x && step < n) move(() => starts[group] ?? 0); }}>{t(x ? "byCut" : "byPart")}</button>)}</div>

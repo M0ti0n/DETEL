@@ -20,10 +20,10 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
     public sealed record Piece(string Name, int N, string? Order);
     /// <summary>The same program turned, for the same sheet, as a file beside it. Ok: it was made from the program as it is now.</summary>
     public sealed record Turned(int Deg, string File, DateTime At, bool Ok);
-    /// <summary>One program, that is one sheet. Times: how many sheets are cut with it. Nest: a job file knows the layout. Gid: the job's id in GNEZDO. One: it is one part of this program (OnePart.cs).</summary>
-    public sealed record Prog(string File, string Job, int No, DateTime At, long Size, string Hash, string Mat, double T, double W, double H, int Times, bool Nest, IReadOnlyList<Piece> Parts, string? Gid = null, IReadOnlyList<Turned>? Turns = null, string? One = null);
+    /// <summary>One program, that is one sheet. Times: how many sheets are cut with it. Nest: a job file knows the layout. Gid: the job's id in GNEZDO. One: it is one part of this program (OnePart.cs). Half: the sheet is cut with two programs, and this is the other one.</summary>
+    public sealed record Prog(string File, string Job, int No, DateTime At, long Size, string Hash, string Mat, double T, double W, double H, int Times, bool Nest, IReadOnlyList<Piece> Parts, string? Gid = null, IReadOnlyList<Turned>? Turns = null, string? One = null, string? Half = null);
     public sealed record Folder(string? Error, IReadOnlyList<Prog> List);
-    private sealed record Read(string Hash, string Mat, double T, double W, double H, IReadOnlyList<Piece> Parts, bool One = false);
+    private sealed record Read(string Hash, string Mat, double T, double W, double H, IReadOnlyList<Piece> Parts, bool One = false, string Top = "");
     private sealed record JobSheet(string Path, string JobKey, int No, string Mat, double T, double W, double H, int Times, IReadOnlyList<Piece> Parts, string? Gid);
 
     private const int Most = 3000;
@@ -81,7 +81,7 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
     }
 
     private static bool Same(IReadOnlyList<Prog> a, IReadOnlyList<Prog> b) =>
-        a.Count == b.Count && a.Zip(b).All(x => x.First.File == x.Second.File && x.First.Hash == x.Second.Hash && x.First.At == x.Second.At && x.First.Times == x.Second.Times && x.First.Nest == x.Second.Nest && x.First.Gid == x.Second.Gid && x.First.One == x.Second.One && (x.First.Turns ?? []).SequenceEqual(x.Second.Turns ?? []) && x.First.Parts.SequenceEqual(x.Second.Parts));
+        a.Count == b.Count && a.Zip(b).All(x => x.First.File == x.Second.File && x.First.Hash == x.Second.Hash && x.First.At == x.Second.At && x.First.Times == x.Second.Times && x.First.Nest == x.Second.Nest && x.First.Gid == x.Second.Gid && x.First.One == x.Second.One && x.First.Half == x.Second.Half && (x.First.Turns ?? []).SequenceEqual(x.Second.Turns ?? []) && x.First.Parts.SequenceEqual(x.Second.Parts));
 
     // ---- a folder ------------------------------------------------------------------------------------------------
     public static HashSet<string> Extensions(string ext) => ext.Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => "." + x.TrimStart('.', '*')).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -109,17 +109,45 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
             var (stem, deg) = Turn.Of(Path.GetFileNameWithoutExtension(f.Name));   // turned, and the program it was made from is gone: its layout is not the one GNEZDO knows
             // one part of 21_1 belongs to job 21 too, but GNEZDO's job file says nothing of it, only the whole name of the part and its order
             var of = r.One ? Turn.OneOf(stem) : null;
-            var (job, no) = NameOf(of ?? stem);
+            var half = Turn.HalfOf(stem, r.Top);
+            var (job, no) = NameOf(of is null ? half?.Sheet ?? stem : byName.TryGetValue(of + f.Extension, out var whole) && Top(whole) is { } top && Turn.HalfOf(of, top) is { } h ? h.Sheet : of);
             var n = jobs.GetValueOrDefault(Key(job) + "|" + no);
             if (of is not null)
             {
                 list.Add(new Prog(f.Name, job, no, f.LastWriteTimeUtc, f.Length, r.Hash, r.Mat.Length > 0 ? r.Mat : n?.Mat ?? "", r.T > 0 ? r.T : n?.T ?? 0, r.W, r.H, 1, false, [.. r.Parts.Select(p => Whole(p, n?.Parts))], null, Turns(f), of + f.Extension));
                 continue;
             }
+            if (half is { } two)
+            {
+                var other = byName.GetValueOrDefault(two.Other + f.Extension);
+                list.Add(new Prog(f.Name, job, no, f.LastWriteTimeUtc, f.Length, r.Hash, r.Mat.Length > 0 ? r.Mat : n?.Mat ?? "", r.T > 0 ? r.T : n?.T ?? 0, r.W > 0 ? r.W : n?.W ?? 0, r.H > 0 ? r.H : n?.H ?? 0, n?.Times ?? 1, n is not null && deg == 0,
+                    Shared(r.Parts, other is null ? null : PartsOf(other), n?.Parts, stem[^1] is 'A' or 'a'), n?.Gid, null, null, other?.Name ?? two.Other + f.Extension));
+                continue;
+            }
             list.Add(new Prog(f.Name, job, no, f.LastWriteTimeUtc, f.Length, r.Hash, r.Mat.Length > 0 ? r.Mat : n?.Mat ?? "", r.T > 0 ? r.T : n?.T ?? 0, r.W > 0 ? r.W : n?.W ?? 0, r.H > 0 ? r.H : n?.H ?? 0, n?.Times ?? 1, n is not null && deg == 0, n is { Parts.Count: > 0 } ? n.Parts : r.Parts, n?.Gid,
                 Turns(f)));
         }
         return new Folder(null, list.OrderBy(p => p.File, StringComparer.OrdinalIgnoreCase).ToList());
+
+        string? Top(FileInfo f) { try { return ReadOnce(f).Top; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } }
+        IReadOnlyList<Piece>? PartsOf(FileInfo f) { try { return ReadOnce(f).Parts; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; } }
+        // what one of the two programs of a sheet makes. A part with cuts in both is done with the second one, and counts there only
+        static IReadOnlyList<Piece> Shared(IReadOnlyList<Piece> mine, IReadOnlyList<Piece>? other, IReadOnlyList<Piece>? sheet, bool first)
+        {
+            var own = mine.Select(p => Whole(p, sheet)).ToList();
+            if (other is null || sheet is not { Count: > 0 }) return own;
+            var left = new Dictionary<string, int>();   // what the second one has, by the names as programs write them
+            foreach (var p in first ? other : mine) left[Turn.InProgram(p.Name)] = left.GetValueOrDefault(Turn.InProgram(p.Name)) + p.N;
+            List<Piece> a = [], b = [];
+            foreach (var p in sheet)
+            {
+                var k = Turn.InProgram(p.Name);
+                var n = Math.Min(p.N, left.GetValueOrDefault(k));
+                if (n > 0) { left[k] -= n; b.Add(p with { N = n }); }
+                if (p.N > n) a.Add(p with { N = p.N - n });
+            }
+            return left.Values.Any(n => n > 0) ? own : first ? a : b;   // parts the job file does not know: it is not of these programs
+        }
 
         List<Turned>? Turns(FileInfo f) => turned.GetValueOrDefault(f.Name)?.Select(x => new Turned(x.Deg, x.F.Name, x.F.LastWriteTimeUtc, IsTurned(f, x.F, x.Deg))).OrderBy(x => x.Deg).ToList();
         // a name in a program is cut off after 24 characters; the order is taken only when it is the same for all parts with that name
@@ -182,7 +210,7 @@ public sealed partial class Programs(NpgsqlDataSource ds, Live live, ILogger<Pro
         foreach (Match p in Placed().Matches(text))
             if (names.TryGetValue(p.Groups[1].Value.TrimStart('0'), out var name) && name.Length > 0 && !Rest().IsMatch(name)) at.Add((name, p.Groups[2].Value, p.Groups[3].Value));
         return new Read(Convert.ToHexStringLower(SHA256.HashData(bytes))[..32], Texts.Plain(mat.Groups[1].Value).Trim(), mat.Groups[2].Success && double.TryParse(mat.Groups[2].Value, CultureInfo.InvariantCulture, out var t) ? t : Number(text, "#710="),
-            Number(text, "#708="), Number(text, "#709="), at.GroupBy(x => x.Item1).Select(g => new Piece(Texts.Plain(g.Key), g.Count(), null)).ToList(), Turn.IsOne(text));
+            Number(text, "#708="), Number(text, "#709="), at.GroupBy(x => x.Item1).Select(g => new Piece(Texts.Plain(g.Key), g.Count(), null)).ToList(), Turn.IsOne(text), text[..Math.Min(text.Length, 400)]);
     }
 
     /// <summary>Programs are plain text of an old kind: UTF-8 when it is valid, otherwise each byte a character.</summary>

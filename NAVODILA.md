@@ -74,6 +74,8 @@ Kadar moraš izrezati samo en kos s table, na primer ker je bil prvi slab, iz pr
 
 * **Začni rez** pritisni, ko stroj začne rezati. Od takrat je tabla v GNEZDU zaklenjena in je nihče ne more več spremeniti. Deli še ne štejejo kot izrezani.
 * **Izrezano:** tabla je narejena in odpre se naslednja. Če se ista tabla reže večkrat, šteje: 1 od 3, 2 od 3 …
+* **Tabla z dvema programoma** (`21_1A` in `21_1B`): GNEZDO jo tako zapiše, kadar ima prebadanje vnaprej in so nekateri kosi na vrsti prvi. Najprej odreži A, potem na isti plošči B, z istim
+  vogalom 0,0. DETEL po A sam odpre B, in če začneš B prej, te na to opozori. V GNEZDU je tabla izrezana, ko potrdiš oba. Potrditi moraš sam, ker ura pri teh programih ne teče. Zavrteti ju ni mogoče.
 * Ko začneš naslednjo tablo, DETEL vpraša, ali je prejšnja izrezana. Tako je dovolj en pritisk na tablo.
 * Če pozabiš potrditi: DETEL od GNEZDA izve, koliko časa se tabla reže, in jo po izteku (z desetino rezerve) sam potrdi. V seznamu piše, koliko časa še.
 * Če se stroj ustavi, izberi **⋯ → Odloži tablo**. Ura takrat stoji. **Nadaljuj rez** jo spet požene.

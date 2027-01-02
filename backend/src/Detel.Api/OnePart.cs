@@ -25,6 +25,19 @@ public static partial class Turn
     [GeneratedRegex(@"^(?<b>.*\d)(?<h>[AB])$", RegexOptions.IgnoreCase)] private static partial Regex HalfName();
     /// <summary>The other program of the same sheet: 21_1A for 21_1B. Null: no such name.</summary>
     private static string? OtherHalf(string stem) => HalfName().Match(stem) is { Success: true } m ? m.Groups["b"].Value + m.Groups["h"].Value switch { "A" => "B", "B" => "A", "a" => "b", _ => "a" } : null;
+    /// <summary>A program that is half of a sheet: the sheet's own name (21_1) and the other program's (21_1B for 21_1A). Null: it is a whole sheet. The name alone does not say it.</summary>
+    public static (string Sheet, string Other)? HalfOf(string stem, string text)
+    {
+        if (OtherHalf(stem) is not { } other) return null;
+        var i = 0;   // the lines before the first move: %, the name, the note
+        for (var n = 0; n < 4 && i < text.Length; n++)
+        {
+            var e = text.IndexOfAny(['\r', '\n'], i); if (e < 0) e = text.Length;
+            if (Half().IsMatch(text[i..e])) return (stem[..^1], other);
+            i = e; while (i < text.Length && text[i] is '\r' or '\n') i++;
+        }
+        return null;
+    }
     private static bool Inside((double X, double Y)[] l, double x, double y)
     {
         var o = false;
@@ -42,6 +55,8 @@ public static partial class Turn
     [GeneratedRegex(@"^\s*#128=1(?=\D|$)")] private static partial Regex Tracing();
     /// <summary>A comment as the control reads it, by GNEZDO's rules.</summary>
     private static string Comment(string s, int most) { var t = Spaces().Replace(Odd().Replace(s, " "), " ").Trim().ToUpperInvariant(); return (t.Length > most ? t[..most] : t).Trim(); }
+    /// <summary>A part's name as a program has it: capitals, at most 24 characters.</summary>
+    public static string InProgram(string name) => Bend.Norm(Comment(name, 24));
     [GeneratedRegex(@"[()%:;]")] private static partial Regex Odd();
     [GeneratedRegex(@"\s+")] private static partial Regex Spaces();
 
@@ -175,7 +190,7 @@ public static partial class Turn
         string stem = Path.GetFileNameWithoutExtension(p.File), ext = Path.GetExtension(p.File);
         if (p.One is not null) throw new Refused("oneIs");
         if (Of(stem).Deg != 0) throw new Refused("turnTurned");
-        var half = OtherHalf(stem) is { } h && programs.Find(machine, h + ext) is { } hp ? (h, await programs.Raw(m, hp, ct)) : ((string, string)?)null;
+        var half = p.Half is { } h && programs.Find(machine, h) is { } hp ? (Path.GetFileNameWithoutExtension(h), await programs.Raw(m, hp, ct)) : ((string, string)?)null;
         var one = Only(await programs.Raw(m, p, ct), stem, no, deg, m.TableW, m.TableH, half);
         var used = (await c.Rows("SELECT file FROM sheet WHERE machine_id = $1 AND (state IN ('run', 'cut') OR done > 0 OR run_s > 0 OR step IS NOT NULL)", r => r.GetString(0), machine)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (var i = 1; i < 100; i++)

@@ -116,6 +116,10 @@ export function groups(x: { s: State; ix: Index; m: number; mode: Mode; q: strin
   if (mode === "mat") return [...G.values()].map((g) => ({ ...g, sub: t("sheetsN", { n: g.rows.length }) })).sort((a, b) => { const x = a.rows[0].s, y = b.rows[0].s, m = steel(x.mat), n = steel(y.mat); return m !== n ? (m < n ? -1 : 1) : x.t - y.t; });
   return mode === "job" || mode === "all" ? [...G.values()] : [...G.values()].sort((a, b) => (a.title < b.title ? -1 : 1));
 }
+/** of the two programs of a sheet: is this the first one */
+export const firstHalf = (s: Sheet) => !!s.half && s.file.toLowerCase() < s.half.toLowerCase();
+/** the other program of the same sheet, when it is in the folder */
+export const otherHalf = (l: Sheet[], s: Sheet) => (s.half ? l.find((x) => x.m === s.m && x.file === s.half) : undefined);
 export const matText = (s: Sheet) => [s.mat, s.t ? `${num(s.t)} mm` : ""].filter(Boolean).join(" ");
 export const scrapOf = (l: Scrap[], s: Sheet, no?: string) => l.filter((r) => r.m === s.m && r.file === s.file && (!no || partName(r.name).no === no)).reduce((a, r) => a + r.n, 0);
 export const drawingsOf = (o: Order) => (o.sklopi ?? []).flatMap((k) => k.drawings);

@@ -50,13 +50,21 @@ export function ncOf(text: string, size?: { w: number; h: number }): { nc: Promi
   return { nc: new Promise<Nc>((ok, no) => { w.onmessage = (e: MessageEvent<Nc>) => { w.terminate(); ok(e.data); }; w.onerror = (e) => { w.terminate(); no(new Error(e.message)); }; w.postMessage({ text, size: size && { w: size.w, h: size.h } }); }), stop: () => w.terminate() };
 }
 
-export function tableOf(p: Program, nc: Nc): Table {
+const plain = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
+/** half: one of the two programs of a sheet; the layout is that of the whole sheet, and only what this one cuts is shown */
+export function tableOf(p: Program, nc: Nc, half = false): Table {
   const l = p.nest;
   if (!l?.at.length) return { nc, placed: nc.parts.map(fromNc), w: nc.w, h: nc.h, same: null, found: nc.parts.length };
   const placed = fromLayout(l), free = new Set(nc.parts);
   for (const q of placed) {
     const tol = 3 + 0.01 * Math.max(q.box[2] - q.box[0], q.box[3] - q.box[1]);
     for (const n of free) if (n.box.every((v, i) => Math.abs(v - q.box[i]) < tol)) { q.nc = n; n.name = q.name; free.delete(n); break; }
+  }
+  if (half) {
+    // a part can have some of its cuts here and the rest in the other program: then it is not found as a whole
+    const of = (q: Placed, n: NcPart) => plain(q.name).startsWith(plain(n.name)) && n.box[0] > q.box[0] - 3 && n.box[1] > q.box[1] - 3 && n.box[2] < q.box[2] + 3 && n.box[3] < q.box[3] + 3;
+    const rest = [...free], here = placed.filter((q) => q.nc || rest.some((n) => of(q, n)));
+    return { nc, placed: here, w: l.w || nc.w, h: l.h || nc.h, same: rest.every((n) => here.some((q) => of(q, n))), found: nc.parts.length };
   }
   return { nc, placed, w: l.w || nc.w, h: l.h || nc.h, same: free.size === 0 && placed.every((q) => q.nc), found: nc.parts.length };
 }

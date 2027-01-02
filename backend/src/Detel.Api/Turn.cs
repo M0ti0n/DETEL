@@ -313,6 +313,7 @@ public static partial class Turn
         if (m.Kind != "laser") throw new Refused("turnLaser");   // a plasma turns at its own control
         var p = programs.Find(machine, file ?? "") ?? throw new Refused("programGone", null, 404);
         if (Of(Path.GetFileNameWithoutExtension(p.File)).Deg != 0) throw new Refused("turnTurned");
+        if (p.Half is not null) throw new Refused("turnHalf");   // each of the two would turn around its own parts, and they would no longer fit together
         return (m, p, By(await programs.Raw(m, p, ct), deg, m.TableW, m.TableH));
     }
 

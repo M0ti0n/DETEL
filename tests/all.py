@@ -35,6 +35,7 @@ SUITES = [
     ("layout", "layout_test.py", "Every screen on seven devices: texts inside their buttons, nothing over anything, nothing moves", 2700),
     ("who", "who_test.py", "Who sees which machine: the setting, the buttons on the left, what the others may not do and what still counts", 300),
     ("one", "one_test.py", "One part of a program as a program of its own: every cut, what is refused, a bad part counted once, the window", 600),
+    ("half", "half_test.py", "A sheet of two programs, A and B: one sheet in the list, counted once, GNEZDO told of the sheet, first A then B", 600),
     ("offer", "offer_test.py", "An order that began as an offer: what was nested, cut and bent under the offer's number belongs to it", 300),
     ("sokol", "sokol_test.py", "The search over the whole file server: finding, opening, what must not be given; with --sokol the real SOKOL", 600),
     ("robot", "robot_test.py", "Presses at random on a phone, a tablet and a PC, and looks for faults a person would see", 1500),

@@ -1,10 +1,13 @@
 # Changes
 
-## Next build
+## DETEL 1.1.0 · 2027-01-02
 
 - **One part of a laser program as a program of its own.** In *Program NC* tap a part and press *Samo ta kos*: DETEL saves a new program with only that part, at 0,0, with its marking, holes
   and leads as they were (`21_1_K3.CNC`). It can be turned by 90°, 180° or 270° to fit a remnant. The original is not changed. The new program is a sheet of its own in the list. When it is
   cut and that part was reported as bad, the report is closed and the piece counts once. Tracing and pre-piercing stay as on the sheet; a part that shared its pierce with a neighbor pierces for itself. A bad part under *Slabi* has the same button. AI agents see it as `one_part_of`
+- **A sheet of two programs (`21_1A`, `21_1B`) is one sheet.** GNEZDO writes a pre-pierced sheet so when some parts are cut first by hand. Before, DETEL showed them as two jobs, without the order and
+  the layout, and a part with cuts in both programs counted twice. Now both are under their job, every part counts once, and after A DETEL opens B. They can no longer be turned:
+  each would turn around its own parts, and they would not fit together any more
 - **Under *Slabi*, *Pokaži tablo* opens the sheet.** Before, it only said *Ni tabel*. A sheet that is open stays open when *Slabi* is chosen
 - After saving a program DETEL opens it also when the list was being read again at that moment
 

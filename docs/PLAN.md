@@ -28,6 +28,9 @@
   cuts in both is refused.
 - Such a program is a sheet of its own in the list, and only in DETEL: GNEZDO is told nothing. When it is cut, one open bad part of the original sheet with that drawing counts as cut again;
   taking it back opens it again. It never raises how many pieces are needed.
+- **A sheet of two programs** (`21_1A`, then `21_1B`: GNEZDO writes a pre-pierced sheet with parts cut first by hand so, and says it under the program's name) is one sheet of its job, with a
+  row for each program. A part counts with the program that finishes it. GNEZDO is told of the sheet, by the name of the second program: being cut once one is begun, cut when both are.
+  How long GNEZDO says it takes is for both, so no time is shown and nothing confirms itself. Neither can be turned: each would turn around its own parts.
 - **Unusable parts** are seen by SOVA and by an AI agent that makes reports. Both only read, with a key.
 - When the program does not say the order and several orders have the drawing, the order of an unusable part is not guessed.
 - **Another program under the same name starts again as waiting.** The program's content decides, not its date.

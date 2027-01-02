@@ -48,8 +48,8 @@ public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live li
         await using var c = await ds.OpenConnectionAsync(ct);
         if (await c.Setting("gnezdo.url") is not { } url) return;
         var key = await c.Setting("gnezdo.key") ?? "";
-        var todo = await c.Rows($"SELECT coalesce(s.machine_id, t.machine_id), coalesce(s.file, t.file), coalesce(s.hash, t.hash), coalesce(s.stands, 'waiting'), s.user_name, coalesce(s.info->>'gid', t.gid), t.hash, t.state {Waiting} ORDER BY s.at LIMIT 500",
-            r => (M: r.GetInt64(0), File: r.GetString(1), Hash: r.GetString(2), State: r.GetString(3), By: r.Str(4), Gid: r.Str(5), ToldHash: r.Str(6), Told: r.Str(7)));
+        var todo = await c.Rows($"SELECT coalesce(s.machine_id, t.machine_id), coalesce(s.file, t.file), coalesce(s.hash, t.hash), coalesce(s.stands, 'waiting'), s.user_name, coalesce(s.info->>'gid', t.gid), t.hash, t.state, s.info->>'half' {Waiting} ORDER BY s.at LIMIT 500",
+            r => (M: r.GetInt64(0), File: r.GetString(1), Hash: r.GetString(2), State: r.GetString(3), By: r.Str(4), Gid: r.Str(5), ToldHash: r.Str(6), Told: r.Str(7), Half: r.Str(8)));
         var failed = 0;
         foreach (var x in todo)
         {
@@ -60,7 +60,20 @@ public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live li
                 if (x.ToldHash != now.Hash || x.Told == "waiting") { await Keep(x.M, x.File, x.Hash, "cut", x.Gid, null, null); continue; }
                 state = "waiting";
             }
-            var (code, message, seconds) = await Send(url, key, HttpMethod.Put, "/api/v1/sheets/state", new { file = Known(x.File), job = x.Gid, state, by = x.By }, ct);
+            // a sheet of two programs is one sheet in GNEZDO: cut when both are, begun when one is. Told by the name of the second one, the last of the two
+            var (half, tell) = (programs.Find(x.M, x.File)?.Half ?? x.Half, x.File);
+            if (half is not null)
+            {
+                var l = await c.Rows($"SELECT {Stands}, s.hash FROM sheet s WHERE machine_id = $1 AND file = $2", r => (State: r.GetString(0), Hash: r.GetString(1)), x.M, half);
+                var with = programs.Find(x.M, half);
+                if (l.Count > 0 || with is not null)
+                {
+                    var that = l.Count == 0 || l[0].State == "cut" && with is not null && with.Hash != l[0].Hash ? "waiting" : l[0].State;
+                    state = state == that ? state : "cutting";
+                    if (string.Compare(half, x.File, StringComparison.OrdinalIgnoreCase) > 0) tell = half;
+                }
+            }
+            var (code, message, seconds) = await Send(url, key, HttpMethod.Put, "/api/v1/sheets/state", new { file = Known(tell), job = x.Gid, state, by = x.By }, ct);
             var problem = code switch
             {
                 HttpStatusCode.OK => null,
@@ -71,6 +84,7 @@ public sealed class Gnezdo(IHttpClientFactory http, NpgsqlDataSource ds, Live li
                 _ => "",
             };
             if (problem == "") { if (++failed >= 5) break; continue; }   // one that GNEZDO cannot answer now must not keep back the others
+            if (half is not null) seconds = null;   // that is the time of both: not known how long this one takes
             await Keep(x.M, x.File, x.Hash, x.State, x.Gid, problem, seconds);
             if (seconds is not null) live.Bump();   // now it is known how long it takes
         }
