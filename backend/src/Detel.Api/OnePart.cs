@@ -20,6 +20,25 @@ public static partial class Turn
     public static bool IsOne(string text) => text.IndexOf(OneMark, 0, Math.Min(text.Length, 600), StringComparison.Ordinal) >= 0;
 
     [GeneratedRegex(@"COMMON\s*CUT|INLINE\s*CUT", RegexOptions.IgnoreCase)] private static partial Regex Shared();
+    /// <summary>GNEZDO writes a pre-pierced sheet with parts cut first by hand as two programs, 21_1A and 21_1B, and says so under the name.</summary>
+    [GeneratedRegex(@"^\s*\(.*\b[12] OF 2\b.*\)\s*$", RegexOptions.IgnoreCase)] private static partial Regex Half();
+    [GeneratedRegex(@"^(?<b>.*\d)(?<h>[AB])$", RegexOptions.IgnoreCase)] private static partial Regex HalfName();
+    /// <summary>The other program of the same sheet: 21_1A for 21_1B. Null: no such name.</summary>
+    private static string? OtherHalf(string stem) => HalfName().Match(stem) is { Success: true } m ? m.Groups["b"].Value + m.Groups["h"].Value switch { "A" => "B", "B" => "A", "a" => "b", _ => "a" } : null;
+    private static bool Inside((double X, double Y)[] l, double x, double y)
+    {
+        var o = false;
+        for (int i = 0, j = l.Length - 1; i < l.Length; j = i++) if (l[i].Y > y != l[j].Y > y && x < (l[j].X - l[i].X) * (y - l[i].Y) / (l[j].Y - l[i].Y) + l[i].X) o = !o;
+        return o;
+    }
+    /// <summary>Are these cuts of one and the same piece? Holes and marks start inside of its outline. Two pieces with the same name can have boxes that overlap.</summary>
+    private static bool OnePiece(Place a, Place b)
+    {
+        static (double X, double Y)[] Big(Place p) => p.Cuts.MaxBy(c => (c.P.Max(q => q.X) - c.P.Min(q => q.X)) * (c.P.Max(q => q.Y) - c.P.Min(q => q.Y))).P;
+        (double X, double Y)[] x = Big(a), y = Big(b);
+        return b.Cuts.Exists(c => Inside(x, c.P[0].X, c.P[0].Y)) || a.Cuts.Exists(c => Inside(y, c.P[0].X, c.P[0].Y));
+    }
+
     [GeneratedRegex(@"^\s*#128=1(?=\D|$)")] private static partial Regex Tracing();
     /// <summary>A comment as the control reads it, by GNEZDO's rules.</summary>
     private static string Comment(string s, int most) { var t = Spaces().Replace(Odd().Replace(s, " "), " ").Trim().ToUpperInvariant(); return (t.Length > most ? t[..most] : t).Trim(); }
@@ -30,10 +49,11 @@ public static partial class Turn
     private sealed record One(int No, string Name, Func<string, string> Text);
 
     /// <summary>no: which placement (G980) of the program, counted from 1: one that belongs to the part. deg: turned so, counterclockwise. tableW, tableH: what the machine takes; 0: no limit.</summary>
-    private static One Only(string text, string from, int no, int deg, double tableW, double tableH)
+    /// <param name="other">The other program of the same sheet, when it was written as two.</param>
+    private static One Only(string text, string from, int no, int deg, double tableW, double tableH, (string Name, string Text)? other = null)
     {
         var lines = Lines(text);
-        var rd = new Reader(lines); rd.Read();
+        var rd = new Reader(lines) { Keep = true }; rd.Read();
         var subs = rd.Places.Where(p => p.Sub).ToList();
         if (subs.Count == 0) throw new Refused("oneNoParts");
         if (no < 1 || no > subs.Count || subs[no - 1] is not { Rest: false, Any: true } pick) throw new Refused("oneNothing");
@@ -43,6 +63,9 @@ public static partial class Turn
         double x0 = mine.Min(p => p.A0), y0 = mine.Min(p => p.B0), x1 = mine.Max(p => p.A1), y1 = mine.Max(p => p.B1);
         // a border or holes cut together with other parts: alone, this part would not be whole
         if (Shared().IsMatch(pick.Name) || subs.Exists(p => p.Any && Shared().IsMatch(p.Name) && p.X0 < x1 - 0.5 && p.X1 > x0 + 0.5 && p.Y0 < y1 - 0.5 && p.Y1 > y0 + 0.5)) throw new Refused("oneShared");
+        List<Place> second = [];
+        if (other is { } z) { var r2 = new Reader(Lines(z.Text)) { Keep = true }; r2.Read(); second = r2.Places.FindAll(p => p.Any && !p.Rest); }
+        if (second.Exists(p => p.Name == pick.Name && mine.Exists(q => OnePiece(q, p)))) throw new Refused("oneSplit", new { a = from, b = other!.Value.Name });
         double bw = x1 - x0, bh = y1 - y0, w = Math.Ceiling(Math.Round(deg % 180 == 0 ? bw : bh, 3)), h = Math.Ceiling(Math.Round(deg % 180 == 0 ? bh : bw, 3));
         if (deg % 180 != 0 && (tableW > 0 && w > tableW || tableH > 0 && h > tableH)) throw new Refused("turnNoFit", new { w = F(w), h = F(h), sw = F(tableW > 0 ? tableW : w), sh = F(tableH > 0 ? tableH : h) });
         (double X, double Y) To(double x, double y) => deg switch { 90 => (bh - y, x), 180 => (bw - x, bh - y), 270 => (y, bw - x), _ => (x, y) };
@@ -54,6 +77,16 @@ public static partial class Turn
         void Calls(Prog q) { for (var i = q.From; i < q.To; i++) if (Words(lines[i].Text, false) is { } u) { if (Has(u, 'M', 98) || Has(u, 'G', 65)) Need(Get(u, 'P')); if (Has(u, 'G', 980)) Need(Get(u, 'S')); } }
         for (var i = main.From; i < main.To; i++) if (Words(lines[i].Text, false) is { } u && !Has(u, 'G', 980) && (Has(u, 'M', 98) || Has(u, 'G', 65))) Need(Get(u, 'P'));
         foreach (var p in mine) Need(Get(Words(lines[p.Line].Text, false)!, 'S'));
+
+        // a part that began in the hole another part had pierced (a common pierce) has to pierce for itself now
+        var ours = new List<(double X, double Y)>(); var swap = new HashSet<int>();
+        var theirs = subs.Concat(second).Where(p => !mine.Contains(p)).SelectMany(p => p.Cuts).Select(c => c.P[0]).ToList();
+        foreach (var c in mine.SelectMany(p => p.Cuts))
+        {
+            bool Same((double X, double Y) q) => Math.Abs(q.X - c.P[0].X) < 0.02 && Math.Abs(q.Y - c.P[0].Y) < 0.02;
+            if (c.Quick && !ours.Exists(Same) && theirs.Exists(Same)) swap.Add(c.Line);
+            ours.Add(c.P[0]);
+        }
 
         // the first fast move can go round other parts of the sheet, which are not there any more
         var gone = new HashSet<int>(); var changed = new Dictionary<int, string>();
@@ -96,7 +129,8 @@ public static partial class Turn
                 var head = k + 1 < rd.Progs.Count && rd.Progs[k + 1].From == i + 1;
                 if (head) k++;
                 if (k > 0 && !needed.Contains(rd.Progs[k]) && !s.TrimStart().StartsWith('%')) continue;
-                if (k > 0) { if (!gone.Contains(i)) o.Append(changed.GetValueOrDefault(i, s)).Append(end); continue; }
+                if (k > 0) { if (!gone.Contains(i)) o.Append(swap.Contains(i) ? s.Replace("8037", "8036", StringComparison.Ordinal) : changed.GetValueOrDefault(i, s)).Append(end); continue; }
+                if (i == main.From && Half().IsMatch(s)) continue;   // "1 of 2, then ..." is not true of this one
                 if (head)
                 {
                     int a = s.IndexOf('('), b = a < 0 ? -1 : s.IndexOf(')', a);
@@ -141,7 +175,8 @@ public static partial class Turn
         string stem = Path.GetFileNameWithoutExtension(p.File), ext = Path.GetExtension(p.File);
         if (p.One is not null) throw new Refused("oneIs");
         if (Of(stem).Deg != 0) throw new Refused("turnTurned");
-        var one = Only(await programs.Raw(m, p, ct), stem, no, deg, m.TableW, m.TableH);
+        var half = OtherHalf(stem) is { } h && programs.Find(machine, h + ext) is { } hp ? (h, await programs.Raw(m, hp, ct)) : ((string, string)?)null;
+        var one = Only(await programs.Raw(m, p, ct), stem, no, deg, m.TableW, m.TableH, half);
         var used = (await c.Rows("SELECT file FROM sheet WHERE machine_id = $1 AND (state IN ('run', 'cut') OR done > 0 OR run_s > 0 OR step IS NOT NULL)", r => r.GetString(0), machine)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (var i = 1; i < 100; i++)
         {

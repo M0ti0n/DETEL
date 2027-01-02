@@ -4,7 +4,7 @@
 
 - **One part of a laser program as a program of its own.** In *Program NC* tap a part and press *Samo ta kos*: DETEL saves a new program with only that part, at 0,0, with its marking, holes
   and leads as they were (`21_1_K3.CNC`). It can be turned by 90°, 180° or 270° to fit a remnant. The original is not changed. The new program is a sheet of its own in the list. When it is
-  cut and that part was reported as bad, the report is closed and the piece counts once. A bad part under *Slabi* has the same button. AI agents see it as `one_part_of`
+  cut and that part was reported as bad, the report is closed and the piece counts once. Tracing and pre-piercing stay as on the sheet; a part that shared its pierce with a neighbor pierces for itself. A bad part under *Slabi* has the same button. AI agents see it as `one_part_of`
 - **Under *Slabi*, *Pokaži tablo* opens the sheet.** Before, it only said *Ni tabel*. A sheet that is open stays open when *Slabi* is chosen
 - After saving a program DETEL opens it also when the list was being read again at that moment
 

@@ -25,7 +25,9 @@ public static partial class Turn
     /// <summary>One placement of a part's subprogram, with its box on the sheet.</summary>
     private sealed class Place { public string Name = ""; public int Line; public bool Sub, Rest, Any, Deep; public double X, Y, R, X0 = 1e30, Y0 = 1e30, X1 = -1e30, Y1 = -1e30;
         /// <summary>The same box with the outermost points of each arc. Turning uses the one above, as GNEZDO does: both have to give the same program.</summary>
-        public double A0 = 1e30, B0 = 1e30, A1 = -1e30, B1 = -1e30; }
+        public double A0 = 1e30, B0 = 1e30, A1 = -1e30, B1 = -1e30;
+        /// <summary>Its cuts, when the reader keeps them: the line with the pierce, quick (M98P8037) or not, and the points on the sheet from the pierce on.</summary>
+        public readonly List<(int Line, bool Quick, (double X, double Y)[] P)> Cuts = []; }
     private sealed record Prog(int No, string Name, int From) { public int To { get; set; } }
 
     /// <summary>The lines with their ends, so that the new program has the same ones.</summary>
@@ -88,6 +90,7 @@ public static partial class Turn
         public readonly List<Prog> Progs = [];
         public readonly List<Place> Places = [];
         public double W, H;
+        public bool Keep;
 
         public void Read()
         {
@@ -112,7 +115,7 @@ public static partial class Turn
 
         private void Run(Prog pg, double tx, double ty, double cos, double sin, Place? at, int depth)
         {
-            double x = 0, y = 0; int g = 0, drawn = 0; bool inc = false, on = false, path = false;
+            double x = 0, y = 0; int g = 0, drawn = 0; bool inc = false, on = false, path = false, quick = false; var pierce = -1;
             Place? place = at;
             var points = new List<(double X, double Y)>(); var edges = new List<(double X, double Y)>();
             void Point(double a, double b) { points.Add((tx + a * cos - b * sin, ty + a * sin + b * cos)); drawn++; }
@@ -124,6 +127,7 @@ public static partial class Turn
                 {
                     if (at is null && !p.Any) Places.Add(p);
                     p.Any = true;
+                    if (Keep) p.Cuts.Add((pierce, quick, [.. points]));
                     foreach (var (a, b) in points) { p.X0 = Math.Min(p.X0, a); p.Y0 = Math.Min(p.Y0, b); p.X1 = Math.Max(p.X1, a); p.Y1 = Math.Max(p.Y1, b); }
                     foreach (var (a, b) in points.Concat(edges)) { p.A0 = Math.Min(p.A0, a); p.B0 = Math.Min(p.B0, b); p.A1 = Math.Max(p.A1, a); p.B1 = Math.Max(p.B1, b); }
                 }
@@ -154,7 +158,7 @@ public static partial class Turn
                         Run(to, tx, ty, 1, 0, p, depth + 1);
                         continue;
                     }
-                    if (pv is >= 8030 and <= 8039) { End(); on = true; Begin(); }
+                    if (pv is >= 8030 and <= 8039) { End(); on = true; pierce = i; quick = (int)pv == 8037; Begin(); }
                 }
                 if (g65 && (int)pv! == 8041) { End(); on = false; continue; }
                 if (Has(w, 'M', 7) || Has(w, 'M', 3)) { End(); on = true; Begin(); }

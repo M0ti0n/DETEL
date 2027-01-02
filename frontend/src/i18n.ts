@@ -385,6 +385,7 @@ const sl = {
   "e.oneNoParts": "V tem programu kosi niso podprogrami (G980), zato enega ni mogoče vzeti ven.",
   "e.oneMoves": "Ta program reže tudi zunaj podprogramov kosov, zato enega ni mogoče varno vzeti ven.",
   "e.oneShared": "Ta kos se reže skupaj z drugimi (skupni rez), zato ga ni mogoče vzeti ven samega.",
+  "e.oneSplit": "Ta kos je razdeljen na dva programa ({a} in {b}). Vsak ima samo del rezov, zato ga ni mogoče vzeti ven samega.",
   "e.oneRapid": "Glava gre pri tem kosu sredi dela okoli drugih kosov, zato ga ni mogoče varno vzeti ven.",
   "e.oneMany": "Za ta kos je že preveč programov. Pobriši stare iz mape stroja.",
   "e.turnLaser": "Zavrtiti je mogoče samo program za laser.",

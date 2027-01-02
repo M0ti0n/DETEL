@@ -65,7 +65,8 @@ Kadar moraš izrezati samo en kos s table, na primer ker je bil prvi slab, iz pr
 * Kos je izrezan enako kot na prvotni tabli: isti rezi, uvodi, gravura in tehnologija. V vogalu 0,0 je rob vsega, kar se reže, z uvodi vred.
 * Če je bil ta kos prijavljen kot slab, se prijava zapre, ko potrdiš **Izrezano**. Kos šteje enkrat. V GNEZDU se ne spremeni nič.
 * Če kos potrebuješ še enkrat, naredi program znova. Dobi ime `21_1_K3-2.CNC`.
-* Ne gre, kadar ima kos skupen rez s sosednjim kosom: sam ne bi bil cel. DETEL to pove in ne shrani ničesar.
+* Ne gre, kadar ima kos skupen rez s sosednjim kosom: sam ne bi bil cel. Enako, kadar je tabla razdeljena na dva programa (`21_1A`, `21_1B`) in ima kos reze v obeh. DETEL to pove in ne shrani ničesar.
+* Gravura in prebadanje vnaprej ostaneta, kot sta na prvotni tabli. Če se je kos začel v luknji sosednjega (skupni prebod), se zdaj prebode sam.
 * **Preden nov program prvič režeš, ga preveri na stroju.**
 * Teh programov DETEL ne briše. Ko jih ne potrebuješ več, jih umakni iz mape.
 

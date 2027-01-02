@@ -23,7 +23,9 @@
 - **One part of a laser program can be a program of its own**, at 0,0 (the owner's request), for example to cut a bad part again. A new file beside the original: `21_1_K3.CNC`, the part
   with number 3 on the sheet; `-2` and so on once the first was begun or cut, for that is another piece. Only the part's own placements and subprograms are kept; cuts, leads and technology
   stay as they were. Its box with the leads starts at 0,0, and the sheet in the program is that box, rounded up to whole mm. A first fast move that went round other parts goes
-  straight there. Refused: a border or holes cut together with other parts, a cut outside of the placements. It is the same program as GNEZDO would write for that part alone.
+  straight there. Refused: a border or holes cut together with other parts, a cut outside of the placements. It is the same program as GNEZDO would write for that part alone:
+  piercing first stays as on the sheet, and a part that began in the hole of another one (common pierce) pierces for itself. When the sheet is two programs (`21_1A`, `21_1B`), a part with
+  cuts in both is refused.
 - Such a program is a sheet of its own in the list, and only in DETEL: GNEZDO is told nothing. When it is cut, one open bad part of the original sheet with that drawing counts as cut again;
   taking it back opens it again. It never raises how many pieces are needed.
 - **Unusable parts** are seen by SOVA and by an AI agent that makes reports. Both only read, with a key.
