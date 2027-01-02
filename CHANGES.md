@@ -4,6 +4,8 @@
 
 - **Measuring: more views with a piece left out are recognized.** An Inventor view drawn with a break is now known by its break marks too, not only by a dimension that says
   more than is drawn. Before, a view without such a dimension could be measured too short with no warning
+- A tablet that confirms only on its own machine says so (*Ta tablica potrjuje samo na stroju …*) instead of *Samo ogled*, which looked as if the person had no rights. The two choices in
+  *Ta naprava → Potrjevanje dela* are clearer too
 
 ## DETEL 0.3.7 · 2026-12-29
 

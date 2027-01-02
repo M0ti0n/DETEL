@@ -82,8 +82,9 @@ export function BendList({ m, plates, ui, set, openPlate }: { m: Machine; plates
 
 /** Beside the drawing: confirms its plates, each with its own number of pieces. */
 export function BendButton({ m, list, no, order }: { m: Machine; list: Plate[]; no: string; order: string }) {
-  const { t, open } = useDetel(), may = useMay(m), all = list.filter((p) => !p.flat), done = list.length > 0 && all.every((p) => p.bent >= p.all);
-  if (!may || !list.length) return null;
+  const { t, open, can, s } = useDetel(), may = useMay(m), all = list.filter((p) => !p.flat), done = list.length > 0 && all.every((p) => p.bent >= p.all);
+  if (!list.length || !can) return null;
+  if (!may) return <span className="pill lk">{t("lockedTo", { m: s.machines.find((x) => x.id === device.home)?.name ?? "?" })}</span>;
   return <button className={`btn${done ? "" : " go"}`} onClick={() => open(<BendDialog m={m} list={list} no={no} order={order} />)}><Icon n="ok" />{t(done ? (all.length ? "isBent" : "st.flat") : "isBent")}{!done && all.some((p) => p.bent) && ` ${all.reduce((a, p) => a + p.bent, 0)} / ${all.reduce((a, p) => a + p.all, 0)}`}</button>;
 }
 function BendDialog({ m, list, no, order }: { m: Machine; list: Plate[]; no: string; order: string }) {

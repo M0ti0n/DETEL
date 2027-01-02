@@ -51,6 +51,10 @@ laserja. Na drugem strežniku: skripta to vpraša; če je mapa že povezana samo
 (zamenjaj pot):
 
 ```
+sudo apt install -y acl
+```
+
+```
 sudo setfacl -m u:detel:rwx /srv/nc/laser
 ```
 
