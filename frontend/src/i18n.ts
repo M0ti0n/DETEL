@@ -59,6 +59,7 @@ const sl = {
   turnTitle: "Zavrti {s}",
   turnBy: "Zavrti za",
   turnNone: "Kot je",
+  turnHas: "V mapi stroja je tudi zavrten program",
   turnWhich: "Program kot je ali zavrten",
   turnPreview: "Zavrtena tabla",
   turnNeeds: "Kosi segajo do {w} × {h} mm od vogala 0,0.",

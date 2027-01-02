@@ -43,6 +43,8 @@ Kadar kos ali majhno gnezdo ne gre na ostanek, kot je narisano, ga lahko zavrti�
 2. **Shrani:** v mapi stroja nastane nov program, na primer `19_1_R90.CNC`. Izvirni ostane, kot je.
 3. Na stroju naloži zavrteni program. V DETLU začneš in potrdiš isto tablo kot vedno; tako je označena tudi v GNEZDU.
 
+* V seznamu ima taka tabla oznako **↻ 90°**. Zavrtenega programa ni v seznamu posebej, ker je to ista tabla. Odpri jo in pod **Program NC** izberi **90°**. Rumena oznaka pomeni, da je
+  zavrteni program star.
 * Zavrti se samo lega kosov, zato je vsak kos izrezan enako kot prej. Rez ostanka je izpuščen, ker velja za prvotno tablo.
 * Če zavrteno ne gre na tablo ali mizo, DETEL to pove in ne shrani ničesar.
 * **Preden prvič režeš zavrten program, preizkusi en majhen kos na odpadku.**

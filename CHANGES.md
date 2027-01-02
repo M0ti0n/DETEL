@@ -6,6 +6,7 @@
   more than is drawn. Before, a view without such a dimension could be measured too short with no warning
 - A tablet that confirms only on its own machine says so (*Ta tablica potrjuje samo na stroju …*) instead of *Samo ogled*, which looked as if the person had no rights. The two choices in
   *Ta naprava → Potrjevanje dela* are clearer too
+- The list shows beside a sheet when it also has a turned program (*↻ 90°*); yellow when that one was made from an older program
 
 ## DETEL 0.3.7 · 2026-12-29
 

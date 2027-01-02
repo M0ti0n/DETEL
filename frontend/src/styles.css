@@ -209,3 +209,6 @@ dialog .path+p{margin-top:9px}
 .who{display:grid;gap:10px}.who .opt{margin:0}.ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 16px}.ppl label{min-height:44px;align-items:center;overflow-wrap:anywhere}
 /* this device confirms only on another machine */
 .pill.lk{flex:0 1 auto;max-width:210px;line-height:1.25;border-radius:12px;padding:5px 10px}
+/* in the list: this sheet also has a turned program */
+.pill.rt{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;white-space:nowrap}
+.pill.rt .i{width:15px;height:15px}
