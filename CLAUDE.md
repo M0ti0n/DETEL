@@ -4,6 +4,9 @@
 - DETEL only reads from the machines' folders, KOS, the orders folder and the folders connected for SOKOL's search (`Sokol.cs`). One exception: a laser program turned by 90° (`Turn.cs`), or with one part
   only (`OnePart.cs`), is saved as a new file beside the original, calculated on the server from the file there. Never overwrite, change or delete a program, and never add anything else that writes. GNEZDO is told one thing: which
   sheets are being cut or are cut (`Gnezdo.cs`), with a key made for that. Other apps and AI agents only read from DETEL (`Share.cs`).
+- **No machine's codes in the code.** What a program is written with (codes, variables, names of comments) is data: `Formats/*.json`, read and checked by `NcFormat.cs`, and the page reads by the same
+  data. Another machine comes in GNEZDO's machine file (`nc-format.json`, described in GNEZDO's `POST PROCESSOR/README.md`). A change in the built-in ones goes into GNEZDO's file too.
+  Before any program is written, `Turn.Verify` reads it again and compares every cut with the original: never go around it.
 - `Turn.cs` and `draw/faces.ts` follow GNEZDO's NC View (`tools/ncview`: `ncrotate.c`, `ncfaces.c`). A fix in one goes into the other; the result must be the same
   to the byte.
 - Keep the look of the family: Barlow fonts, the left rail, the settings and the icon style. DETEL's top bar is wine red (`#7a1c40`).

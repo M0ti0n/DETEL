@@ -28,6 +28,9 @@
   cuts in both is refused.
 - Such a program is a sheet of its own in the list, and only in DETEL: GNEZDO is told nothing. When it is cut, one open bad part of the original sheet with that drawing counts as cut again;
   taking it back opens it again. It never raises how many pieces are needed.
+- **The codes of a machine come with its postprocessor** (the owner's idea): GNEZDO's machine file carries `nc-format.json`, and the same file is imported in GNEZDO and in DETEL. It is data, not a
+  script: this file decides what is written to a laser, so it can only name codes, and each of them is checked when it is imported. The usual laser and plasma are built in, so nothing has to be
+  imported for them. *Drug krmilnik* only shows programs. Every new program is read again before it is saved, and is refused when one cut is not that of the original.
 - **A sheet of two programs** (`21_1A`, then `21_1B`: GNEZDO writes a pre-pierced sheet with parts cut first by hand so, and says it under the program's name) is one sheet of its job, with a
   row for each program. A part counts with the program that finishes it. GNEZDO is told of the sheet, by the name of the second program: being cut once one is begun, cut when both are.
   How long GNEZDO says it takes is for both, so no time is shown and nothing confirms itself. Neither can be turned: each would turn around its own parts.

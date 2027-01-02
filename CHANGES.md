@@ -1,5 +1,12 @@
 # Changes
 
+## Next build
+
+- **The codes of a machine are in a file, not in DETEL.** *Stroji in mape → Uredi → Krmilnik*: import GNEZDO's machine file (`.gnezdo-machine.zip`), the same one that carries the postprocessor. It says how
+  the programs of that machine are written and whether DETEL may turn them or take one part out. The usual laser and plasma stay built in: nothing has to be imported, and their programs are the same as
+  before. With *Drug krmilnik* DETEL only shows programs, and has no *Zavrti* and *Samo ta kos*
+- **Every new program is checked before it is saved.** DETEL reads it again and compares each cut with the original. If one is not the same, nothing is saved
+
 ## DETEL 1.1.0 · 2027-01-02
 
 - **One part of a laser program as a program of its own.** In *Program NC* tap a part and press *Samo ta kos*: DETEL saves a new program with only that part, at 0,0, with its marking, holes

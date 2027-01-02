@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, type Ev, type Kind, type MachineSet, type Role, type User } from "./api";
 import { errorText, useDetel } from "./ctx";
 import { device, inApp, INPUTS, SCREENS, setDevice, SIZES, ui } from "./device";
@@ -257,12 +257,16 @@ function Machines() {
 }
 
 function MachineForm({ m, users, done }: { m?: MachineSet; users: User[]; done: () => void }) {
-  const { t, ask, say, fail, open, close } = useDetel(), [v, setV] = useState({ name: m?.name ?? "", kind: m?.kind ?? ("laser" as Kind), dir: m?.dir ?? "", jobDir: m?.jobDir ?? "", ext: m?.ext ?? "nc cnc ncp", days: String(m?.days ?? 60), auto: m?.auto ?? true, tableW: String(m?.tableW ?? 3000), tableH: String(m?.tableH ?? 1500), everyone: m?.everyone ?? true, people: m?.people ?? [] }), [busy, setBusy] = useState(false);
+  const { t, ask, say, fail, open, close } = useDetel(), [v, setV] = useState({ name: m?.name ?? "", kind: m?.kind ?? ("laser" as Kind), dir: m?.dir ?? "", jobDir: m?.jobDir ?? "", ext: m?.ext ?? "nc cnc ncp", days: String(m?.days ?? 60), auto: m?.auto ?? true, tableW: String(m?.tableW ?? 3000), tableH: String(m?.tableH ?? 1500), everyone: m?.everyone ?? true, people: m?.people ?? [], format: undefined as string | undefined }), [nc, setNc] = useState(m?.reads ?? null), took = useRef<{ format: string; name: string; can: string[] } | null>(null), file = useRef<HTMLInputElement>(null), [busy, setBusy] = useState(false);
   const put = (p: Partial<typeof v>) => setV((x) => ({ ...x, ...p })), cuts = v.kind !== "bend", some = users.filter((u) => u.role !== "admin");
   const save = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true);
     try { const r = await api<Found>(m ? "PUT" : "POST", `/machines${m ? `/${m.id}` : ""}`, { ...v, days: Math.max(1, Math.round(+v.days) || 60), tableW: Math.max(0, Math.round(+v.tableW) || 0), tableH: Math.max(0, Math.round(+v.tableH) || 0) }); say(cuts && v.dir ? t("machineFound", { n: r.programs, j: r.jobs }) : t("saved")); done(); } catch (x) { fail(x); setBusy(false); }
   };
+  // what programs are written for: what is built in, nothing that is known, or a file made for this machine
+  const from = v.format === undefined ? nc?.from ?? "built" : v.format === "" ? "built" : v.format === "other" ? "other" : "file", own = took.current ?? (m?.reads?.from === "file" ? { format: undefined, name: m.reads.name, can: m.reads.can } : null);
+  const can = from === "other" ? [] : from === "file" ? own?.can ?? [] : v.kind === "laser" ? ["turn", "one"] : [];
+  const bring = async (f: File) => { try { const r = await api<{ format: string; name: string; can: string[] }>("POST", "/machines/format", f); took.current = r; setNc({ name: r.name, can: r.can, from: "file" }); put({ format: r.format }); say(t("formatRead", { n: r.name })); } catch (x) { fail(x); } };
   const dir = (k: "dir" | "jobDir", hint: Key) => <label className="w">{t(k === "dir" ? "dir" : "jobDir")}<span className="f"><input aria-label={t(k === "dir" ? "dir" : "jobDir")} value={v[k]} placeholder="/mnt/detel/laser" onChange={(e) => put({ [k]: e.target.value })} /><button type="button" className="btn" onClick={() => open(<Folders at={v[k]} take={(p) => { put({ [k]: p }); close(); }} />)}><Icon n="folder" />{t("browse")}</button></span><small>{t(hint)}</small></label>;
   return (
     <form className="mf" onSubmit={(e) => void save(e)}>
@@ -270,7 +274,10 @@ function MachineForm({ m, users, done }: { m?: MachineSet; users: User[]; done: 
       <label>{t("kind")}<select value={v.kind} onChange={(e) => put({ kind: e.target.value as Kind })}>{KINDS.map((k) => <option key={k} value={k}>{t(`k.${k}`)}</option>)}</select></label>
       {cuts ? <>{dir("dir", "dirHint")}{dir("jobDir", "jobDirHint")}
         <label>{t("ext")}<input value={v.ext} onChange={(e) => put({ ext: e.target.value })} /><small>{t("extHint")}</small></label><label>{t("days")}<input type="number" min={1} max={3650} value={v.days} onChange={(e) => put({ days: e.target.value })} /><small>{t("daysHint")}</small></label>
-        {v.kind === "laser" && <><label>{t("tableW")}<input type="number" min={0} max={100000} value={v.tableW} onChange={(e) => put({ tableW: e.target.value })} /></label><label>{t("tableH")}<input type="number" min={0} max={100000} value={v.tableH} onChange={(e) => put({ tableH: e.target.value })} /></label><p className="w sm">{t("tableHint")}</p></>}
+        <div className="w ctl"><label>{t("control")}<span className="f"><select value={from} onChange={(e) => put({ format: e.target.value === "built" ? "" : e.target.value === "other" ? "other" : own?.format })}><option value="built">{t("controlBuilt", { k: t(`k.${v.kind}`) })}</option>{own && <option value="file">{t("controlFile", { n: own.name })}</option>}<option value="other">{t("controlOther")}</option></select>
+          <button type="button" className="btn" onClick={() => file.current?.click()}>{t("controlImport")}</button></span></label><input ref={file} type="file" hidden accept=".zip,.json" aria-label={t("controlImport")} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void bring(f); }} />
+          <p className="sm">{can.length ? t("controlCan", { l: can.map((x) => t(x === "turn" ? "turn" : "one")).join(", ") }) : t("controlShows")} {t("controlHint")}</p></div>
+        {can.includes("turn") && <><label>{t("tableW")}<input type="number" min={0} max={100000} value={v.tableW} onChange={(e) => put({ tableW: e.target.value })} /></label><label>{t("tableH")}<input type="number" min={0} max={100000} value={v.tableH} onChange={(e) => put({ tableH: e.target.value })} /></label><p className="w sm">{t("tableHint")}</p></>}
         <label className="w ckb"><input type="checkbox" checked={v.auto} onChange={(e) => put({ auto: e.target.checked })} /><span>{t("auto")}<small>{t("autoHint")}</small></span></label></> : <p className="w sm">{t("bendHint")}</p>}
       <div className="w who"><Seg label={t("whoSees")} hint={t("whoSeesHint")} value={v.everyone ? "1" : ""} options={[["1", t("whoAll")], ["", t("whoSome")]]} set={(x) => put({ everyone: !!x })} />
         {!v.everyone && (some.length ? <div className="ppl" role="group" aria-label={t("whoSees")}>{some.map((u) => <label key={u.id} className="ckb"><input type="checkbox" checked={v.people.includes(u.id)} onChange={(e) => put({ people: e.target.checked ? [...v.people, u.id] : v.people.filter((x) => x !== u.id) })} /><span>{u.name}</span></label>)}</div> : <p className="sm">{t("whoNobody")}</p>)}</div>

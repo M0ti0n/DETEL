@@ -89,7 +89,7 @@ dialog h2{font-size:24px;margin-bottom:6px}dialog p{margin-bottom:12px}dialog .b
 .note_{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:var(--warnt)}.note_.bad{background:var(--badt)}
 .dr em{font-style:normal}.dr.in{margin-inline-start:16px;width:calc(100% - 16px)}.dr .t3{font-style:normal}
 .mc.one{display:block}.mh{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.mh svg{color:var(--acc)}.mh b{font:600 19px var(--cond)}.mh .sm{flex:1 1 160px;overflow-wrap:anywhere}.btn.s.sq{width:44px;padding:0}
-.mf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.mf small,.frm small{font-weight:400;font-size:14px;color:var(--ink2)}.mf .two{margin:0}.mf .two .btn{flex:0 1 auto}
+.mf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.mf small,.frm small{font-weight:400;font-size:14px;color:var(--ink2)}.mf .two{margin:0}.mf .ctl select{flex:1;min-width:0}.mf .ctl p{margin:6px 0 0}.mf .two .btn{flex:0 1 auto}
 .f{display:flex;gap:8px;width:100%}.f input{flex:1}
 .fb{max-height:46vh;overflow:auto}dialog .fb .btn{justify-content:flex-start;margin:0}.path{padding:9px 12px;border-radius:9px;background:var(--soft);font-weight:600;overflow-wrap:anywhere}
 .works{list-style:none;margin:0;padding:0;width:100%}.works li{display:flex;gap:12px;padding:10px 2px;border-top:1px solid var(--line)}.works small{margin-inline-start:auto;font-size:14px;text-align:end}

@@ -25,7 +25,7 @@ public sealed class NcFormat
     public const string Other = "other", File = "nc-format.json";
     private const string Kind = "gnezdo-nc-format";
     private const int Biggest = 20_000;
-    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow, AllowDuplicateProperties = false };
+    private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow, AllowDuplicateProperties = false, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict };
 
     public Codes C { get; }
     public string Name => C.Name!;
@@ -148,7 +148,7 @@ public sealed class NcFormat
     {
         using var all = new MemoryStream();
         var b = new byte[81920]; int n;
-        while ((n = await body.ReadAsync(b, ct)) > 0) { all.Write(b, 0, n); if (all.Length > 20_000_000) throw Bad("size"); }
+        while ((n = await body.ReadAsync(b, ct)) > 0) { all.Write(b, 0, n); if (all.Length > 4_000_000) throw Bad("size"); }
         all.Position = 0;
         if (all.Length < 4) throw new Refused("formatFile");
         if (all.GetBuffer()[0] != 'P' || all.GetBuffer()[1] != 'K') return Json(all.ToArray());

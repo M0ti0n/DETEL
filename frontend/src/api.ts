@@ -46,8 +46,9 @@ export class ApiError extends Error {
 
 export async function api<R = void>(method: string, path: string, body?: unknown): Promise<R> {
   let r: Response;
+  const file = body instanceof Blob;
   try {
-    r = await fetch("/api" + path, { method, headers: body === undefined ? {} : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+    r = await fetch("/api" + path, { method, headers: body === undefined ? {} : { "Content-Type": file ? "application/octet-stream" : "application/json" }, body: body === undefined ? undefined : file ? body : JSON.stringify(body) });
   } catch { throw new ApiError(0, "network"); }
   if (r.status === 204) return undefined as R;
   const j = await r.json().catch(() => null) as unknown;
